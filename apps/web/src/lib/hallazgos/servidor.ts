@@ -4,18 +4,13 @@ import * as ejemplos from "@trenoma/contracts/ejemplos";
 import { urlAgente } from "@/lib/chat/agente";
 import { fechaChile } from "@/lib/chat/ejemplo";
 import { jwtSesion } from "@/lib/chat/sesion-api";
+import { guardarDecision, memoriaEjemplo } from "@/lib/ejemplo/memoria";
 import { modoEjemplo } from "@/lib/entorno";
 import { obraActual } from "@/lib/obra";
 import { ErrorPlano, pedirHallazgos } from "@/lib/plano/api";
 import { crearSupabase } from "@/lib/supabase";
 import { enviarDecision } from "./api.ts";
 import { aplicarDecision, ErrorDecision, porRevisar } from "./decidir.ts";
-
-// Modo de ejemplo: las decisiones viven en memoria y se pierden al reiniciar el servidor.
-// En globalThis para que sobrevivan a la recarga en caliente de `next dev`.
-const memoria = ((globalThis as { __hallazgosEjemplo?: Map<string, Hallazgo> }).__hallazgosEjemplo ??= new Map(
-  ejemplos.hallazgos.map((h) => [h.id, h]),
-));
 
 /** Cuadrilla con lo justo para el formulario Cambiar. */
 export type CuadrillaOpcion = Pick<Cuadrilla, "id" | "nombre" | "trabajadores">;
@@ -39,7 +34,7 @@ const conError = (error: string): Bandeja => ({ hallazgos: [], cuadrillas: [], o
 export async function bandejaDePantalla(token: Token, obraPedida?: string | string[]): Promise<Bandeja> {
   if (modoEjemplo()) {
     return {
-      hallazgos: porRevisar([...memoria.values()].filter((h) => h.empresa_id === token.empresa_id)),
+      hallazgos: porRevisar([...memoriaEjemplo().hallazgos.values()].filter((h) => h.empresa_id === token.empresa_id)),
       cuadrillas: ejemplos.cuadrillas,
       obraId: null,
       aviso: "Datos de ejemplo. Lo que decidas se borra al reiniciar el servidor.",
@@ -95,14 +90,16 @@ async function conFotosFirmadas(hallazgos: Hallazgo[], token: Token): Promise<Ha
 /** Toma la decisión. Quien llama ya revisó la sesión y el rol. Lanza ErrorDecision si no se puede. */
 export async function decidirHallazgo(token: Token, hallazgoId: string, decision: EntradaDecision): Promise<Hallazgo> {
   if (modoEjemplo()) {
-    const h = memoria.get(hallazgoId);
+    const memoria = memoriaEjemplo();
+    const h = memoria.hallazgos.get(hallazgoId);
     if (!h || h.empresa_id !== token.empresa_id) throw new ErrorDecision("Ese hallazgo no existe.");
+    const ahora = fechaChile(new Date());
     const nuevo = aplicarDecision(h, decision, {
       quien: { id: token.sub, nombre: token.nombre },
-      ahora: fechaChile(new Date()),
+      ahora,
       cuadrillas: ejemplos.cuadrillas,
     });
-    memoria.set(h.id, nuevo);
+    guardarDecision(memoria, h, nuevo, decision, token, ahora);
     return nuevo;
   }
   const base = urlAgente();

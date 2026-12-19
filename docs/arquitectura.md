@@ -41,7 +41,6 @@ Todos comparten los mismos tipos de datos, en `packages/contracts`.
 
 ## Límites de hoy
 
-- Faltan la pantalla Registro y el botón para pausar (tarea 2.5). El agente ya responde esas dos rutas.
 - El servicio de plano guarda en memoria. Al reiniciar, vuelve a generar los planos de las dos obras ficticias desde sus planillas.
 - El modelo de IA y Supabase necesitan internet.
 - Nginx atiende por HTTP. Para usarlo fuera del notebook falta HTTPS.

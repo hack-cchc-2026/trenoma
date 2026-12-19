@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { fechaChile, respuestaEjemplo, type EntradaEjemplo } from "../src/lib/chat/ejemplo.ts";
 import { MAX_BYTES_FOTO, medidasReducidas, revisarFoto } from "../src/lib/chat/foto-reglas.ts";
 import { mensajeDeError } from "../src/lib/chat/cliente.ts";
-import { dataUrl, fotosParaAgente, MAX_BYTES_AGENTE } from "../src/lib/chat/fotos-agente.ts";
+import { dataUrl, fotosParaAgente, MAX_BYTES_AGENTE, MAX_FOTOS_AGENTE } from "../src/lib/chat/fotos-agente.ts";
 import { fotoDe, textoDe, ultimoDelUsuario } from "../src/lib/chat/mensajes.ts";
 import { horaDe, vistaDeHallazgo } from "../src/lib/chat/vista.ts";
 
@@ -140,4 +140,20 @@ test("antes de ir al agente, las fotos de la app pasan a data: y las demás se q
   assert.deepEqual(m3!.parts, [{ type: "text", text: "y aquí" }]);
   assert.deepEqual(m4, mensajes[3]);
   assert.equal(dataUrl({ tipo: "image/jpeg", datos: new ArrayBuffer(MAX_BYTES_AGENTE + 1) }), null);
+});
+
+test("en un chat largo van solo las últimas fotos, y siempre caben en lo que acepta el agente", async () => {
+  const chat = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ role: "user", parts: [{ type: "file", url: `/f/${i}` }, { type: "text", text: `reporte ${i}` }] }));
+  const conFotos = async (n: number, mb: number) => {
+    const datos = new ArrayBuffer(mb * 1024 * 1024);
+    const salida = (await fotosParaAgente(chat(n), async () => ({ tipo: "image/jpeg", datos }))) as ReturnType<typeof chat>;
+    assert.ok(salida.every((m, i) => m.parts.at(-1)!.text === `reporte ${i}`), "las frases siguen todas");
+    assert.ok(Buffer.byteLength(JSON.stringify(salida)) < 10 * 1024 * 1024, "cabe en los 10 MB del agente");
+    return salida.flatMap((m, i) => (m.parts[0]!.type === "file" ? [i] : []));
+  };
+  assert.deepEqual(await conFotos(12, 0.5), [8, 9, 10, 11]);
+  assert.equal((await conFotos(12, 0.1)).length, MAX_FOTOS_AGENTE);
+  assert.deepEqual(await conFotos(3, 4), [2], "dos de 4 MB no caben juntas: va la última");
+  assert.deepEqual(await conFotos(1, 7), [0], "una sola en el tope sí cabe");
 });

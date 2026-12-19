@@ -1,6 +1,7 @@
 import "server-only";
 import type { Hallazgo, Plano } from "@trenoma/contracts";
 import { planosEjemplo, type PlanoEjemplo } from "@/ejemplos/planos";
+import { memoriaEjemplo } from "@/lib/ejemplo/memoria";
 import { configSupabase, modoEjemplo } from "@/lib/entorno";
 import { crearSupabase } from "@/lib/supabase";
 import { obraActual } from "@/lib/obra";
@@ -24,7 +25,11 @@ export interface PlanoPantalla {
  */
 export async function planoDePantalla({ obraId, ejemplo }: { obraId?: string; ejemplo?: string }): Promise<PlanoPantalla> {
   const elegido = planosEjemplo.find((p) => p.id === ejemplo) ?? planosEjemplo[0]!;
-  if (modoEjemplo()) return { plano: elegido.plano, hallazgos: elegido.hallazgos, aviso: "Plano de ejemplo con datos ficticios.", ejemplo: elegido.id };
+  if (modoEjemplo()) {
+    // Los Aromos es la obra del modo de ejemplo: muestra lo reportado y decidido en la app.
+    const hallazgos = elegido.hallazgos.length > 0 ? [...memoriaEjemplo().hallazgos.values()] : [];
+    return { plano: elegido.plano, hallazgos, aviso: "Plano de ejemplo con datos ficticios.", ejemplo: elegido.id };
+  }
 
   const respaldo = (aviso: string): PlanoPantalla => ({ plano: elegido.plano, hallazgos: [], aviso, ejemplo: null });
   const base = process.env.PLANO_URL;

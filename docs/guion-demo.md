@@ -40,7 +40,7 @@ Lo que va entre comillas se dice. Lo demás se hace.
 
 ### 1:15 a 1:50 · Aparece en el plano
 
-**Pantalla:** notebook, `Plano`. Recargar la página, tocar el hallazgo en la **Lista del día** y después **3D**.
+**Pantalla:** notebook, `Plano`. Se actualiza solo cada 20 segundos; para no esperar, recargar la página. Tocar el hallazgo en la **Lista del día** y después **3D**.
 
 **Jefa:** «Yo lo veo en el plano, en su recinto exacto, en 2D y en 3D. Y tengo la lista del día ordenada: primero lo que no puede esperar.»
 
@@ -97,9 +97,10 @@ Abrir <http://localhost:3000>, elegir **Jefa de obra** y recorrer las pantallas 
 | Paso | Qué cambia |
 |---|---|
 | Reportar | La misma frase da rojo, P-301 y J. Reyes. La pantalla dice «Respuesta de ejemplo»: la respuesta sale de palabras de la frase, no de la IA. **No decir que es el agente** |
-| Plano | Trae un hallazgo de baranda en P-301 ya cargado (`H-031`). No es el que se acaba de mandar. Decir «aquí hay uno igual, ya reportado» |
-| Aprobar | `H-031` es el primero de la lista. Se aprueba en la pantalla, pero el plano no cambia |
-| Fechas | Los ejemplos son del 17 y 18 de diciembre. El domingo la baranda sale como «Vencido». Decir «esta quedó pendiente y el sistema lo avisa» |
+| Plano | El reporte aparece como `H-101`, junto a los que ya venían cargados |
+| Aprobar | Elegir `H-101` («Falta protección de borde») en **En espera**: el primero de la lista es `H-031`, más antiguo |
+| Registro | Muestra la propuesta y la aprobación de `H-101`, con la hora |
+| Fechas | Los que venían cargados son del 17 y 18 de diciembre. El domingo `H-031` sale como «Vencido». Decir «este quedó pendiente y el sistema lo avisa» |
 
 Para repetir el ensayo, reiniciar el servidor: las propuestas vuelven a estar pendientes.
 
@@ -136,7 +137,6 @@ Los tiempos suponen unas 145 palabras por minuto. Al ensayar, el que manda es el
 |---|---|---|
 | Modelo de IA con visión y sus llaves | 0.2 | Plan B completo |
 | Cuentas en Supabase | 0.7 | Plan B completo |
-| Pantalla `Registro` y botón para pausar | 2.5 | Saltar ese bloque: Narra dice «y todo queda registrado a su nombre» durante la aprobación, y el cierre gana 15 segundos |
 | Foto de la baranda | 2.7 | Usar [`foto-filtracion-d304.jpg`](pruebas/foto-filtracion-d304.jpg) con «Hay agua bajando por el muro del baño del D-304, viene del cielo». Queda al menos en amarillo, así que no decir la frase sobre el rojo |
 | Medir cuánto tarda el agente | 1.9 | Si pasa de 20 segundos, mandar la foto en 0:10, durante el problema |
 

@@ -41,8 +41,8 @@ Al enviar: primero se sube la foto y después va el mensaje con la foto como par
 
 Están bajo `/reportar` y no en `/api` para no chocar con las rutas `/api/*` de los servicios detrás de Nginx. Revisan la sesión y el rol con los roles del contrato (`API.chat` y `API.subirFoto`).
 
-- **Sin `AGENTE_URL`:** responde una **propuesta de ejemplo** sin modelo ni llaves: busca palabras de la frase (agua, baranda, tablero, ventana, fisura…) y el recinto (`D-304`, `P-301`) en el plano de ejemplo, y manda texto más un `Hallazgo` propuesto que cumple el contrato. Se ve con el aviso "Respuesta de ejemplo". Sirve para probar la pantalla sin el agente.
-- **Con `AGENTE_URL`** (en local `http://localhost:4002`): reenvía la `EntradaChat` a `POST /api/chat` del agente con el token de la sesión y devuelve su stream tal cual. `empresa_id` nunca va en el cuerpo. Como el agente solo acepta la foto dentro del mensaje (`data:` JPG, PNG o WebP, hasta 7 MB), antes de reenviar se cambia cada enlace por su contenido; solo se leen fotos guardadas por esta app y de la carpeta de la empresa del token. El agente pide token, así que con `AGENTE_URL` hay que entrar con Supabase.
+- **Sin `AGENTE_URL`, o en modo de ejemplo:** responde una **propuesta de ejemplo** sin modelo ni llaves: busca palabras de la frase (agua, baranda, tablero, ventana, fisura…) y el recinto (`D-304`, `P-301`) en el plano de ejemplo, y manda texto más un `Hallazgo` propuesto que cumple el contrato. Se ve con el aviso "Respuesta de ejemplo". Sirve para probar la pantalla sin el agente.
+- **Con `AGENTE_URL`** (en local `http://localhost:4002`): reenvía la `EntradaChat` a `POST /api/chat` del agente con el token de la sesión y devuelve su stream tal cual. `empresa_id` nunca va en el cuerpo. Como el agente solo acepta la foto dentro del mensaje (`data:` JPG, PNG o WebP, hasta 7 MB), antes de reenviar se cambia cada enlace por su contenido. Van solo las últimas 4 fotos del chat que caben en los 10 MB del agente; solo se leen fotos guardadas por esta app y de la carpeta de la empresa del token. El agente pide token, así que con `AGENTE_URL` hay que entrar con Supabase.
 - **Fotos:** con Supabase se guardan en Storage, bucket `FOTOS_BUCKET` (por defecto `fotos`), en `<empresa_id>/<obra_id>/<uuid>.<ext>`, con la sesión del usuario; `foto_id` es esa ruta y `foto_url` un enlace firmado por 7 días. En modo de ejemplo quedan en memoria del servidor (se borran al reiniciar) y `foto_url` es relativa, así que un agente externo no la puede abrir.
 - **Obra:** en modo de ejemplo es la obra ficticia; con Supabase es la primera obra de la empresa de la persona, leída con su sesión (`src/lib/obra.ts`). `?obra=<id>` elige otra, solo si es de su empresa. El encabezado muestra esa empresa y obra.
 
@@ -70,7 +70,7 @@ Qué dibuja el chat de la respuesta del agente: el texto en burbujas, cada herra
 
 La lista se actualiza sola cada 20 segundos, pero la propuesta que se está mirando no cambia hasta decidirla o elegir otra. Si otra persona ya la decidió, lo dice.
 
-- **Modo de ejemplo:** usa los hallazgos de contracts. Las decisiones quedan en memoria del servidor y no se ven en `/plano` ni en `/registro`.
+- **Modo de ejemplo:** usa los hallazgos de contracts. Lo reportado, decidido y pausado queda en una sola memoria del servidor (`src/lib/ejemplo/memoria.ts`) que comparten las cuatro pantallas.
 - **Con Supabase:** pide `GET /api/hallazgos` y manda `POST /api/hallazgos/:id/decision` al agente (`AGENTE_URL`) con el token de la sesión. La obra es la de la persona (`src/lib/obra.ts`), igual que en `/plano`. Las cuadrillas se leen de Supabase con la sesión de la persona (RLS filtra por empresa) y las fotos se muestran con un enlace firmado por una hora. Si algo falla lo dice: nunca muestra datos de ejemplo en su lugar.
 
 | Archivo | Qué hace |
@@ -139,7 +139,7 @@ En el plano, la leyenda del semáforo es también el **filtro**: tres botones (H
 
 `/registro` muestra quién hizo qué, cuándo y por qué, del más nuevo al más antiguo, con `Registro` de `@trenoma/ui`. Arriba va `AgenteEstado`: todos ven si el agente está activo, y solo la jefa de obra tiene **Pausar** (pide confirmar, con motivo opcional) y **Reanudar**. La pausa y su motivo quedan en el registro a nombre de quien la hizo. La pantalla se actualiza sola cada 20 segundos.
 
-- **Modo de ejemplo:** el registro de contracts más lo que se pausa o reanuda, en memoria del servidor.
+- **Modo de ejemplo:** el registro de contracts más lo que se reporta, decide o pausa, en la misma memoria.
 - **Con Supabase:** `GET /api/registro`, `GET /api/agente` y `PUT /api/agente` al agente (`AGENTE_URL`) con el token de la sesión. La base escribe la acción en el registro sola. Si no se sabe si el agente está activo, lo dice y no muestra el botón.
 
 | Archivo | Qué hace |
