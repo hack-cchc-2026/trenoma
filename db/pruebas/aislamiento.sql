@@ -158,8 +158,8 @@ begin
     'el registro no se edita');
   perform pg_temp.no_pasa($q$delete from public.registro where hallazgo_id = 'hal-a1'$q$,
     'el registro no se borra');
-  perform pg_temp.no_pasa($q$update public.hallazgo set estado = 'propuesto' where id = 'hal-a1'$q$,
-    'no vuelve a propuesto');
+  perform pg_temp.no_pasa($q$update public.hallazgo set estado = 'rechazado', motivo_decision = 'x' where id = 'hal-a1'$q$,
+    'lo aprobado no pasa a rechazado');
 
   -- 9. Cerrar deja cerrado_en y queda registrado.
   update public.hallazgo set estado = 'cerrado' where id = 'hal-a1';
@@ -168,6 +168,8 @@ begin
   select count(*) into n from public.registro where hallazgo_id = 'hal-a1' and accion = 'cerrar' and que = 'cerró H-031';
   if n <> 1 then raise exception 'FALLA: cerrar no quedó en el registro'; end if;
   raise notice 'OK  cerrar guarda cerrado_en y queda registrado';
+  perform pg_temp.no_pasa($q$update public.hallazgo set estado = 'propuesto' where id = 'hal-a1'$q$,
+    'lo cerrado no vuelve a propuesto');
 
   -- 10. Aprobar sin asignación propuesta no pasa; rechazar con motivo sí.
   insert into public.hallazgo (id, empresa_id, obra_id, codigo, tipo, prioridad, solucion_propuesta, reportado_por)

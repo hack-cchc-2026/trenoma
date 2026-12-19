@@ -10,6 +10,9 @@ export const AccionRegistro = z.enum([
   "pausar_agente",
   "reanudar_agente",
   "generar_plano",
+  /** 3.28 · La jefa saca una asignación y la devuelve a la bandeja. */
+  "deshacer",
+  "cambiar_autonomia",
 ]);
 export type AccionRegistro = z.infer<typeof AccionRegistro>;
 

@@ -1,8 +1,9 @@
-import { API, type ErrorApi, type EstadoWhatsApp, type NumeroWhatsApp, type Rol, type Token } from "@trenoma/contracts";
+import { API, EnvioInterno, INTERNO, type ErrorApi, type EstadoWhatsApp, type NumeroWhatsApp, type Rol, type Token } from "@trenoma/contracts";
 import { ErrorSesion } from "@trenoma/login";
 import { Hono, type Context } from "hono";
 import { SinEspacio, type Conexiones } from "./conexiones.ts";
 import type { Contacto } from "./contactos.ts";
+import { traeSecreto } from "./interno.ts";
 import { NumeroOcupado, type Numeros } from "./numeros.ts";
 import type { Supabase, UsuarioEmpresa } from "./supabase.ts";
 
@@ -16,7 +17,9 @@ export interface OpcionesHttp {
   /** Los del .env (`WHATSAPP_CONTACTOS`): respaldo para la demo, no se cambian desde la pantalla. */
   fijos: Map<string, Contacto>;
   /** El número vinculado de cada empresa. */
-  conexiones: Pick<Conexiones, "estado" | "vincular" | "desvincular">;
+  conexiones: Pick<Conexiones, "estado" | "vincular" | "desvincular" | "enviar">;
+  /** `AGENTE_INTERNO_SECRETO`. Sin él, el agente de fondo no puede mandar mensajes. */
+  secreto?: string;
 }
 
 const STATUS = { entrada_invalida: 400, sin_sesion: 401, sin_permiso: 403, no_existe: 404, estado_invalido: 409, agente_en_pausa: 409, interno: 500 } as const;
@@ -30,7 +33,7 @@ const fallar = (c: Context, codigo: ErrorApi["error"]["codigo"], mensaje: string
  * Y para el número de la empresa, `GET`, `POST` y `DELETE /api/whatsapp/vinculo`, solo para la jefa de obra:
  * la empresa es siempre la del token.
  */
-export function crearHttp({ autorizar, supabase, numeros, fijos, conexiones }: OpcionesHttp) {
+export function crearHttp({ autorizar, supabase, numeros, fijos, conexiones, secreto }: OpcionesHttp) {
   const app = new Hono();
   const correosFijos = () => new Map([...fijos.values()].map((c) => [c.correo, c.telefono]));
 
@@ -130,6 +133,25 @@ export function crearHttp({ autorizar, supabase, numeros, fijos, conexiones }: O
     const token = await autorizar(c.req.header("authorization"), API.desvincularWhatsApp.roles);
     return c.json(await conexiones.desvincular(token.empresa_id));
   });
+
+  // Solo entre servicios: nginx no publica /interno.
+  if (secreto) {
+    app.post(INTERNO.enviar, async (c) => {
+      if (!traeSecreto(c.req.header("authorization"), secreto)) return fallar(c, "sin_sesion", "Falta la clave interna");
+      const { data } = EnvioInterno.safeParse(await c.req.json().catch(() => null));
+      if (!data) return fallar(c, "entrada_invalida", "El envío no tiene el formato esperado");
+      const guardado = data.usuario_id ? numeros.porUsuario(data.usuario_id) : undefined;
+      const telefono =
+        data.telefono ?? (data.correo && correosFijos().get(data.correo.toLowerCase())) ?? (guardado?.empresa_id === data.empresa_id ? guardado.telefono : undefined);
+      if (!telefono) return c.json({ estado: "sin_whatsapp" });
+      try {
+        return c.json({ estado: await conexiones.enviar(data.empresa_id, telefono, data.texto) });
+      } catch (e) {
+        console.warn(`[whatsapp] no salió un mensaje del agente: ${(e as Error).message}`);
+        return c.json({ error: { codigo: "interno", mensaje: "WhatsApp no está conectado ahora" } } satisfies ErrorApi, 503);
+      }
+    });
+  }
 
   app.notFound((c) => fallar(c, "no_existe", "Esa ruta no existe"));
   app.onError((e, c) => {

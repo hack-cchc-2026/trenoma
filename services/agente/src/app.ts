@@ -1,4 +1,5 @@
-import { API, type ErrorApi, type Hallazgo, type Rol, type Token } from "@trenoma/contracts";
+import { timingSafeEqual } from "node:crypto";
+import { API, INTERNO, RecibidoInterno, type ErrorApi, type Hallazgo, type Rol, type Token } from "@trenoma/contracts";
 import { ErrorSesion } from "@trenoma/login";
 import { createUIMessageStream, createUIMessageStreamResponse, InvalidToolInputError, NoSuchToolError, toUIMessageStream, type LanguageModel, type UIMessage } from "ai";
 import { Hono, type Context } from "hono";
@@ -9,6 +10,9 @@ import { textoDeCierre } from "./cierre.ts";
 import { ErrorAgente, ErrorHerramienta } from "./errores.ts";
 import { decidir, listarHallazgos, listarRegistro, pausarAgente, verAgente } from "./hallazgos.ts";
 import type { ServicioIA } from "./ia.ts";
+import { cambiarAutonomia, decidirEncargo, fotoDeEncargo, marcarAsistencia, verVivo } from "./vivo/encargos.ts";
+import { recibirDeTrabajador, responderJefa } from "./vivo/mensajes.ts";
+import type { Motor } from "./vivo/motor.ts";
 
 const LIMITE_BYTES = 10 * 1024 * 1024;
 const TIEMPO_MAXIMO_MS = 120_000;
@@ -41,17 +45,25 @@ export interface OpcionesApp {
   modelo?: LanguageModel;
   /** Modelo por empresa, con el .env como valor por defecto, y las rutas de Ajustes. */
   ia?: ServicioIA;
+  /** El agente de fondo (3.28). Sin él, el agente solo propone cuando le escriben. */
+  motor?: Motor;
+  /** Lo comparten el agente y el puente de WhatsApp. Sin él, las rutas internas no existen. */
+  secreto?: string;
 }
 
-export function crearApp({ autorizar, base, modelo, ia }: OpcionesApp) {
+const mismo = (a: string, b: string) => {
+  const [x, y] = [Buffer.from(a), Buffer.from(b)];
+  return x.length === y.length && timingSafeEqual(x, y);
+};
+
+export function crearApp({ autorizar, base, modelo, ia, motor, secreto }: OpcionesApp) {
   const app = new Hono();
 
   app.get("/salud", (c) => c.json({ ok: true, servicio: "agente" }));
 
-  app.use(
-    "/api/*",
-    bodyLimit({ maxSize: LIMITE_BYTES, onError: (c) => fallar(c, "entrada_invalida", "La foto es muy pesada. Usa una de hasta 7 MB") }),
-  );
+  const limite = bodyLimit({ maxSize: LIMITE_BYTES, onError: (c) => fallar(c, "entrada_invalida", "La foto es muy pesada. Usa una de hasta 7 MB") });
+  app.use("/api/*", limite);
+  app.use("/interno/*", limite);
 
   app.post(API.chat.ruta, async (c) => {
     const token = await autorizar(c.req.header("authorization"), API.chat.roles);
@@ -104,6 +116,7 @@ export function crearApp({ autorizar, base, modelo, ia }: OpcionesApp) {
             writer.write({ type: "text-end", id });
           }
           writer.write({ type: "finish" });
+          if (propuestos > 0) motor?.despertar(token.empresa_id, entrada.data.obra_id);
         },
       }),
     });
@@ -128,15 +141,67 @@ export function crearApp({ autorizar, base, modelo, ia }: OpcionesApp) {
     const token = await sesion(c, API.decidir.roles);
     const { data } = API.decidir.entrada.safeParse(await c.req.json().catch(() => null));
     if (!data) return fallar(c, "entrada_invalida", "Revisa la decisión. Cambiar y rechazar piden un motivo");
-    return c.json(await decidir(base, token, c.req.param("id")!, data));
+    const hallazgo = await decidir(base, token, c.req.param("id")!, data);
+    motor?.despertar(hallazgo.empresa_id, hallazgo.obra_id);
+    return c.json(hallazgo);
   });
 
   app.put(API.pausarAgente.ruta, async (c) => {
     const token = await sesion(c, API.pausarAgente.roles);
     const { data } = API.pausarAgente.entrada.safeParse(await c.req.json().catch(() => null));
     if (!data) return fallar(c, "entrada_invalida", "Falta la obra o si el agente queda activo");
-    return c.json(await pausarAgente(base, token, data));
+    const estado = await pausarAgente(base, token, data);
+    if (estado.activo) motor?.despertar(token.empresa_id, data.obra_id);
+    return c.json(estado);
   });
+
+  if (motor) {
+    const { verVivo: ver, cambiarAutonomia: autonomia, marcarAsistencia: asistencia, decidirEncargo: decision, fotoEncargo, responderAgente } = API;
+    app.get(ver.ruta, async (c) => {
+      const token = await sesion(c, ver.roles);
+      const { data } = ver.entrada.safeParse(c.req.query());
+      if (!data) return fallar(c, "entrada_invalida", "Falta la obra");
+      return c.json(await verVivo(base, { token, obra_id: data.obra_id }));
+    });
+    app.put(autonomia.ruta, async (c) => {
+      const token = await sesion(c, autonomia.roles);
+      const { data } = autonomia.entrada.safeParse(await c.req.json().catch(() => null));
+      if (!data) return fallar(c, "entrada_invalida", "Falta la obra o cuánto hace solo el agente");
+      return c.json(await cambiarAutonomia(motor, base, token, data));
+    });
+    app.post(asistencia.ruta, async (c) => {
+      const token = await sesion(c, asistencia.roles);
+      const { data } = asistencia.entrada.safeParse(await c.req.json().catch(() => null));
+      if (!data) return fallar(c, "entrada_invalida", "Falta la persona o si llegó");
+      return c.json(await marcarAsistencia(motor, base, token, data));
+    });
+    app.post(decision.ruta, async (c) => {
+      const token = await sesion(c, decision.roles);
+      const { data } = decision.entrada.safeParse(await c.req.json().catch(() => null));
+      if (!data) return fallar(c, "entrada_invalida", "Revisa la decisión. Para devolver un trabajo escribe qué falta");
+      return c.json(await decidirEncargo(motor, base, token, c.req.param("id")!, data));
+    });
+    app.get(fotoEncargo.ruta, async (c) => {
+      const foto = await fotoDeEncargo(base, await sesion(c, fotoEncargo.roles), c.req.param("id")!);
+      return c.body(new Uint8Array(Buffer.from(foto.datos, "base64")), 200, { "Content-Type": foto.tipo, "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" });
+    });
+    app.post(responderAgente.ruta, async (c) => {
+      const token = await sesion(c, responderAgente.roles);
+      const { data } = responderAgente.entrada.safeParse(await c.req.json().catch(() => null));
+      if (!data) return fallar(c, "entrada_invalida", "Falta la respuesta");
+      return c.json({ respuesta: await responderJefa(motor, base, token, data) });
+    });
+    if (secreto) {
+      app.post(INTERNO.recibir, async (c) => {
+        if (!mismo(c.req.header("authorization") ?? "", `Bearer ${secreto}`)) return fallar(c, "sin_sesion", "Falta la clave interna");
+        const { data } = RecibidoInterno.safeParse(await c.req.json().catch(() => null));
+        if (!data) return fallar(c, "entrada_invalida", "El mensaje no tiene el formato esperado");
+        const { respuesta, despues } = await recibirDeTrabajador(motor, base, data);
+        void despues?.().catch((e) => console.error("[vivo] falla después de un mensaje:", e));
+        return c.json({ respuesta });
+      });
+    }
+  }
 
   if (ia) {
     const { verConfigIA, guardarConfigIA, restaurarConfigIA, probarConfigIA } = API;

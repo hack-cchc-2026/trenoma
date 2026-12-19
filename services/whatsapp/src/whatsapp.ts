@@ -71,6 +71,8 @@ export interface Conexion {
   estado(): { estado: "vinculando" | "conectado" | "reconectando"; numero: string | null; qr: string[] | null };
   enviar(telefono: string, texto: string): Promise<void>;
   escribiendo(telefono: string, activo: boolean): Promise<void>;
+  /** Si ese número tiene WhatsApp. Ante la duda, sí: se intenta igual. */
+  existe(telefono: string): Promise<boolean>;
   /** Corta la conexión y deja guardada la sesión, para volver a abrirla sin QR. */
   cerrar(): Promise<void>;
   /** Cierra la sesión en WhatsApp y borra las credenciales. */
@@ -229,6 +231,12 @@ export function conectarWhatsApp(opciones: OpcionesConexion): Conexion {
     },
     async escribiendo(telefono, activo) {
       await abierto().sendPresenceUpdate(activo ? "composing" : "paused", destino(telefono));
+    },
+    async existe(telefono) {
+      if (chats.has(telefono)) return true;
+      const r = await abierto().onWhatsApp(telefono).catch(() => undefined);
+      // Responde una lista vacía cuando el número no tiene cuenta.
+      return r === undefined || r.some((x) => x.exists);
     },
     async cerrar() {
       detener();

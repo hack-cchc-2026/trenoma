@@ -7,7 +7,7 @@ import { andes, appDe, biobio, bodeguero, crearBase, jefa, jefaBiobio } from "./
 
 const { pg, base, sinRls } = await crearBase();
 beforeEach(async () => {
-  await pg.exec("alter table public.registro disable trigger all; truncate public.registro, public.hallazgo; alter table public.registro enable trigger all; update public.obra set agente_pausado = false;");
+  await pg.exec("alter table public.registro disable trigger all; truncate public.registro, public.hallazgo cascade; alter table public.registro enable trigger all; update public.obra set agente_pausado = false;");
 });
 
 const a = (n: number) => `aaaaaaaa-0000-4000-8000-000000000${n}`;

@@ -14,7 +14,7 @@ Antes de escribir UI: [packages/ui/DISENO.md](../../packages/ui/DISENO.md).
 | Ruta | Quién entra | Qué falta |
 |---|---|---|
 | `/login` | Todos | — |
-| `/reportar` | Capataz, prevencionista, jefa de obra | 1.5: listo en modo de ejemplo; falta conectar al agente |
+| `/reportar` | Capataz, prevencionista, jefa de obra | 1.5: chat con foto. 3.28: al lado, lo que el agente hace en la obra. Falta probar 3.28 con cuentas y WhatsApp reales |
 | `/plano` | Todos | 1.2, 1.7 y 2.3 listos en modo de ejemplo: 2D y 3D con semáforo y lista del día |
 | `/plano/cad` | Todos (subir y borrar: jefa de obra y oficina técnica) | 3.22: planos .dwg y .dxf de la obra en 2D con sus capas. Falta probarla en un navegador y con PLANO real |
 | `/aprobar` | Jefa de obra | 2.4 lista; falta probarla con cuentas reales |
@@ -61,6 +61,25 @@ Qué dibuja el chat de la respuesta del agente: el texto en burbujas, cada herra
 | `src/lib/chat/ejemplo.ts` | Propuesta de ejemplo, sin React ni Next |
 | `src/lib/chat/fotos.ts` | Guardar la foto en Storage o en memoria |
 | `test/chat.test.ts` | Pruebas de la propuesta de ejemplo, la foto y los mensajes |
+
+## El agente en la obra (tarea 3.28)
+
+Va en `/reportar`, al lado del chat. En pantallas de menos de 1280 px son dos vistas, **Chat** y **En la obra**, y la segunda muestra cuántas cosas esperan. Se actualiza sola cada 7 segundos (cada 30 si solo se ve el chat).
+
+- **Cuánto decide solo:** solo propone, pregunta todo o según el color. La cambia solo la jefa de obra.
+- **Te necesita:** lo que no avanza sin una persona. Aprobar a quien propone el agente, cerrar o devolver un trabajo terminado, avisar en persona si no se pudo escribir por WhatsApp, y lo que quedó sin nadie.
+- **Quién está:** las personas en la obra con su fila en orden. Se puede marcar llegada y salida, y deshacer lo que el agente asignó solo.
+- **Qué ha hecho** y **Conversaciones:** cada paso con su porqué, y los mensajes de WhatsApp por persona.
+
+Las acciones van por `src/app/(obra)/reportar/acciones.ts`, que revisa la sesión, el rol y la entrada antes de llamar al agente con el token de la persona. La foto final sale por `GET /reportar/encargo/<id>`. En modo de ejemplo todo vive en memoria y no se manda ningún mensaje.
+
+| Archivo | Qué hace |
+|---|---|
+| `src/components/agente/panel.tsx` | El panel |
+| `src/lib/agente/vista.ts` | Qué espera a la jefa, la fila de cada persona y las conversaciones, sin React |
+| `src/lib/agente/servidor.ts`, `api.ts` | Llamadas al agente |
+| `src/lib/agente/ejemplo.ts` | La mañana de ejemplo |
+| `test/agente.test.ts` | Pruebas |
 
 ## Aprobación (tarea 2.4)
 

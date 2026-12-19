@@ -40,6 +40,7 @@ function armar(maximo?: number) {
         estado: () => ({ estado: numero ? "conectado" : "vinculando", numero, qr: numero ? null : ["11", "10"] }),
         enviar: async (telefono, texto) => void enviados.push(`${telefono}: ${texto}`),
         escribiendo: async () => {},
+        existe: async (telefono) => telefono !== "56900000000",
         cerrar: async () => void pasos.push("cerrar"),
         desvincular: async () => void pasos.push("desvincular"),
       } satisfies Conexion;
@@ -133,4 +134,17 @@ test("el QR sale cuadrado, con las tres esquinas de un QR", () => {
   const qr = matrizQR("2@" + "a1B2".repeat(55));
   assert.ok(qr.length >= 21 && qr.every((f) => f.length === qr.length && /^[01]+$/.test(f)));
   for (const fila of [qr[0]!.slice(0, 7), qr[0]!.slice(-7), qr.at(-1)!.slice(0, 7)]) assert.equal(fila, "1111111");
+});
+
+test("el agente manda por el número de su empresa, y dice cuándo no se puede", async () => {
+  const { conexiones, abiertas } = armar();
+  assert.equal(await conexiones.enviar(A, "56911110001", "hola"), "sin_whatsapp", "sin vincular");
+  conexiones.vincular(A);
+  conexiones.vincular(B);
+  assert.equal(await conexiones.enviar(A, "56911110001", "hola"), "sin_whatsapp", "todavía con el QR");
+  abiertas[0]!.conectar("56922222222");
+  abiertas[1]!.conectar("56933333333");
+  assert.equal(await conexiones.enviar(A, "56911110001", "hola"), "enviado");
+  assert.equal(await conexiones.enviar(A, "56900000000", "hola"), "sin_whatsapp", "ese número no usa WhatsApp");
+  assert.deepEqual([abiertas[0]!.enviados, abiertas[1]!.enviados], [["56911110001: hola"], []]);
 });

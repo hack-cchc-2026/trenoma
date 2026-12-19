@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import type { VinculoWhatsApp } from "@trenoma/contracts";
+import type { ResultadoEnvio, VinculoWhatsApp } from "@trenoma/contracts";
 import type { Entrante } from "./puente.ts";
 import type { Conexion, Fin, OpcionesConexion } from "./whatsapp.ts";
 
@@ -102,6 +102,15 @@ export function crearConexiones({ carpeta, conectar, crearReceptor, maximo = 10,
         abrir(empresa_id);
       }
       return estado(empresa_id);
+    },
+
+    /** Un mensaje que parte del agente. Lanza si WhatsApp está reconectando: se intenta más tarde. */
+    async enviar(empresa_id: string, telefono: string, texto: string): Promise<ResultadoEnvio["estado"]> {
+      const activa = activas.get(empresa_id);
+      if (!activa || activa.conexion.estado().estado === "vinculando") return "sin_whatsapp";
+      if (!(await activa.conexion.existe(telefono))) return "sin_whatsapp";
+      await activa.conexion.enviar(telefono, texto);
+      return "enviado";
     },
 
     async desvincular(empresa_id: string): Promise<VinculoWhatsApp> {

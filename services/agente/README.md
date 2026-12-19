@@ -87,6 +87,29 @@ Siguen `API` de `@trenoma/contracts`, con `Authorization: Bearer <token>`:
 
 Se puede aprobar, cambiar o rechazar solo un hallazgo propuesto, y cerrar solo uno aprobado o modificado. Si no, responde `estado_invalido`. La jefa puede asignar una cuadrilla de otra especialidad; el agente no. El registro queda a nombre de la persona.
 
+## Agente vivo (3.28)
+
+Además de responder, el agente trabaja solo (`src/vivo/`). Se despierta con cada hallazgo, decisión, respuesta o llegada, y una vez por minuto revisa lo que está esperando. El ciclo lo lleva el código; el modelo solo entiende respuestas que no calzan con lo esperado y mira la foto final.
+
+1. **Elige** a una persona de la especialidad, disponible y en la obra, con puntos por experiencia y carga (`elegir.ts`). Guarda las razones y a quién más miró.
+2. **Pide permiso o parte**, según lo que fijó la jefa: `apagado`, `aprobacion` o `por_color`. En rojo manda a proteger la zona y espera la aprobación para reparar.
+3. **Encarga** por WhatsApp y ordena la fila de cada persona por prioridad y plazo (`fila.ts`). Si entra algo más urgente, avisa el orden nuevo.
+4. **Sigue:** insiste si no responde, busca a otra persona si no puede, y pasa el trabajo terminado a la jefa.
+
+Con el agente en pausa no hace nada de esto. Trabaja con su propia identidad (`comoAgente`), de una sola empresa, y la base revisa cada cosa que escribe.
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /api/agente/vivo?obra_id=` | Todo lo del panel de Reportar |
+| `PUT /api/agente/autonomia` | Cuánto decide solo. Solo la jefa de obra |
+| `POST /api/agente/asistencia` | Marcar llegada o salida |
+| `POST /api/agente/encargos/:id` | Aprobar, deshacer, cerrar, devolver o anotar la respuesta. Solo la jefa de obra |
+| `GET /api/agente/encargos/:id/foto` | Foto final |
+| `POST /api/agente/respuesta` | El sí o no de la jefa por WhatsApp, con su sesión |
+| `POST /interno/*` | Solo el puente de WhatsApp, con `AGENTE_INTERNO_SECRETO`. No es pública |
+
+Necesita la migración `0010`, y `WHATSAPP_URL` y `AGENTE_INTERNO_SECRETO` para poder escribir. Las pruebas están en `test/vivo.test.ts` y, junto con el puente, en `services/whatsapp/test/interno.test.ts`.
+
 ## Cómo clasifica
 
 - **Tipo:** uno de la lista fija de `src/tipos.ts`. Para agregar uno, se escribe ahí con una pista de cómo reconocerlo.

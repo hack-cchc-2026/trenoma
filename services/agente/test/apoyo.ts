@@ -5,7 +5,7 @@ import { ErrorSesion } from "@trenoma/login";
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { crearApp } from "../src/app.ts";
-import { claims, ZONA_HORARIA, type Alcance, type Base } from "../src/base.ts";
+import { claims, claimsAgente, ZONA_HORARIA, type Alcance, type Base, type Consultar } from "../src/base.ts";
 
 const sql = (ruta: string) => readFileSync(new URL(`../../../${ruta}`, import.meta.url), "utf8");
 
@@ -18,14 +18,18 @@ export async function crearBase(...extra: string[]) {
   const migraciones = readdirSync(new URL("../../../db/migrations/", import.meta.url)).sort().map((f) => `db/migrations/${f}`);
   for (const f of ["db/local/00_supabase.sql", ...migraciones, "datos/seed.sql", ...extra]) await pg.exec(sql(f));
 
-  const conexion = (conRls: boolean): Base => ({
-    comoUsuario: (token, hacer, actor) =>
+  const conexion = (conRls: boolean): Base => {
+    const correr = <T>(datos: string, hacer: (consultar: Consultar) => Promise<T>) =>
       pg.transaction(async (tx) => {
-        await tx.query("select set_config('request.jwt.claims', $1, true), set_config('timezone', $2, true)", [claims(token, actor), ZONA_HORARIA]);
+        await tx.query("select set_config('request.jwt.claims', $1, true), set_config('timezone', $2, true)", [datos, ZONA_HORARIA]);
         if (conRls) await tx.exec("set local role authenticated");
         return hacer(async (texto, valores = []) => (await tx.query(texto, valores)).rows as never);
-      }),
-  });
+      });
+    return {
+      comoUsuario: (token, hacer, actor) => correr(claims(token, actor), hacer),
+      comoAgente: (empresa_id, hacer) => correr(claimsAgente(empresa_id), hacer),
+    };
+  };
   return { pg, base: conexion(true), sinRls: conexion(false) };
 }
 

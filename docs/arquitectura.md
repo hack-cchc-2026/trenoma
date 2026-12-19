@@ -14,6 +14,7 @@ Para las diapositivas: [`arquitectura.png`](arquitectura.png) (3200 × 1800).
 6. **El hallazgo aparece en el plano.** La web pide el plano a su servicio y los hallazgos al agente, y los junta en 2D y 3D.
 7. **La jefa de obra decide:** aprueba, cambia o rechaza.
 8. **La decisión se guarda** a su nombre. La base la anota en el registro en el mismo momento.
+9. **El agente la hace cumplir.** Elige a la persona más capacitada de las que están en la obra, le encarga el trabajo por WhatsApp, ordena su fila por prioridad, insiste si no responde, busca a otra si no puede, y pide el cierre con una foto. Todo se ve en Reportar.
 
 ## Qué hace cada servicio
 
@@ -29,7 +30,11 @@ Todos comparten los mismos tipos de datos, en `packages/contracts`.
 
 ## Las decisiones que importan
 
-**El agente no puede aprobar.** Tiene cinco herramientas: cuatro leen y una guarda propuestas. Aprobar, cambiar, rechazar, cerrar y pausar son rutas aparte, solo para la jefa de obra.
+**El modelo no puede aprobar.** Solo lee y guarda propuestas. Aprobar, cambiar, rechazar, cerrar y pausar son rutas aparte, solo para la jefa de obra.
+
+**Cuánto decide solo el agente lo fija la jefa de obra.** Parte apagado. Puede pedir que pregunte todo, o que decida según el color: lo amarillo y lo verde lo asigna y avisa solo, y se puede deshacer; en rojo pide proteger la zona al tiro, pero la reparación espera a la jefa. Nunca cierra un trabajo. La regla es código, no una instrucción al modelo, y la base la vuelve a revisar: el agente entra con su propia identidad, limitada a su empresa, y Postgres rechaza que apruebe un rojo.
+
+**A quién le toca también lo decide el código.** Da puntos por estar en la obra, por la experiencia en ese tipo de problema y por la carga de trabajo, y guarda las razones y las otras personas que miró.
 
 **Las reglas críticas están en el código, no en el modelo.** Falta de baranda, vano sin tapar, andamio inseguro, tablero sin tapa y cable expuesto son siempre rojos. El código puede subir la prioridad que propone el modelo, nunca bajarla. También revisa que la cuadrilla sea de la especialidad y que el trabajador esté disponible.
 
@@ -43,6 +48,8 @@ Todos comparten los mismos tipos de datos, en `packages/contracts`.
 
 - El servicio de plano guarda en memoria. Al reiniciar, vuelve a generar los planos de las dos obras ficticias desde sus planillas.
 - El modelo de IA y Supabase necesitan internet.
+- Quién está en la obra se sabe porque la persona escribe "llegué" o porque alguien lo marca en Reportar. No hay conexión con un torniquete ni con un reloj control.
+- Al revisar un trabajo terminado, el modelo mira solo la foto final. No la compara con la primera, y quien cierra es la jefa de obra.
 - Nginx atiende por HTTP. Para usarlo fuera del notebook falta HTTPS.
 - El plano es una propuesta que debe validar un profesional.
 

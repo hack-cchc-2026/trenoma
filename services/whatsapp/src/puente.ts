@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Hallazgo, Prioridad } from "@trenoma/contracts";
 import { hablarConAgente, type MensajeChat, type Pedir, type RespuestaAgente } from "./agente.ts";
 import type { Contacto } from "./contactos.ts";
+import type { Interno } from "./interno.ts";
 import type { Foto, Supabase } from "./supabase.ts";
 
 /** Un mensaje que llegó por WhatsApp, ya sin nada propio de Baileys. */
@@ -26,6 +27,8 @@ export interface OpcionesPuente {
   enviar: (telefono: string, texto: string) => Promise<void>;
   /** Muestra "escribiendo…" mientras piensa el agente. Opcional. */
   escribiendo?: (telefono: string, activo: boolean) => Promise<void>;
+  /** El agente de fondo (3.28): trabajadores sin cuenta y el visto bueno de la jefa. Opcional. */
+  interno?: Interno;
   /** Para pruebas: llama al agente sin red. */
   pedir?: Pedir;
   /** Espera para juntar la foto y la frase que llegan en mensajes separados. */
@@ -86,6 +89,9 @@ export function aWhatsApp(texto: string): string {
     .replace(/^#{1,6}\s+/gm, "")
     .trim();
 }
+
+/** Un visto bueno es corto ("OK H-014"). Lo más largo va directo al chat. */
+const MAX_VISTO = 40;
 
 /** Fallas de paso: lo que contó la persona no se pierde y se retoma en el turno siguiente. */
 const PASAJERAS = new Set(["tiempo", "vacio", "sin_conexion", "interno"]);
@@ -166,6 +172,22 @@ export function crearPuente(opciones: OpcionesPuente) {
     return responder(telefono, TEXTOS.noRegistrado);
   }
 
+  const colas = new Map<string, Promise<void>>();
+  /** Sin cuenta: si es trabajador de la empresa, contesta el agente de fondo. De a un mensaje por persona. */
+  async function sinCuenta({ telefono, texto, foto }: Entrante) {
+    if (!opciones.interno) return avisarNoRegistrado(telefono);
+    if (foto && foto.datos.length > LIMITE_FOTO_BYTES) return responder(telefono, TEXTOS.fotoPesada);
+    let respuesta: string | null;
+    try {
+      respuesta = await opciones.interno.deTrabajador(opciones.empresa_id, telefono, texto, foto);
+    } catch (e) {
+      // No se sabe si es trabajador: no se le contesta a un desconocido por una falla nuestra.
+      console.error("[whatsapp] el agente de fondo no respondió:", (e as Error).message);
+      return;
+    }
+    return respuesta === null ? avisarNoRegistrado(telefono) : responder(telefono, respuesta);
+  }
+
   async function turno(contacto: Contacto, estado: Estado) {
     const lote = estado.pendientes.splice(0);
     if (lote.length === 0) return;
@@ -187,6 +209,14 @@ export function crearPuente(opciones: OpcionesPuente) {
     }
     // La empresa la dice la sesión, no la lista de números: alguien pudo cambiar de empresa.
     if (sesion.token.empresa_id !== opciones.empresa_id) return avisarNoRegistrado(telefono);
+    if (opciones.interno && sesion.token.rol === "jefa_obra" && fotos.length === 0 && textos.length === 1 && textos[0]!.length <= MAX_VISTO) {
+      const conversando = estado.mensajes.length > 0 && ahora() - estado.ultima <= CONVERSACION_VENCE_MS;
+      const visto = await opciones.interno.deJefa(sesion.jwt, textos[0]!, conversando).catch((e) => {
+        console.error("[whatsapp] el agente de fondo no respondió:", (e as Error).message);
+        return null;
+      });
+      if (visto !== null) return responder(telefono, visto);
+    }
     const obra_id = contacto.obra_id ?? (await supabase.obraPorDefecto(sesion).catch(() => null));
     if (!obra_id) return responder(telefono, TEXTOS.sinObra);
 
@@ -249,7 +279,16 @@ export function crearPuente(opciones: OpcionesPuente) {
     /** Recibe un mensaje. No espera la respuesta del agente. */
     async recibir(entrante: Entrante): Promise<void> {
       const contacto = buscar(entrante.telefono);
-      if (!contacto) return avisarNoRegistrado(entrante.telefono);
+      if (!contacto) {
+        const { telefono } = entrante;
+        const p = (colas.get(telefono) ?? Promise.resolve()).then(() => sinCuenta(entrante)).catch((e) => console.error("[whatsapp] falla con un trabajador:", e));
+        colas.set(telefono, p);
+        enCurso.add(p);
+        await p;
+        enCurso.delete(p);
+        if (colas.get(telefono) === p) colas.delete(telefono);
+        return;
+      }
 
       const comando = entrante.texto.trim().toLowerCase().replace(/^\//, "");
       const estado = estadoDe(contacto.telefono);

@@ -9,7 +9,7 @@ import { andes, crearBase } from "./apoyo.ts";
 const { pg, base } = await crearBase();
 
 beforeEach(async () => {
-  await pg.exec("truncate public.registro, public.hallazgo;");
+  await pg.exec("truncate public.registro, public.hallazgo cascade;");
 });
 
 const FRASE = "En el pasillo del piso 2 falta la baranda de la escalera";

@@ -61,6 +61,8 @@ services:
     environment:
       PORT: "4001"
       PLANO_URL: http://plano:4003
+      # Agente vivo: escribe a los trabajadores por el puente. Necesita AGENTE_INTERNO_SECRETO en el .env.
+      WHATSAPP_URL: http://whatsapp:4004
       # Ollama del notebook (modo sin internet). Ollama debe escuchar en 0.0.0.0.
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       # Modelo elegido en /ajustes, por empresa. Queda en el volumen, no en la imagen.

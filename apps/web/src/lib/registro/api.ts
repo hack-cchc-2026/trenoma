@@ -14,7 +14,8 @@ export class ErrorRegistro extends Error {
 
 export const SIN_RESPUESTA_PAUSA = "No se sabe si el cambio quedó guardado. Revisa la señal y recarga antes de repetirlo.";
 
-const MENSAJES: Partial<Record<ErrorApi["error"]["codigo"], string>> = {
+export type Mensajes = Partial<Record<ErrorApi["error"]["codigo"], string>>;
+const MENSAJES: Mensajes = {
   sin_sesion: "Tu sesión venció. Vuelve a entrar.",
   sin_permiso: "Solo la jefa de obra puede pausar o reanudar el agente.",
   no_existe: "No se encontró la obra.",
@@ -34,12 +35,14 @@ interface Pedido {
   signal?: AbortSignal;
 }
 
-async function llamar<T>(
+/** Llama al agente con la sesión de la persona y revisa la respuesta contra el contrato. */
+export async function llamar<T>(
   ruta: string,
-  { token, base, signal }: Pedido,
+  { token, base, signal }: Omit<Pedido, "obraId">,
   salida: Esquema<T>,
   init: { method: string; body?: string },
   sinRed: string,
+  mensajes: Mensajes = MENSAJES,
 ): Promise<T> {
   let res: Response;
   try {
@@ -56,7 +59,7 @@ async function llamar<T>(
     const error = ErrorApi.safeParse(cuerpo);
     if (!error.success) throw new ErrorRegistro(sinRed);
     const { codigo, mensaje } = error.data.error;
-    throw new ErrorRegistro(MENSAJES[codigo] ?? `${mensaje.replace(/\.$/, "")}.`);
+    throw new ErrorRegistro(mensajes[codigo] ?? `${mensaje.replace(/\.$/, "")}.`);
   }
   const datos = salida.safeParse(cuerpo);
   if (!datos.success) throw new ErrorRegistro(sinRed);

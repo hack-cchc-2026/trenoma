@@ -42,6 +42,7 @@ function armar(env = "", archivo: string | null = null, lleno = false) {
         movidas.push(`vincular ${empresa_id}`);
         return { estado: "vinculando", numero: null, qr: ["101", "010", "101"], aviso: null };
       },
+      enviar: async () => "enviado" as const,
       desvincular: async (empresa_id) => {
         movidas.push(`desvincular ${empresa_id}`);
         return { estado: "sin_vincular", numero: null, qr: null, aviso: null };

@@ -12,7 +12,7 @@ const { pg, base, sinRls } = await crearBase();
 
 beforeEach(async () => {
   // El registro no se puede borrar: se vacía todo junto, como dueño de la base.
-  await pg.exec("truncate public.registro, public.hallazgo; update public.obra set agente_pausado = false where agente_pausado;");
+  await pg.exec("truncate public.registro, public.hallazgo cascade; update public.obra set agente_pausado = false where agente_pausado;");
 });
 
 const PROPUESTA = {
@@ -211,7 +211,7 @@ test("rechaza roles que no reportan y entradas incompletas", async () => {
 
 test("una falla de la base no le llega al modelo con detalles", async (t) => {
   t.mock.method(console, "error", () => {});
-  const rota: Base = { comoUsuario: () => Promise.reject(new Error("clave secreta en db.interna:5432")) };
+  const rota: Base = { comoUsuario: () => Promise.reject(new Error("clave secreta en db.interna:5432")), comoAgente: () => assert.fail("no se usa") };
   const r = await usar("buscar_recintos", { texto: "", nivel: null }, andes, rota);
   assert.match(r, /No se pudo consultar/);
   assert.doesNotMatch(r, /secreta|5432/);

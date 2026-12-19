@@ -4,6 +4,7 @@ import { crearAutorizador } from "@trenoma/login";
 import { crearConexiones } from "./conexiones.ts";
 import { leerContactos } from "./contactos.ts";
 import { buscadorDe, crearHttp } from "./http.ts";
+import { crearInterno } from "./interno.ts";
 import { crearNumeros } from "./numeros.ts";
 import { crearPuente } from "./puente.ts";
 import { crearSupabase } from "./supabase.ts";
@@ -33,6 +34,9 @@ const supabase = crearSupabase({
 });
 
 const agenteUrl = process.env.AGENTE_URL || "http://localhost:4002";
+const secreto = process.env.AGENTE_INTERNO_SECRETO || undefined;
+const interno = crearInterno({ agenteUrl, secreto });
+if (!secreto) console.warn("Sin AGENTE_INTERNO_SECRETO: el agente no puede escribirles a los trabajadores ni leer sus respuestas.");
 const maximo = Number(process.env.WHATSAPP_MAX_NUMEROS) || 10;
 // Cada empresa vincula su número en Ajustes y tiene su propio puente, que solo atiende a su gente.
 const conexiones = crearConexiones({
@@ -45,13 +49,14 @@ const conexiones = crearConexiones({
       buscar: buscadorDe(fijos, numeros, empresa_id),
       supabase,
       agenteUrl,
+      interno,
       enviar: conexion.enviar,
       escribiendo: conexion.escribiendo,
     }),
 });
 
 // API de Ajustes (/api/whatsapp y /api/whatsapp/vinculo): la web la llama desde su servidor con WHATSAPP_URL.
-const app = crearHttp({ autorizar: crearAutorizador(url), supabase, numeros, fijos, conexiones });
+const app = crearHttp({ autorizar: crearAutorizador(url), supabase, numeros, fijos, conexiones, secreto });
 const puerto = Number(process.env.PORT ?? 4004);
 serve({ fetch: app.fetch, port: puerto }, (info) => console.log(`API de WhatsApp en http://localhost:${info.port}`));
 

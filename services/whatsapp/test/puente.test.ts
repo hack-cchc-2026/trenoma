@@ -19,7 +19,7 @@ const contactos = leerContactos(`${PEDRO}=pedro@andes-sur.example`);
 const buscar = (t: string) => contactos.get(t);
 
 beforeEach(async () => {
-  await pg.exec("truncate public.registro, public.hallazgo; update public.obra set agente_pausado = false where agente_pausado;");
+  await pg.exec("truncate public.registro, public.hallazgo cascade; update public.obra set agente_pausado = false where agente_pausado;");
 });
 
 const PROPUESTA = {

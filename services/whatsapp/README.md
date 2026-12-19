@@ -17,10 +17,11 @@ Queda como propuesta hasta que la jefa de obra la apruebe.
 La jefa de obra lo ve y lo decide en `/aprobar`, como cualquier otro hallazgo.
 
 > **Baileys no es oficial.** Usa el protocolo de WhatsApp Web sin permiso de Meta, y WhatsApp puede
-> bloquear el número. Usa un **chip de prepago aparte**, nunca tu número personal. El puente solo
-> responde: no manda mensajes por su cuenta, no escribe en grupos ni a listas, y a un número que no
-> está registrado le contesta una sola vez al día. Para algo más que la demo, lo correcto es la API
-> oficial (WhatsApp Cloud API).
+> bloquear el número. Usa un **chip de prepago aparte**, nunca tu número personal. El puente no escribe en
+> grupos ni a listas, y a un número que no está registrado le contesta una sola vez al día. Desde la 3.28 sí
+> escribe primero, pero solo a los trabajadores de la obra y a la jefa, y solo si la jefa dejó que el agente
+> coordine: eso sube el riesgo de bloqueo. Conviene que cada persona le escriba antes "llegué". Para algo más
+> que la demo, lo correcto es la API oficial (WhatsApp Cloud API).
 
 ## Un número por empresa
 
@@ -58,6 +59,21 @@ y lo escanea con el celular que va a atender el agente. Cada empresa tiene su pr
 
 Escribiendo `nuevo` se empieza un reporte desde cero; `ayuda` explica cómo reportar.
 
+## Encargos a los trabajadores (3.28)
+
+Los trabajadores no tienen cuenta: se reconocen por el celular guardado en DB → Trabajadores.
+
+| Escribe | Qué pasa |
+|---|---|
+| Un trabajador: "llegué" o "me voy" | Queda en la obra, o fuera de ella |
+| Un trabajador: `1`, "voy" | Acepta el encargo |
+| Un trabajador: `2`, "no puedo" y por qué | El agente busca a otra persona |
+| Un trabajador: "listo", mejor con foto | Queda terminado y la jefa decide si lo cierra |
+| La jefa: "sí H-031" o "no H-031" | Aprueba la propuesta o se queda con la decisión. Va con su propia sesión |
+
+El agente y el puente se hablan por `/interno/*`, con `AGENTE_INTERNO_SECRETO` y sin pasar por nginx. Si falta ese
+secreto, el puente funciona como antes y los encargos se avisan en persona desde Reportar.
+
 ## API de Ajustes
 
 El puente expone `GET` y `PUT /api/whatsapp` (contratos `API.verWhatsApp` y `API.guardarWhatsApp`) en el
@@ -78,6 +94,7 @@ En el `.env` de la raíz (ver `infra/.env.example`):
 | `SUPABASE_PUBLISHABLE_KEY` | Leer las personas de la empresa, la obra y subir la foto, siempre como la persona |
 | `WHATSAPP_URL` | Para la web: dónde está la API del puente. En docker compose ya viene `http://whatsapp:4004`; con `pnpm dev`, `http://localhost:4004` |
 | `AGENTE_URL` | Dónde está el agente. Por defecto `http://localhost:4002`; en docker compose ya viene `http://agente:4001` |
+| `AGENTE_INTERNO_SECRETO` | Para los encargos (3.28): el mismo valor largo y al azar en el agente y en el puente. Nunca en el repo |
 | `WHATSAPP_DATOS` | Carpeta con la sesión vinculada de cada empresa (`sesiones/<empresa_id>/`) y los números (`numeros.json`). Por defecto `services/whatsapp/.datos-whatsapp/` (ignorada por git) |
 | `WHATSAPP_CONTACTOS` | Opcional, respaldo para la demo: números fijos `telefono=correo` o `telefono=correo/obra_id`, separados por comas. En Ajustes salen como "Fijo en el servidor" y no se cambian ahí |
 | `WHATSAPP_MAX_NUMEROS` | Cuántas empresas pueden tener su número vinculado a la vez, 10 por defecto |

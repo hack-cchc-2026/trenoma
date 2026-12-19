@@ -50,7 +50,7 @@ const idDe = async (codigo: string) =>
   (await pg.query<{ id: string }>("select id from public.hallazgo where codigo = $1 and empresa_id = $2", [codigo, andes.token.empresa_id])).rows[0]!.id;
 
 beforeEach(async () => {
-  await pg.exec("truncate public.registro, public.hallazgo;");
+  await pg.exec("truncate public.registro, public.hallazgo cascade;");
   // H-001 filtración (amarillo), H-002 baranda (rojo), H-003 filtración rechazada.
   await usar("proponer_hallazgo", FILTRACION);
   await usar("proponer_hallazgo", BARANDA);
@@ -156,6 +156,7 @@ test("buscar_recintos trae los m² y ver_cuadrillas encuentra a una persona por 
 test("las herramientas de consulta corren en una transacción de solo lectura y no escriben", async () => {
   const sentencias: string[] = [];
   const espia: Base = {
+    ...base,
     comoUsuario: (token, hacer, actor) =>
       base.comoUsuario(token, (consultar) => hacer(((texto, valores) => (sentencias.push(texto.trim()), consultar(texto, valores))) as Consultar), actor),
   };

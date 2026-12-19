@@ -8,4 +8,5 @@ export * from "./registro.ts";
 export * from "./token.ts";
 export * from "./ia.ts";
 export * from "./whatsapp.ts";
+export * from "./vivo.ts";
 export * from "./api.ts";

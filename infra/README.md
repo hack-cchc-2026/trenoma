@@ -40,6 +40,8 @@ docker compose -f infra/docker-compose.yml up --build
 - **WhatsApp** queda en espera hasta que estén `SUPABASE_SECRET_KEY` y `WHATSAPP_URL=http://whatsapp:4004` en Coolify.
   Después de desplegar, cada empresa vincula su número con un QR en Ajustes. Las sesiones y los números
   quedan en el volumen `whatsapp-datos`. Pasos completos en `services/whatsapp/README.md`.
+- **Encargos por WhatsApp (3.28):** crea `AGENTE_INTERNO_SECRETO` en Coolify con un texto largo al azar (por ejemplo
+  `openssl rand -hex 32`). Lo usan solo el agente y el puente para hablarse. Antes de desplegar, aplica `db/migrations/0010_agente_vivo.sql`.
 - `IA_SITIOS_PERMITIDOS` limita a qué servicios de IA puede llamar el agente: OpenAI, Groq, OpenRouter, DeepSeek y Gemini (`generativelanguage.googleapis.com`). Para cambiar la lista, define la variable en Coolify (dominios separados por comas) y vuelve a desplegar. Ollama de un PC no funciona así.
 
 ## Rutas

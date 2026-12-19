@@ -23,7 +23,7 @@ const B = {
 const SECRETO = "SECRETO-BIOBIO filtración en la casa 1";
 
 beforeEach(async () => {
-  await pg.exec("truncate public.registro, public.hallazgo; update public.obra set agente_pausado = false;");
+  await pg.exec("truncate public.registro, public.hallazgo cascade; update public.obra set agente_pausado = false;");
   // Un hallazgo de Biobío, como dueño de la base, para ver que nadie de Andes lo alcanza.
   await pg.query(
     `insert into public.hallazgo (empresa_id, obra_id, codigo, texto, tipo, prioridad, solucion_propuesta, reportado_por)

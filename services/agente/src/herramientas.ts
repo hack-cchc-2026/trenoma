@@ -173,7 +173,7 @@ export function crearHerramientas(
 
     ver_cuadrillas: tool({
       description:
-        "Lista las cuadrillas de esta obra con sus trabajadores, si están disponibles y cuántos hallazgos abiertos tienen. Primero van los disponibles con menos trabajo. Sirve para asignar y para ver la carga o en qué cuadrilla está alguien.",
+        "Lista las cuadrillas de esta obra con sus trabajadores, si están disponibles, si hoy están en la obra (en_obra, null si no se sabe) y cuántos hallazgos abiertos tienen. Primero van los disponibles que están en la obra y con menos trabajo. Sirve para asignar y para ver la carga o en qué cuadrilla está alguien.",
       inputSchema: z.strictObject({
         especialidad: opcional(Especialidad).describe("La de la partida, o null para todas"),
         texto: z.string().default("").describe("Nombre de la cuadrilla o de un trabajador. Vacío trae todas."),
@@ -182,8 +182,8 @@ export function crearHerramientas(
         leer(async (consultar) => {
           const filas = await consultar<{ nombre: string; trabajadores: { nombre: string }[] }>(
             `select c.id, c.nombre, c.especialidad,
-                    coalesce(json_agg(json_build_object('id', t.id, 'nombre', t.nombre, 'disponible', t.disponible, 'abiertos', a.n)
-                                      order by t.disponible desc, a.n, t.nombre)
+                    coalesce(json_agg(json_build_object('id', t.id, 'nombre', t.nombre, 'disponible', t.disponible, 'en_obra', e.aqui, 'abiertos', a.n)
+                                      order by t.disponible desc, e.aqui desc nulls last, a.n, t.nombre)
                              filter (where t.id is not null), '[]') as trabajadores
              from public.cuadrilla c
              left join public.trabajador t on t.cuadrilla_id = c.id and t.empresa_id = c.empresa_id
@@ -193,6 +193,10 @@ export function crearHerramientas(
                  and coalesce(h.trabajador_id, h.trabajador_propuesto_id) = t.id
                  and (h.cuadrilla_id is null or h.trabajador_id is not null)
              ) a on true
+             -- Si nadie ha marcado llegada hoy, no se sabe quién está: null, no false.
+             left join lateral (
+               select bool_or(o.trabajador_id = t.id) as aqui from public.en_obra o where o.empresa_id = c.empresa_id and o.obra_id = c.obra_id
+             ) e on true
              where c.empresa_id = $1 and c.obra_id = $2 and ($3::text is null or c.especialidad::text = $3)
              group by c.id order by c.nombre`,
             [...ids, especialidad],

@@ -6,6 +6,7 @@ import { ConfigIA, EntradaConfigIA, PruebaIA } from "./ia.ts";
 import { FilaRecinto } from "./obra.ts";
 import { Plano } from "./plano.ts";
 import { Registro } from "./registro.ts";
+import { EntradaAsistencia, EntradaAutonomia, EntradaEncargo, EntradaRespuesta, Listo, RespuestaAgente, VistaAgente } from "./vivo.ts";
 import { EntradaWhatsApp, EstadoWhatsApp, VinculoWhatsApp } from "./whatsapp.ts";
 
 // Las entradas son estrictas: un campo de más, como empresa_id, se rechaza.
@@ -85,6 +86,7 @@ const PorObra = z.strictObject({ obra_id: Id });
 const todos = Rol.options;
 const reportan: Rol[] = ["capataz", "prevencionista", "jefa_obra"];
 const jefa: Rol[] = ["jefa_obra"];
+const siguen: Rol[] = todos.filter((r) => r !== "bodeguero");
 
 /**
  * Rutas de la API. En GET, `entrada` va en la query; en el resto, en el cuerpo JSON.
@@ -101,6 +103,21 @@ export const API = {
   listarRegistro: { metodo: "GET", ruta: "/api/registro", roles: todos, entrada: PorObra, salida: z.array(Registro) },
   verAgente: { metodo: "GET", ruta: "/api/agente", roles: todos, entrada: PorObra, salida: EstadoAgente },
   pausarAgente: { metodo: "PUT", ruta: "/api/agente", roles: jefa, entrada: EntradaAgente, salida: EstadoAgente },
+  /** 3.28 · Qué está haciendo el agente, quién está en la obra y los encargos. Bodega no lo ve. */
+  verVivo: { metodo: "GET", ruta: "/api/agente/vivo", roles: siguen, entrada: PorObra, salida: VistaAgente },
+  cambiarAutonomia: { metodo: "PUT", ruta: "/api/agente/autonomia", roles: jefa, entrada: EntradaAutonomia, salida: Listo },
+  marcarAsistencia: {
+    metodo: "POST",
+    ruta: "/api/agente/asistencia",
+    roles: ["jefa_obra", "capataz", "prevencionista", "oficina_tecnica"] as Rol[],
+    entrada: EntradaAsistencia,
+    salida: Listo,
+  },
+  decidirEncargo: { metodo: "POST", ruta: "/api/agente/encargos/:id", roles: jefa, entrada: EntradaEncargo, salida: Listo },
+  /** Foto final de un encargo. Responde la imagen, no JSON. */
+  fotoEncargo: { metodo: "GET", ruta: "/api/agente/encargos/:id/foto", roles: siguen, entrada: null, salida: null },
+  /** El visto bueno de la jefa por WhatsApp, con su sesión. */
+  responderAgente: { metodo: "POST", ruta: "/api/agente/respuesta", roles: jefa, entrada: EntradaRespuesta, salida: RespuestaAgente },
   /** Modelo de IA de la empresa del token. La llave nunca vuelve: solo `tiene_llave`. */
   verConfigIA: { metodo: "GET", ruta: "/api/agente/modelo", roles: jefa, entrada: null, salida: ConfigIA },
   guardarConfigIA: { metodo: "PUT", ruta: "/api/agente/modelo", roles: jefa, entrada: EntradaConfigIA, salida: ConfigIA },

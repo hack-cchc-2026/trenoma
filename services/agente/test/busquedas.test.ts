@@ -6,7 +6,7 @@ import { andes, chatear, crearBase, dice, modeloCon } from "./apoyo.ts";
 const { pg, base } = await crearBase();
 
 beforeEach(async () => {
-  await pg.exec("truncate public.registro, public.hallazgo;");
+  await pg.exec("truncate public.registro, public.hallazgo cascade;");
 });
 
 const FRASE = "En el pasillo del piso 2 (P-201) falta la baranda del vano de la escalera";
