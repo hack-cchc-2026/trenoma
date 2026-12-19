@@ -297,6 +297,18 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
     validado: false,
     creado_en: (opciones.ahora ?? new Date()).toISOString(),
   }));
+  // Los recintos salen con id nuevo y, si el dibujo no trae los códigos como texto, con códigos según su
+  // orden en pantalla: los hallazgos se ubican por código, así que se avisa qué códigos dejan de existir.
+  if (opciones.existente) {
+    const codigos = new Set(plano.recintos.map((r) => r.codigo));
+    const perdidos = opciones.existente.recintos.filter((r) => (entrada.reemplazar || nuevos.has(r.nivel)) && !codigos.has(r.codigo)).map((r) => r.codigo);
+    if (perdidos.length) {
+      const lista = perdidos.slice(0, 6).join(", ") + (perdidos.length > 6 ? "…" : "");
+      avisos.push(
+        `${perdidos.length === 1 ? "1 código de recinto del plano anterior ya no está" : `${perdidos.length} códigos de recinto del plano anterior ya no están`} (${lista}): los hallazgos ubicados en ${perdidos.length === 1 ? "él" : "ellos"} quedarán sin ubicar en el plano hasta que los vuelvas a ubicar.`,
+      );
+    }
+  }
   return { plano, capas: resumenCapas, avisos, pisos: niveles.map((n) => n.numero) };
 }
 
