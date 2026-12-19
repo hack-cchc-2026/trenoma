@@ -48,7 +48,9 @@ Lo que va entre comillas se dice. Lo demás se hace.
 
 ### 1:50 a 2:25 · La jefa decide
 
-**Pantalla:** notebook, `Aprobar`. Tocar **Aprobar**.
+**Pantalla:** notebook. En `Plano`, con la baranda todavía seleccionada, tocar **Revisar en Aprobar**: abre `Aprobar` en esa propuesta (también se llega desde la tarjeta del chat). Revisar que la tarjeta diga «Falta baranda» y P-201, y recién ahí tocar **Aprobar**.
+
+Si la tarjeta abierta es otra (por ejemplo, un rojo más antiguo de la obra en marcha), elegir la baranda en **En espera** antes de aprobar. Nunca aprobar sin leer el título.
 
 **Jefa:** «El agente propone, pero decido yo. Puedo aprobar, cambiar la prioridad o la cuadrilla, o rechazar diciendo por qué. Esta está bien: la apruebo.»
 
@@ -114,17 +116,22 @@ Los tiempos suponen unas 145 palabras por minuto. Al ensayar, el que manda es el
 
 **La noche anterior**
 
-- [ ] `.env` completo y `docker compose` arriba. Revisar los pasos en [`infra/README.md`](../infra/README.md).
+- [ ] `.env` completo y `docker compose` arriba. Revisar los pasos en [`infra/README.md`](../infra/README.md). Si la demo va en <https://moduar.sktrive.cl>, revisar que esté desplegada la versión de `main`.
 - [ ] Cuentas de Pedro (capataz) y Carla (jefa) creadas, y probadas en sus equipos.
+- [ ] **Modelo de IA de la empresa de la demo.** El modelo se elige por empresa: hasta que se elija, el chat responde «Falta elegir el modelo de IA». Con la sesión de Carla, en **Ajustes → Modelo de IA**: elegir proveedor y modelo (con visión), poner la llave, tocar **Probar conexión** y **Guardar**. Que sea la empresa de la demo (la de Carla y Pedro), no TEST.
+- [ ] **Medir un reporte con foto**, de Enviar a la tarjeta, con la sesión de Pedro y el modelo elegido. Debe tardar menos de 60 s (el agente corta a los 120 s). Si pasa de 20 s, mandar la foto en 0:10, durante el problema. Anotar el tiempo. Ojo: con una llave del plan gratuito de Gemini hay pocas llamadas por minuto; no ensayar justo antes de la demo.
 - [ ] Foto de la baranda en el celular: sin caras, patentes ni nombres. Puede ser de una maqueta o un dibujo.
-- [ ] Que el plano no parta vacío: cargar la obra en marcha, [`datos/demo/obra-en-marcha.sql`](../datos/README.md), el mismo día de la demo. Trae 16 hallazgos y deja libre el pasillo P-201, donde va la baranda.
-- [ ] Ensayar completo dos veces con reloj. Anotar cuánto tarda el agente.
+- [ ] Que el plano no parta vacío: cargar la obra en marcha, [`datos/demo/obra-en-marcha.sql`](../datos/README.md). Trae 16 hallazgos y deja libre el pasillo P-201, donde va la baranda. Se carga una sola vez: el registro no se borra.
+- [ ] El mismo día de la demo, correr `datos/demo/refrescar-fechas.sql` en esa base (editor SQL de Supabase, o `psql "$DATABASE_URL" -f datos/demo/refrescar-fechas.sql`), para que las fechas de la obra en marcha queden de hoy y no salgan como vencidas.
+- [ ] Ensayar completo dos veces con reloj, **en otro recinto libre** (por ejemplo el baño del D-204 o el estar del D-201), no en P-201. Anotar cuánto tarda el agente. P-201 queda para la demo.
 
 **Diez minutos antes**
 
 - [ ] Celular cargado, sin notificaciones, con brillo al máximo y la sesión de Pedro abierta en `Reportar`.
 - [ ] Notebook enchufado, con la sesión de Carla abierta en `Plano`, piso 2.
-- [ ] Nadie ha reportado todavía la baranda de P-201 y el agente está activo, no en pausa.
+- [ ] **P-201 sin hallazgos abiertos.** En `Plano`, piso 2, tocar P-201. Si quedó una baranda de un ensayo o de una prueba, se cierra para que el agente no responda «ya está reportado»: si está propuesta, en `Aprobar` **Rechazar** con motivo «ensayo»; si ya estaba aprobada, en `Plano` **Cerrar trabajo terminado**. El registro no se borra, pero lo cerrado o rechazado no cuenta como abierto.
+- [ ] El agente está activo, no en pausa (`Registro`).
+- [ ] En **Ajustes → Modelo de IA** de la empresa de la demo sigue el modelo elegido: tocar **Probar conexión** una vez.
 - [ ] En `Reportar`, «Cuánto decide solo» está en **Solo propone**: así lo que dice el guion calza con lo que hace el agente.
 - [ ] Plan B abierto en otra ventana y video listo.
 - [ ] Internet del lugar probado, y el celular de otra persona listo para compartir.
@@ -133,10 +140,10 @@ Los tiempos suponen unas 145 palabras por minuto. Al ensayar, el que manda es el
 
 | Qué | Tarea | Si no llega |
 |---|---|---|
-| Modelo de IA con visión y sus llaves | 0.2 | Plan B completo |
-| Cuentas en Supabase | 0.7 | Plan B completo |
+| Modelo elegido en Ajustes de la empresa de la demo, con visión | 0.2 | Plan B completo |
+| Tiempo de un reporte con foto medido con ese modelo | 1.9 | Si pasa de 20 segundos, mandar la foto en 0:10, durante el problema. Si pasa de 60, plan B |
 | Foto de la baranda | 2.7 | Usar [`foto-filtracion-d204.jpg`](pruebas/foto-filtracion-d204.jpg) con «Hay agua bajando por el muro del baño del D-204, viene del cielo». Queda al menos en amarillo, así que no decir la frase sobre el rojo |
-| Medir cuánto tarda el agente | 1.9 | Si pasa de 20 segundos, mandar la foto en 0:10, durante el problema |
+| Video de respaldo | 3.9 | Sin plan C: si fallan el en vivo y el plan B, Narra cuenta el recorrido con el plano |
 
 ## Preguntas probables del jurado
 
