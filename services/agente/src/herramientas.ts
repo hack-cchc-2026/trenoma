@@ -447,7 +447,7 @@ export function crearHerramientas(
             archivos.length > MAX_ARCHIVOS && "Hay más archivos. Afina con otras palabras, la carpeta o la persona",
             archivos.length === 0 &&
               (alcance.token.rol === "jefa_obra"
-                ? "No hay ninguno con eso. Le preguntas a la jefa de obra, que ve todos los archivos: dile que no está y que lo puede subir en DB"
+                ? "No está en los archivos de la obra. Respóndele así, de tú: no está, y lo puedes subir en DB"
                 : "No hay ninguno que esta persona pueda abrir. Puede existir y no estar compartido con ella: no digas que no existe, di que la jefa de obra puede compartírselo"),
           ].filter(Boolean);
           return {

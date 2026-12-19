@@ -145,7 +145,8 @@ test("el chat encuentra archivos con los permisos de quien pregunta", async () =
   // A la jefa no se le dice que la jefa se lo comparta.
   const jefaSinNada = (await usar({ texto: "licencia de grúa" })).aviso;
   assert.match(jefaSinNada, /subir en DB/);
-  assert.doesNotMatch(jefaSinNada, /compart/);
+  // Si el aviso la nombra, el modelo le habla de ella como si fuera otra persona.
+  assert.doesNotMatch(jefaSinNada, /compart|jefa/);
   assert.equal((await usar({ texto: "H-001", carpeta: "documentos" }, andes)).archivos[0].nombre, "Propuesta H-001 · Filtración");
   assert.equal((await usar({ texto: "torre", carpeta: "planos" }, jefa, base, async () => [cad(jefa, "torre.dwg")])).total, 1);
   // Aunque la base no filtrara, la consulta solo pide los de la empresa del token.
