@@ -3,7 +3,8 @@
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f datos/demo/obra-en-marcha.sql
 --
 -- OJO: el registro no se borra nunca (db/migrations/0001). Cargarlo en una base es para siempre.
--- Las fechas se calculan desde el momento de la carga. Se puede repetir: lo que ya existe no se toca.
+-- Las fechas se calculan desde el momento de la carga. Se puede repetir, pero lo que ya existe no se toca
+-- (tampoco las fechas): para correrlas a "ahora" usa datos/demo/refrescar-fechas.sql.
 --
 -- Qué trae Edificio Los Aromos (Andes Sur): 16 hallazgos en todos los estados y plazos.
 --   Por aprobar: H-009 (vencido), H-013 (sin nadie disponible), H-014 (rojo), H-015 (sin ubicar), H-016
