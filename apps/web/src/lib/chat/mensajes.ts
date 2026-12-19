@@ -1,0 +1,44 @@
+/**
+ * Mensajes del chat de terreno. Se comparten entre la pantalla y el servidor, sin React ni Next.
+ */
+import type { Hallazgo } from "@trenoma/contracts";
+import type { FileUIPart, UIMessage } from "ai";
+
+/** Metadatos del mensaje del capataz: el id de la foto subida, para que el agente cree el hallazgo con ella. */
+export interface MetaMensaje {
+  foto_id?: string;
+}
+
+/** Partes de datos que puede mandar el agente además del texto. */
+export type DatosChat = {
+  /** Hallazgo que propuso el agente. Se muestra como propuesta hasta que la jefa de obra lo aprueba. */
+  hallazgo: Hallazgo;
+  /** Aviso del servidor, por ejemplo que el agente no está conectado y la respuesta es de ejemplo. */
+  aviso: string;
+};
+
+export type MensajeObra = UIMessage<MetaMensaje, DatosChat>;
+
+/** Texto del mensaje, uniendo sus partes de texto. */
+export function textoDe(mensaje: Pick<UIMessage, "parts">): string {
+  return mensaje.parts
+    .flatMap((p) => (p.type === "text" ? [p.text] : []))
+    .join("")
+    .trim();
+}
+
+/** Primera imagen adjunta, si hay. */
+export function fotoDe(mensaje: Pick<UIMessage, "parts">): FileUIPart | null {
+  for (const p of mensaje.parts) {
+    if (p.type === "file" && p.mediaType.startsWith("image")) return p;
+  }
+  return null;
+}
+
+/** El último mensaje del capataz. */
+export function ultimoDelUsuario<M extends Pick<UIMessage, "role" | "parts">>(mensajes: readonly M[]): M | null {
+  for (let i = mensajes.length - 1; i >= 0; i--) {
+    if (mensajes[i]!.role === "user") return mensajes[i]!;
+  }
+  return null;
+}

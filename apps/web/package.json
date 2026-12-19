@@ -11,11 +11,13 @@
     "check": "next typegen && tsc --noEmit && node --test test/*.test.ts"
   },
   "dependencies": {
+    "@ai-sdk/react": "^4.0.211",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
     "@trenoma/contracts": "workspace:*",
     "@trenoma/login": "workspace:*",
     "@trenoma/ui": "workspace:*",
+    "ai": "^7.1.15",
     "lucide-react": "^1.94.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
