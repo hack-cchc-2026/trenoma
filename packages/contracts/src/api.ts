@@ -1,0 +1,99 @@
+import { z } from "zod";
+import { Id, Prioridad, Rol } from "./comun.ts";
+import { Hallazgo } from "./hallazgo.ts";
+import { FilaRecinto } from "./obra.ts";
+import { Plano } from "./plano.ts";
+import { Registro } from "./registro.ts";
+
+// Las entradas son estrictas: un campo de más, como empresa_id, se rechaza.
+// La única excepción es el chat, donde el AI SDK agrega campos propios y zod descarta lo que sobra.
+
+const Motivo = z.string().trim().min(1);
+
+/** `messages` son los UIMessage del AI SDK; el servicio los valida con el SDK. */
+export const EntradaChat = z.object({ obra_id: Id, messages: z.array(z.unknown()).min(1) });
+export type EntradaChat = z.infer<typeof EntradaChat>;
+
+export const FotoSubida = z.object({ foto_id: Id, foto_url: z.string().min(1) });
+export type FotoSubida = z.infer<typeof FotoSubida>;
+
+/** Reporte de terreno: el agente lo convierte en un hallazgo propuesto. */
+export const EntradaProponer = z
+  .strictObject({ obra_id: Id, texto: z.string().trim(), foto_id: Id.nullable() })
+  .refine((r) => r.texto !== "" || r.foto_id !== null, "Falta una foto o una frase");
+export type EntradaProponer = z.infer<typeof EntradaProponer>;
+
+/**
+ * Decisión de la jefa de obra.
+ * - aprobar: acepta la propuesta tal cual. Si no trae asignacion_propuesta, hay que usar cambiar.
+ * - cambiar: aprueba con otra prioridad, otra asignación o ambas.
+ */
+export const EntradaDecision = z.discriminatedUnion("accion", [
+  z.strictObject({ accion: z.literal("aprobar") }),
+  z
+    .strictObject({
+      accion: z.literal("cambiar"),
+      prioridad: Prioridad.optional(),
+      asignacion: z.strictObject({ cuadrilla_id: Id, trabajador_id: Id.nullable() }).optional(),
+      motivo: Motivo,
+    })
+    .refine((d) => d.prioridad !== undefined || d.asignacion !== undefined, "Cambia la prioridad o la asignación"),
+  z.strictObject({ accion: z.literal("rechazar"), motivo: Motivo }),
+  z.strictObject({ accion: z.literal("cerrar") }),
+]);
+export type EntradaDecision = z.infer<typeof EntradaDecision>;
+
+export const EstadoAgente = z.object({ activo: z.boolean() });
+export type EstadoAgente = z.infer<typeof EstadoAgente>;
+
+export const EntradaAgente = z.strictObject({ obra_id: Id, activo: z.boolean(), motivo: Motivo.optional() });
+export type EntradaAgente = z.infer<typeof EntradaAgente>;
+
+export const EntradaGenerarPlano = z.strictObject({ obra_id: Id, recintos: z.array(FilaRecinto).min(1) });
+export type EntradaGenerarPlano = z.infer<typeof EntradaGenerarPlano>;
+
+export const ErrorApi = z.object({
+  error: z.object({
+    codigo: z.enum([
+      "entrada_invalida", // 400
+      "sin_sesion", // 401
+      "sin_permiso", // 403
+      "no_existe", // 404: también si es de otra empresa
+      "estado_invalido", // 409: por ejemplo, aprobar algo ya rechazado
+      "agente_en_pausa", // 409
+      "interno", // 500
+    ]),
+    mensaje: z.string().min(1),
+  }),
+});
+export type ErrorApi = z.infer<typeof ErrorApi>;
+
+const PorObra = z.strictObject({ obra_id: Id });
+const todos = Rol.options;
+const reportan: Rol[] = ["capataz", "prevencionista", "jefa_obra"];
+const jefa: Rol[] = ["jefa_obra"];
+
+/**
+ * Rutas de la API. En GET, `entrada` va en la query; en el resto, en el cuerpo JSON.
+ * Todas piden `Authorization: Bearer <token>` y responden `ErrorApi` si fallan.
+ */
+export const API = {
+  /** Responde el stream de mensajes del AI SDK, no JSON. */
+  chat: { metodo: "POST", ruta: "/api/chat", roles: reportan, entrada: EntradaChat, salida: null },
+  /** multipart/form-data con el campo `foto`. */
+  subirFoto: { metodo: "POST", ruta: "/api/fotos", roles: reportan, entrada: null, salida: FotoSubida },
+  proponer: { metodo: "POST", ruta: "/api/hallazgos", roles: reportan, entrada: EntradaProponer, salida: Hallazgo },
+  listarHallazgos: { metodo: "GET", ruta: "/api/hallazgos", roles: todos, entrada: PorObra, salida: z.array(Hallazgo) },
+  decidir: { metodo: "POST", ruta: "/api/hallazgos/:id/decision", roles: jefa, entrada: EntradaDecision, salida: Hallazgo },
+  listarRegistro: { metodo: "GET", ruta: "/api/registro", roles: todos, entrada: PorObra, salida: z.array(Registro) },
+  verAgente: { metodo: "GET", ruta: "/api/agente", roles: todos, entrada: PorObra, salida: EstadoAgente },
+  pausarAgente: { metodo: "PUT", ruta: "/api/agente", roles: jefa, entrada: EntradaAgente, salida: EstadoAgente },
+  verPlano: { metodo: "GET", ruta: "/api/plano", roles: todos, entrada: PorObra, salida: Plano },
+  generarPlano: {
+    metodo: "POST",
+    ruta: "/api/plano",
+    roles: ["jefa_obra", "oficina_tecnica"] as Rol[],
+    entrada: EntradaGenerarPlano,
+    salida: Plano,
+  },
+} as const;
