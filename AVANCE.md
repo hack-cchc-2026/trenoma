@@ -78,6 +78,7 @@ Los extras se toman en orden, cada uno en su rama, y solo con el núcleo congela
 | 3.7 | WEB + DATOS | P | Extra 4: modo sin internet en el celular | dom 00:30 | 2.8 | — | Libre | |
 | 3.8 | AGENTE + WEB | L | Extra 5: bodega (stock, faltantes y sobrantes) | dom 00:30 | 2.8 | — | Libre | |
 | 3.9 | Todos | L | Congelar todo y grabar el video de respaldo de la demo | dom 01:00 | 2.8 | — | Libre | |
+| 3.10 | AGENTE + WEB + CONTRATOS | L | Proveedor de IA configurable: Ollama, API compatible con OpenAI y pantalla de ajustes para la jefa | dom 01:00 | 2.8 | Miguel | En curso | En la rama `claude/project-thread-r50vh5` |
 
 ## Etapa 4 · Entrega y pitch · dom hasta 10:00
 
