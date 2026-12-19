@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { crearAutorizador } from "@trenoma/login";
 import { almacenEnMemoria, crearApp } from "./app.ts";
+import { dibujosEnCarpeta, dibujosEnMemoria } from "./cad/almacen.ts";
 import { cargarSemilla } from "./semilla.ts";
 
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -16,7 +17,11 @@ if (process.env.PLANO_SEMILLA !== "0") {
   const cargados = await cargarSemilla(almacen, new URL("../../../", import.meta.url));
   console.log(`Semilla: ${cargados} planos de datos/ cargados.`);
 }
-const app = crearApp({ autorizar: crearAutorizador(supabaseUrl), almacen });
+// Planos CAD subidos: en una carpeta si CAD_DIRECTORIO existe (para que no se pierdan al reiniciar), si no en memoria.
+const carpetaCad = process.env.CAD_DIRECTORIO;
+const dibujos = carpetaCad ? dibujosEnCarpeta(carpetaCad) : dibujosEnMemoria();
+console.log(carpetaCad ? `Planos CAD en ${carpetaCad}.` : "Planos CAD en memoria (CAD_DIRECTORIO no está): se pierden al reiniciar.");
+const app = crearApp({ autorizar: crearAutorizador(supabaseUrl), almacen, dibujos });
 
 serve({ fetch: app.fetch, port: puerto }, (info) => {
   console.log(`Servicio de plano escuchando en http://localhost:${info.port}`);

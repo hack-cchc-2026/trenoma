@@ -1,0 +1,168 @@
+/**
+ * DXF de texto escritos a mano para las pruebas y para el ejemplo ficticio (`ejemplos/departamento-ejemplo.dxf`).
+ * Formato R12 (AC1009) más $INSUNITS, que abren AutoCAD, LibreCAD, QCAD y dxf-parser.
+ */
+
+type Par = [number, string | number];
+
+const fmt = (v: string | number) => (typeof v === "number" ? (Number.isInteger(v) ? `${v}.0` : String(Math.round(v * 1e6) / 1e6)) : v);
+
+export class Dxf {
+  private capas: { nombre: string; color: number; apagada: boolean }[] = [];
+  private bloques: { nombre: string; base: [number, number]; pares: Par[] }[] = [];
+  private entidades: Par[] = [];
+  private actual: Par[] = this.entidades;
+
+  private readonly opciones: { insunits?: number; acadver?: string };
+
+  constructor(opciones: { insunits?: number; acadver?: string } = {}) {
+    this.opciones = opciones;
+  }
+
+  capa(nombre: string, color = 7, apagada = false) {
+    this.capas.push({ nombre, color, apagada });
+    return this;
+  }
+
+  /** Lo que se agregue dentro de `dibujar` va al bloque. */
+  bloque(nombre: string, base: [number, number], dibujar: (d: this) => void) {
+    const pares: Par[] = [];
+    const antes = this.actual;
+    this.actual = pares;
+    dibujar(this);
+    this.actual = antes;
+    this.bloques.push({ nombre, base, pares });
+    return this;
+  }
+
+  private ent(tipo: string, capa: string, pares: Par[]) {
+    this.actual.push([0, tipo], [8, capa], ...pares);
+    return this;
+  }
+
+  linea(capa: string, x1: number, y1: number, x2: number, y2: number) {
+    return this.ent("LINE", capa, [[10, x1], [20, y1], [30, 0], [11, x2], [21, y2], [31, 0]]);
+  }
+
+  /** Polilínea R12: vértices [x, y] o [x, y, bulge]. */
+  polilinea(capa: string, vertices: ([number, number] | [number, number, number])[], cerrada = false) {
+    this.ent("POLYLINE", capa, [[66, 1], [10, 0], [20, 0], [30, 0], [70, cerrada ? 1 : 0]]);
+    for (const [x, y, b] of vertices) this.actual.push([0, "VERTEX"], [8, capa], [10, x], [20, y], [30, 0], ...(b ? ([[42, b]] as Par[]) : []));
+    this.actual.push([0, "SEQEND"], [8, capa]);
+    return this;
+  }
+
+  /** Polilínea liviana (R13 en adelante), para probar ese camino. */
+  lwpolilinea(capa: string, vertices: [number, number][], cerrada = false) {
+    return this.ent("LWPOLYLINE", capa, [[90, vertices.length], [70, cerrada ? 1 : 0], ...vertices.flatMap(([x, y]): Par[] => [[10, x], [20, y]])]);
+  }
+
+  rectangulo(capa: string, x: number, y: number, ancho: number, largo: number) {
+    return this.polilinea(capa, [[x, y], [x + ancho, y], [x + ancho, y + largo], [x, y + largo]], true);
+  }
+
+  circulo(capa: string, x: number, y: number, r: number) {
+    return this.ent("CIRCLE", capa, [[10, x], [20, y], [30, 0], [40, r]]);
+  }
+
+  /** Ángulos en grados, contra el reloj. */
+  arco(capa: string, x: number, y: number, r: number, desde: number, hasta: number) {
+    return this.ent("ARC", capa, [[10, x], [20, y], [30, 0], [40, r], [50, desde], [51, hasta]]);
+  }
+
+  texto(capa: string, x: number, y: number, alto: number, texto: string, angulo = 0) {
+    return this.ent("TEXT", capa, [[10, x], [20, y], [30, 0], [40, alto], [1, texto], ...(angulo ? ([[50, angulo]] as Par[]) : [])]);
+  }
+
+  /** MTEXT (R13 en adelante): `\P` es salto de línea. */
+  mtexto(capa: string, x: number, y: number, alto: number, texto: string) {
+    return this.ent("MTEXT", capa, [[10, x], [20, y], [30, 0], [40, alto], [1, texto]]);
+  }
+
+  insertar(capa: string, bloque: string, x: number, y: number, opciones: { giro?: number; escala?: [number, number] } = {}) {
+    const [sx, sy] = opciones.escala ?? [1, 1];
+    return this.ent("INSERT", capa, [[2, bloque], [10, x], [20, y], [30, 0], [41, sx], [42, sy], [43, 1], [50, opciones.giro ?? 0]]);
+  }
+
+  /** Para probar que el paper space se salta. */
+  enPapel(capa: string, x1: number, y1: number, x2: number, y2: number) {
+    this.actual.push([0, "LINE"], [67, 1], [8, capa], [10, x1], [20, y1], [30, 0], [11, x2], [21, y2], [31, 0]);
+    return this;
+  }
+
+  toString(): string {
+    const p: Par[] = [[0, "SECTION"], [2, "HEADER"], [9, "$ACADVER"], [1, this.opciones.acadver ?? "AC1009"]];
+    if (this.opciones.insunits !== undefined) p.push([9, "$INSUNITS"], [70, this.opciones.insunits]);
+    p.push([0, "ENDSEC"]);
+    p.push([0, "SECTION"], [2, "TABLES"], [0, "TABLE"], [2, "LAYER"], [70, this.capas.length]);
+    for (const c of this.capas) p.push([0, "LAYER"], [2, c.nombre], [70, 0], [62, c.apagada ? -c.color : c.color], [6, "CONTINUOUS"]);
+    p.push([0, "ENDTAB"], [0, "ENDSEC"]);
+    p.push([0, "SECTION"], [2, "BLOCKS"]);
+    for (const b of this.bloques) {
+      p.push([0, "BLOCK"], [8, "0"], [2, b.nombre], [70, 0], [10, b.base[0]], [20, b.base[1]], [30, 0], [3, b.nombre], ...b.pares, [0, "ENDBLK"], [8, "0"]);
+    }
+    p.push([0, "ENDSEC"]);
+    p.push([0, "SECTION"], [2, "ENTITIES"], ...this.entidades, [0, "ENDSEC"], [0, "EOF"]);
+    return p.map(([c, v]) => `${String(c).padStart(3)}\r\n${fmt(v)}`).join("\r\n") + "\r\n";
+  }
+}
+
+/**
+ * Departamento ficticio de 9 × 7 m, en metros: muros, puertas (un bloque insertado girado), ventanas,
+ * muebles, enchufes, textos de recintos, cotas y una capa de ejes apagada.
+ */
+export function departamentoEjemplo(): Dxf {
+  const d = new Dxf({ insunits: 6 })
+    .capa("MUROS", 7)
+    .capa("PUERTAS", 3)
+    .capa("VENTANAS", 4)
+    .capa("MOBILIARIO", 8)
+    .capa("ELECTRICO", 1)
+    .capa("TEXTOS", 7)
+    .capa("COTAS", 2)
+    .capa("EJES", 9, true);
+
+  // Puerta de 0,8 m: hoja y barrido, con la base en la bisagra.
+  d.bloque("PUERTA-80", [0, 0], (b) => b.linea("0", 0, 0, 0, 0.8).arco("0", 0, 0, 0.8, 0, 90));
+
+  // Muros: contorno exterior (20 cm) y tabiques.
+  d.rectangulo("MUROS", 0, 0, 9, 7).rectangulo("MUROS", 0.2, 0.2, 8.6, 6.6);
+  d.linea("MUROS", 4, 0.2, 4, 3.4).linea("MUROS", 4.12, 0.2, 4.12, 3.4);
+  d.linea("MUROS", 0.2, 3.4, 3.1, 3.4).linea("MUROS", 0.2, 3.52, 3.1, 3.52);
+  d.linea("MUROS", 4.12, 3.4, 8.8, 3.4).linea("MUROS", 4.12, 3.52, 5.4, 3.52);
+  d.linea("MUROS", 6.2, 3.52, 8.8, 3.52);
+  d.linea("MUROS", 6.6, 3.52, 6.6, 6.8).linea("MUROS", 6.72, 3.52, 6.72, 6.8);
+
+  // Puertas: acceso, dormitorios y baño.
+  d.insertar("PUERTAS", "PUERTA-80", 3.1, 3.46, { giro: 0 });
+  d.insertar("PUERTAS", "PUERTA-80", 5.4, 3.46, { giro: 0 });
+  d.insertar("PUERTAS", "PUERTA-80", 6.66, 4.2, { giro: 90 });
+
+  // Ventanas: dos líneas en el vano.
+  for (const [x1, x2] of [[1, 2.8], [5, 7.4]] as const) d.linea("VENTANAS", x1, 0.07, x2, 0.07).linea("VENTANAS", x1, 0.13, x2, 0.13);
+  d.linea("VENTANAS", 1, 6.87, 3.4, 6.87).linea("VENTANAS", 1, 6.93, 3.4, 6.93);
+
+  // Muebles: camas, mesa con sillas y artefactos del baño (lavamanos con bulge).
+  d.rectangulo("MOBILIARIO", 1, 0.6, 1.5, 2).rectangulo("MOBILIARIO", 5.2, 0.6, 1.4, 1.9);
+  d.circulo("MOBILIARIO", 2, 5.2, 0.6);
+  for (const [x, y] of [[2, 4.3], [2, 6.1], [1.1, 5.2], [2.9, 5.2]] as const) d.circulo("MOBILIARIO", x, y, 0.2);
+  d.rectangulo("MOBILIARIO", 7.6, 6.1, 0.7, 0.45);
+  d.polilinea("MOBILIARIO", [[7.2, 4], [8.2, 4, 1], [7.2, 4]], false);
+
+  // Enchufes.
+  for (const [x, y] of [[0.35, 1.6], [3.85, 2.2], [4.3, 1.2], [8.65, 2], [0.35, 4.6], [6.45, 6.4]] as const) d.circulo("ELECTRICO", x, y, 0.08);
+
+  // Recintos.
+  d.texto("TEXTOS", 1.2, 2.9, 0.22, "DORMITORIO 1").texto("TEXTOS", 1.2, 2.6, 0.16, "10,8 m²");
+  d.texto("TEXTOS", 4.8, 2.9, 0.22, "DORMITORIO 2").texto("TEXTOS", 4.8, 2.6, 0.16, "13,9 m²");
+  d.texto("TEXTOS", 3.6, 5.6, 0.22, "ESTAR COMEDOR").texto("TEXTOS", 3.6, 5.3, 0.16, "20,3 m²");
+  d.texto("TEXTOS", 7.1, 5, 0.22, "BAÑO").texto("TEXTOS", 7.1, 4.7, 0.16, "6,4 m²");
+
+  // Cotas generales.
+  d.linea("COTAS", 0, -0.6, 9, -0.6).linea("COTAS", 0, -0.45, 0, -0.75).linea("COTAS", 9, -0.45, 9, -0.75).texto("COTAS", 4.2, -0.5, 0.18, "9,00");
+  d.linea("COTAS", -0.6, 0, -0.6, 7).linea("COTAS", -0.45, 0, -0.75, 0).linea("COTAS", -0.45, 7, -0.75, 7).texto("COTAS", -0.7, 3.2, 0.18, "7,00", 90);
+
+  // Ejes, en una capa apagada.
+  d.linea("EJES", 4.06, -1, 4.06, 8).linea("EJES", -1, 3.46, 10, 3.46);
+  return d;
+}

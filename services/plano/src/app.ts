@@ -9,6 +9,7 @@
  *                                      Si el archivo es un modelo IFC, lo lee como en /modelo.
  *   POST /api/plano/modelo          → (extra) multipart con `modelo` (.ifc o .ifczip, hasta 100 MB) y
  *                                      `obra_id` → { plano, recintos, avisos, resumen }
+ *   /api/plano/cad                  → planos CAD (.dwg y .dxf) de la obra: ver src/cad/rutas.ts
  *
  * Todas las rutas /api piden `Authorization: Bearer <token>`. `empresa_id` y `rol` salen solo
  * del token verificado. Los errores responden `ErrorApi`.
@@ -20,6 +21,8 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { generarPlano } from "./generador.ts";
 import { ErrorModelo, esModeloIfc, leerIfc } from "./ifc.ts";
+import { dibujosEnMemoria, type AlmacenDibujos } from "./cad/almacen.ts";
+import { RUTA_CAD, rutasCad } from "./cad/rutas.ts";
 import { planoDesdeModelo } from "./modelo.ts";
 import { aFilasContrato, ErrorPlanilla, filasDesdeContrato, leerPlanilla } from "./planilla.ts";
 
@@ -56,6 +59,8 @@ export function almacenEnMemoria(): AlmacenPlanos {
 export interface OpcionesApp {
   autorizar: Autorizar;
   almacen?: AlmacenPlanos;
+  /** Planos CAD subidos. Por defecto en memoria. */
+  dibujos?: AlmacenDibujos;
 }
 
 type Codigo = ErrorApi["error"]["codigo"];
@@ -90,13 +95,14 @@ const EntradaPlanilla = z.strictObject({
 
 const EntradaModelo = z.strictObject({ obra_id: z.string().min(1) });
 
-export function crearApp({ autorizar, almacen = almacenEnMemoria() }: OpcionesApp) {
+export function crearApp({ autorizar, almacen = almacenEnMemoria(), dibujos = dibujosEnMemoria() }: OpcionesApp) {
   const app = new Hono();
 
   app.get("/salud", (c) => c.json({ ok: true, servicio: "plano" }));
 
   const limitePlanilla = bodyLimit({ maxSize: LIMITE_BYTES, onError: (c) => fallar(c, "entrada_invalida", "El archivo supera los 5 MB.", 413) });
-  app.use("/api/*", (c, next) => (c.req.path === RUTA_MODELO ? next() : limitePlanilla(c, next)));
+  // El modelo IFC y el plano CAD tienen su propio tope.
+  app.use("/api/*", (c, next) => (c.req.path === RUTA_MODELO || (c.req.path === RUTA_CAD && c.req.method === "POST") ? next() : limitePlanilla(c, next)));
   app.use(
     RUTA_MODELO,
     bodyLimit({ maxSize: LIMITE_MODELO_BYTES, onError: (c) => fallar(c, "entrada_invalida", "El modelo supera los 100 MB. Sube un .ifczip o exporta solo arquitectura.", 413) }),
@@ -171,6 +177,8 @@ export function crearApp({ autorizar, almacen = almacenEnMemoria() }: OpcionesAp
     await almacen.guardar(resultado.plano);
     return c.json(resultado);
   });
+
+  rutasCad(app, { autorizar, dibujos });
 
   app.onError((e, c) => {
     if (e instanceof ErrorSesion) return c.json(e.cuerpo, e.status);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { API, ConfigIA, EntradaConfigIA, EntradaConstruccion, EntradaDecision, EntradaProyecto, EntradaWhatsApp, gestionanProyectos, Hallazgo, normalizarCelular, Plano, Token } from "./index.ts";
+import { API, ConfigIA, DibujoCad, ResumenDibujoCad, EntradaConfigIA, EntradaConstruccion, EntradaDecision, EntradaProyecto, EntradaWhatsApp, gestionanProyectos, Hallazgo, normalizarCelular, Plano, Token } from "./index.ts";
 
 const jefa = { id: "u-1", nombre: "Carla Muñoz" };
 const asignacion = { cuadrilla: { id: "c-1", nombre: "Cuadrilla Sanitaria 1" }, trabajador: null };
@@ -49,6 +49,9 @@ test("API: ninguna entrada acepta empresa_id", () => {
     pausarAgente: { obra_id: "o-1", activo: false },
     verPlano: { obra_id: "o-1" },
     generarPlano: { obra_id: "o-1", recintos: [{ codigo: "A", nombre: "Baño", nivel: 1, m2: 4.2 }] },
+    listarDibujosCad: { obra_id: "o-1" },
+    verDibujoCad: { obra_id: "o-1" },
+    borrarDibujoCad: { obra_id: "o-1" },
   };
   for (const [nombre, entrada] of Object.entries(validas)) {
     const esquema = API[nombre as keyof typeof validas].entrada;
@@ -124,4 +127,28 @@ test("whatsapp: celular de Chile en cualquier forma queda 569 y 8 dígitos", () 
   }
   assert.deepEqual(EntradaWhatsApp.parse({ telefono: null }), { telefono: null });
   assert.equal(EntradaWhatsApp.safeParse({ telefono: "56912345678", empresa_id: "otra" }).success, false);
+});
+
+test("cad: capas con trazos de al menos dos puntos y textos con alto", () => {
+  const base = {
+    id: "cad-1",
+    empresa_id: "e-1",
+    obra_id: "o-1",
+    nombre: "planta.dwg",
+    formato: "dwg",
+    version: "AutoCAD 2018 (AC1032)",
+    unidades: "m",
+    en_metros: true,
+    ancho: 10,
+    largo: 8,
+    entidades: 1,
+    avisos: [],
+    subido_por: { id: "u-1", nombre: "Ana" },
+    subido_en: "2026-12-19T09:42:00-03:00",
+  };
+  const capa = { nombre: "MUROS", visible: true, trazos: [[0, 0, 10, 0]], textos: [{ x: 1, y: 1, alto: 0.2, angulo: 0, texto: "Baño" }] };
+  assert.ok(ok(DibujoCad, { ...base, capas: [capa] }));
+  assert.ok(ok(ResumenDibujoCad, { ...base, capas: ["MUROS"] }));
+  assert.ok(!ok(DibujoCad, { ...base, capas: [{ ...capa, trazos: [[0, 0]] }] }));
+  assert.ok(!ok(DibujoCad, { ...base, formato: "pdf", capas: [capa] }));
 });

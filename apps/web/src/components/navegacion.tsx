@@ -26,7 +26,8 @@ export function Navegacion({ secciones }: { secciones: { ruta: RutaSeccion; etiq
     >
       {secciones.map(({ ruta, etiqueta, escritorio }) => {
         const Icono = ICONO[ruta];
-        const activa = actual === ruta;
+        // /plano/cad sigue siendo la sección Plano.
+        const activa = actual === ruta || actual.startsWith(`${ruta}/`);
         return (
           <Link
             key={ruta}

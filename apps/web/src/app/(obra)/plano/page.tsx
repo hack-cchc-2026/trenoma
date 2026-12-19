@@ -1,5 +1,6 @@
 import { API } from "@trenoma/contracts";
-import { cn } from "@trenoma/ui";
+import { buttonVariants, cn } from "@trenoma/ui";
+import { FileStack } from "lucide-react";
 import Link from "next/link";
 import { PlanoConLista } from "@/components/plano";
 import { Refrescar } from "@/components/refrescar";
@@ -20,7 +21,14 @@ export default async function PlanoObra({ searchParams }: { searchParams: Promis
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 sm:p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-        <h1 className="text-3xl">Plano de la obra</h1>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h1 className="text-3xl">Plano de la obra</h1>
+          {/* 3.22: los .dwg y .dxf de la obra, aparte del plano generado. */}
+          <Link href="/plano/cad" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            <FileStack aria-hidden />
+            Planos CAD
+          </Link>
+        </div>
         {elegido && (
           <nav aria-label="Planos de ejemplo" className="flex flex-wrap gap-1">
             {planosEjemplo.map((p) => (

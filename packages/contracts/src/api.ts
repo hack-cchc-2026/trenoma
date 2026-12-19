@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DibujoCad, ResumenDibujoCad } from "./cad.ts";
 import { Id, Prioridad, Rol } from "./comun.ts";
 import { Hallazgo } from "./hallazgo.ts";
 import { ConfigIA, EntradaConfigIA, PruebaIA } from "./ia.ts";
@@ -115,4 +116,10 @@ export const API = {
     entrada: EntradaGenerarPlano,
     salida: Plano,
   },
+  /** Planos CAD de la obra (.dwg o .dxf), de la empresa del token. */
+  listarDibujosCad: { metodo: "GET", ruta: "/api/plano/cad", roles: todos, entrada: PorObra, salida: z.array(ResumenDibujoCad) },
+  verDibujoCad: { metodo: "GET", ruta: "/api/plano/cad/:id", roles: todos, entrada: PorObra, salida: DibujoCad },
+  /** multipart/form-data con `archivo` (.dwg o .dxf, hasta `LIMITE_CAD_BYTES`) y `obra_id`. */
+  subirDibujoCad: { metodo: "POST", ruta: "/api/plano/cad", roles: ["jefa_obra", "oficina_tecnica"] as Rol[], entrada: null, salida: ResumenDibujoCad },
+  borrarDibujoCad: { metodo: "DELETE", ruta: "/api/plano/cad/:id", roles: ["jefa_obra", "oficina_tecnica"] as Rol[], entrada: PorObra, salida: ResumenDibujoCad },
 } as const;

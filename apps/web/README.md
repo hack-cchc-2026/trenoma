@@ -16,6 +16,7 @@ Antes de escribir UI: [packages/ui/DISENO.md](../../packages/ui/DISENO.md).
 | `/login` | Todos | — |
 | `/reportar` | Capataz, prevencionista, jefa de obra | 1.5: listo en modo de ejemplo; falta conectar al agente |
 | `/plano` | Todos | 1.2, 1.7 y 2.3 listos en modo de ejemplo: 2D y 3D con semáforo y lista del día |
+| `/plano/cad` | Todos (subir y borrar: jefa de obra y oficina técnica) | 3.22: planos .dwg y .dxf de la obra en 2D con sus capas. Falta probarla en un navegador y con PLANO real |
 | `/aprobar` | Jefa de obra | 2.4 lista; falta probarla con cuentas reales |
 | `/registro` | Todos | 2.5 lista en modo de ejemplo; falta probarla con cuentas reales |
 | `/indicadores` | Jefa de obra, prevencionista, oficina técnica, administrador de contrato | 3.6 lista en modo de ejemplo; falta probarla con cuentas reales |
@@ -174,6 +175,15 @@ Se calcula en la web sobre el `Hallazgo` del contrato (`GET /api/hallazgos`), co
 | `src/lib/indicadores/servidor.ts` | De dónde salen los hallazgos (ejemplo o agente) |
 | `src/ejemplos/obra-en-marcha.ts` | La obra en marcha de 3.17 con los ids del modo de ejemplo |
 | `test/indicadores.test.ts` | Pruebas de los cálculos, comparadas con lo que dice `obra-en-marcha.sql` |
+
+## Planos CAD (tarea 3.22)
+
+`/plano/cad` (botón «Planos CAD» en `/plano`): la lista de planos .dwg y .dxf de la obra, el visor 2D y, para jefa de obra y oficina técnica, la subida y el borrado.
+
+- Visor (`components/cad/visor-cad.tsx`): SVG con un `path` por capa, panel «Capas» para prenderlas y apagarlas (parten como vienen en el archivo), arrastrar para mover, rueda o pellizco para acercar, botones Acercar, Alejar y Ver el plano completo, y barra de escala si el archivo dice sus unidades. Lleva el rótulo «Capa de fondo · no se cruza con recintos ni hallazgos»: el dibujo no está ubicado sobre el plano generado.
+- Subida: el navegador manda el archivo a `POST /plano/cad/subir` (route handler), que revisa la sesión, el rol y que la obra sea de la persona, y lo reenvía a PLANO (`PLANO_URL`) con su token. PLANO lo valida y lo convierte. `next.config.ts` sube `proxyClientMaxBodySize` a 16 MB porque `proxy.ts` corta los cuerpos en 10 MB.
+- Borrar: acción de servidor `plano/cad/acciones.ts`, con confirmación.
+- Modo de ejemplo: muestra el departamento ficticio de `src/ejemplos/dibujo-cad-ejemplo.json` (copia del de `services/plano/ejemplos`) y no deja subir.
 
 ## Ajustes: modelo de IA (tarea 3.10)
 
