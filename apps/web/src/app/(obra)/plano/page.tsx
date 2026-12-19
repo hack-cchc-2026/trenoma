@@ -1,8 +1,39 @@
-import { Vacio } from "@/components/vacio";
+import { cn } from "@trenoma/ui";
+import Link from "next/link";
+import { VisorPlano } from "@/components/plano";
+import { planosEjemplo } from "@/ejemplos/planos";
 import { exigirSeccion } from "@/lib/sesion";
+import { planoDePantalla } from "@/lib/plano/servidor";
 
-/** Pendiente: tareas 1.2 (2D con capas), 1.7 (3D) y 2.3 (semáforo y lista del día). */
-export default async function PlanoObra() {
+/** 1.2: visor 2D con capas. Pendiente: 1.7 (3D, entra por `vista3d`) y 2.3 (lista del día). */
+export default async function PlanoObra({ searchParams }: { searchParams: Promise<{ obra?: string; ejemplo?: string }> }) {
   await exigirSeccion("/plano");
-  return <Vacio titulo="Plano de la obra">Esta obra todavía no tiene plano. Se genera desde la planilla de recintos.</Vacio>;
+  const { obra, ejemplo } = await searchParams;
+  const { plano, hallazgos, aviso, ejemplo: elegido } = await planoDePantalla({ obraId: obra, ejemplo });
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 sm:p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+        <h1 className="text-3xl">Plano de la obra</h1>
+        {elegido && (
+          <nav aria-label="Planos de ejemplo" className="flex flex-wrap gap-1">
+            {planosEjemplo.map((p) => (
+              <Link
+                key={p.id}
+                href={`/plano?ejemplo=${p.id}`}
+                aria-current={p.id === elegido ? "page" : undefined}
+                className={cn(
+                  "flex min-h-11 items-center rounded-md border px-3 text-sm font-medium transition-colors",
+                  p.id === elegido ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted",
+                )}
+              >
+                {p.corto}
+              </Link>
+            ))}
+          </nav>
+        )}
+      </div>
+      <VisorPlano key={plano.id} plano={plano} hallazgos={hallazgos} aviso={aviso} className="min-h-[560px] flex-1" />
+    </div>
+  );
 }

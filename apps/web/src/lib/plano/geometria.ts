@@ -1,0 +1,153 @@
+/**
+ * Cálculos del visor del plano, sin React: sirven igual para el 2D (SVG) y el 3D (three.js).
+ * El plano viene en metros, con origen arriba a la izquierda (igual que SVG).
+ */
+import type { CapaPlanoId, ElementoPlano, Hallazgo, Nivel, Plano, Prioridad, Punto, Recinto } from "@trenoma/contracts";
+
+/** Orden en que se dibujan las capas: lo de abajo primero. */
+export const ORDEN_CAPAS: CapaPlanoId[] = ["arquitectura", "estructura", "sanitaria", "clima", "electrica"];
+
+/** Estados que siguen abiertos y se ven en el plano. Rechazado y cerrado no se dibujan. */
+export const ESTADOS_ABIERTOS: ReadonlySet<Hallazgo["estado"]> = new Set(["propuesto", "aprobado", "modificado"]);
+
+const PESO: Record<Prioridad, number> = { rojo: 3, amarillo: 2, verde: 1 };
+
+/** La prioridad más urgente de una lista, o null si está vacía. */
+export function masUrgente(prioridades: Iterable<Prioridad>): Prioridad | null {
+  let peor: Prioridad | null = null;
+  for (const p of prioridades) if (peor === null || PESO[p] > PESO[peor]) peor = p;
+  return peor;
+}
+
+/** Puntos para el atributo `points` o el `d` de un path, ya escalados. */
+export function puntosSvg(puntos: Punto[], escala: number): string {
+  return puntos.map((p) => `${redondear(p.x * escala)},${redondear(p.y * escala)}`).join(" ");
+}
+
+/** Centro del área de un polígono simple; si el área es 0, el promedio de los vértices. */
+export function centroide(poligono: Punto[]): Punto {
+  let area = 0;
+  let cx = 0;
+  let cy = 0;
+  for (let i = 0; i < poligono.length; i++) {
+    const a = poligono[i]!;
+    const b = poligono[(i + 1) % poligono.length]!;
+    const cruz = a.x * b.y - b.x * a.y;
+    area += cruz;
+    cx += (a.x + b.x) * cruz;
+    cy += (a.y + b.y) * cruz;
+  }
+  if (Math.abs(area) < 1e-9) {
+    const n = poligono.length || 1;
+    return { x: poligono.reduce((s, p) => s + p.x, 0) / n, y: poligono.reduce((s, p) => s + p.y, 0) / n };
+  }
+  return { x: cx / (3 * area), y: cy / (3 * area) };
+}
+
+export interface Caja {
+  x: number;
+  y: number;
+  ancho: number;
+  alto: number;
+}
+
+export function cajaDe(poligono: Punto[]): Caja {
+  const xs = poligono.map((p) => p.x);
+  const ys = poligono.map((p) => p.y);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, ancho: Math.max(...xs) - x, alto: Math.max(...ys) - y };
+}
+
+/** Niveles del plano de arriba hacia abajo, como se leen en un corte: Piso 2, Piso 1, Subterráneo 1. */
+export function nivelesOrdenados(plano: Plano): Nivel[] {
+  return [...plano.niveles].sort((a, b) => b.numero - a.numero);
+}
+
+/**
+ * Piso con el que abre el visor: el del hallazgo abierto más urgente; si no hay,
+ * el Piso 1; si no existe, el primero del plano.
+ */
+export function nivelInicial(plano: Plano, hallazgos: Hallazgo[] = []): number {
+  const numeros = new Set(plano.niveles.map((n) => n.numero));
+  const abiertos = hallazgos.filter((h) => ESTADOS_ABIERTOS.has(h.estado) && h.zona && numeros.has(h.zona.nivel));
+  const peor = masUrgente(abiertos.map((h) => h.prioridad));
+  if (peor) return abiertos.find((h) => h.prioridad === peor)!.zona!.nivel;
+  if (numeros.has(1)) return 1;
+  return plano.niveles[0]!.numero;
+}
+
+export const recintosDelNivel = (plano: Plano, nivel: number): Recinto[] => plano.recintos.filter((r) => r.nivel === nivel);
+
+export function elementosDelNivel(plano: Plano, capa: CapaPlanoId, nivel: number): ElementoPlano[] {
+  return plano.capas.find((c) => c.id === capa)?.elementos.filter((e) => e.nivel === nivel) ?? [];
+}
+
+export function contarElementos(plano: Plano, nivel: number): Record<CapaPlanoId, number> {
+  const cuenta = { arquitectura: 0, estructura: 0, electrica: 0, sanitaria: 0, clima: 0 };
+  for (const c of plano.capas) cuenta[c.id] += c.elementos.filter((e) => e.nivel === nivel).length;
+  return cuenta;
+}
+
+export interface MarcadorHallazgo {
+  hallazgo: Hallazgo;
+  /** En metros. */
+  punto: Punto;
+}
+
+/**
+ * Hallazgos abiertos del nivel, con su punto en el plano. Sin `zona.punto` van al
+ * centro del recinto. Los que no tienen zona, o cuyo recinto no está en este plano,
+ * quedan en `sinUbicar`.
+ */
+export function hallazgosDelNivel(plano: Plano, hallazgos: Hallazgo[], nivel: number) {
+  const recintos = new Map(plano.recintos.map((r) => [r.id, r]));
+  const porCodigo = new Map(plano.recintos.map((r) => [r.codigo, r]));
+  const marcadores: MarcadorHallazgo[] = [];
+  const sinUbicar: Hallazgo[] = [];
+  for (const h of hallazgos) {
+    if (!ESTADOS_ABIERTOS.has(h.estado)) continue;
+    const recinto = h.zona ? (recintos.get(h.zona.recinto_id) ?? porCodigo.get(h.zona.codigo)) : undefined;
+    if (!h.zona || !recinto) {
+      sinUbicar.push(h);
+      continue;
+    }
+    if (recinto.nivel !== nivel) continue;
+    marcadores.push({ hallazgo: h, punto: h.zona.punto ?? centroide(recinto.poligono) });
+  }
+  // Los más urgentes se dibujan al final, encima de los demás.
+  marcadores.sort((a, b) => PESO[a.hallazgo.prioridad] - PESO[b.hallazgo.prioridad]);
+  return { marcadores, sinUbicar };
+}
+
+/** Prioridad más urgente de los hallazgos abiertos de cada recinto: el semáforo por zona. */
+export function semaforoPorRecinto(marcadores: MarcadorHallazgo[]): Map<string, Prioridad> {
+  const porRecinto = new Map<string, Prioridad[]>();
+  for (const { hallazgo } of marcadores) {
+    const id = hallazgo.zona!.recinto_id;
+    porRecinto.set(id, [...(porRecinto.get(id) ?? []), hallazgo.prioridad]);
+  }
+  return new Map([...porRecinto].map(([id, ps]) => [id, masUrgente(ps)!]));
+}
+
+/** Cuántos hallazgos abiertos hay en cada nivel, para el selector de piso. */
+export function abiertosPorNivel(plano: Plano, hallazgos: Hallazgo[]): Map<number, number> {
+  const cuenta = new Map<number, number>();
+  for (const n of plano.niveles) cuenta.set(n.numero, hallazgosDelNivel(plano, hallazgos, n.numero).marcadores.length);
+  return cuenta;
+}
+
+/** Largo "redondo" de la barra de escala (1, 2 o 5 × 10ⁿ m) cerca de un quinto del ancho. */
+export function largoEscala(anchoPlano: number): number {
+  const objetivo = anchoPlano / 5;
+  const potencia = 10 ** Math.floor(Math.log10(objetivo));
+  for (const f of [5, 2, 1]) if (f * potencia <= objetivo) return f * potencia;
+  return potencia;
+}
+
+/** m² como en la obra: "12,5 m²". */
+export function formatoM2(m2: number): string {
+  return `${m2.toLocaleString("es-CL", { maximumFractionDigits: 1 })} m²`;
+}
+
+const redondear = (n: number) => Math.round(n * 100) / 100;
