@@ -40,7 +40,7 @@ Fuera del canvas: el sistema de diseño `@trenoma/ui` está listo en `packages/u
 | # | Bloque | Peso | Tarea | Vence | Espera a | Quién | Estado | Notas |
 |---|---|---|---|---|---|---|---|---|
 | 1.1 | PLANO | P | Leer la planilla y generar el plano multicapa (JSON por capas) | sáb 10:00 | 0.3 | Basti | Por probar | En `services/plano`: `POST`/`GET /api/plano` según contrato y `POST /api/plano/planilla` (xlsx o csv). 30 pruebas y Docker OK. Falta: token real de Supabase, validar `obra_id` contra DATOS y guardar en la base (hoy en memoria). Ejemplos en `services/plano/ejemplos/plano-ejemplo.json` |
-| 1.2 | WEB | P | Visor del plano 2D con capas que se prenden y apagan | sáb 10:00 | 0.9 | — | Libre | Para partir sin 1.1: `plano` de los ejemplos |
+| 1.2 | WEB | P | Visor del plano 2D con capas que se prenden y apagan | sáb 10:00 | 0.9 | Basti | En curso | Componente del visor en `apps/web/src/components/plano/`, sin tocar el esqueleto de 0.9 |
 | 1.3 | AGENTE | P | Harness del agente con herramientas y filtro por empresa | sáb 10:30 | 0.2 | — | Libre | Se toma junto con 1.4 |
 | 1.4 | AGENTE | L | Armar el harness sobre el tool calling del AI SDK de Vercel (mismo SDK que el chat) | sáb 10:30 | 0.2 | — | Libre | Se toma junto con 1.3 |
 | 1.5 | WEB | L | Chat en la app con AI SDK y subida de foto desde el celular | sáb 11:00 | 0.9 | — | Libre | |
