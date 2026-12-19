@@ -8,18 +8,26 @@ import { API, ErrorApi, Rol } from "@trenoma/contracts";
 import { exportJWK, exportSPKI, generateKeyPair, SignJWT, UnsecuredJWT, type JWTPayload } from "jose";
 import { crearAutorizador, ErrorSesion } from "./index.ts";
 
-// Un Supabase Auth de mentira: publica sus claves y recibe la creación de usuarios.
+// Un Supabase Auth de mentira: publica sus claves y recibe la creación de cuentas.
 const propias = await generateKeyPair("ES256", { extractable: true });
 const ajenas = await generateKeyPair("ES256");
 const jwk = { ...(await exportJWK(propias.publicKey)), kid: "k1", alg: "ES256", use: "sig" };
-let creado: Record<string, unknown> | null = null;
+const cuentas = new Map<string, Record<string, unknown>>();
+let filas: Record<string, unknown>[] = [];
 const servidor = createServer(async (req, res) => {
   res.setHeader("content-type", "application/json");
   if (req.url === "/auth/v1/.well-known/jwks.json") return res.end(JSON.stringify({ keys: [jwk] }));
+  if (req.url?.startsWith("/rest/v1/usuario")) return res.end(JSON.stringify(filas));
   let cuerpo = "";
   for await (const parte of req) cuerpo += parte;
-  if (req.method === "POST" && req.url === "/auth/v1/admin/users") creado = JSON.parse(cuerpo);
-  res.end(JSON.stringify({ id: "usr-nuevo" }));
+  const datos = cuerpo ? JSON.parse(cuerpo) : {};
+  const id = req.url!.split("/admin/users/")[1] ?? datos.id;
+  if (req.method !== "POST" && !cuentas.has(id)) {
+    res.statusCode = 404;
+    return res.end(JSON.stringify({ code: 404, error_code: "user_not_found", msg: "User not found" }));
+  }
+  cuentas.set(id, { ...cuentas.get(id), ...datos });
+  res.end(JSON.stringify(cuentas.get(id)));
 });
 let url = "";
 let autorizar: ReturnType<typeof crearAutorizador>;
@@ -117,17 +125,21 @@ test("si Supabase no responde, no culpa a la sesión", async () => {
   await assert.rejects(caido(token, Rol.options), (e) => !(e instanceof ErrorSesion));
 });
 
-test("crear-usuario guarda empresa y rol en app_metadata", async () => {
-  const script = fileURLToPath(new URL("../scripts/crear-usuario.ts", import.meta.url));
-  const correr = (rol: string) =>
-    promisify(execFile)(
-      process.execPath,
-      [script, "--correo", "carla@example.com", "--nombre", "Carla Muñoz", "--empresa-id", "emp-1", "--rol", rol],
-      { env: { ...process.env, SUPABASE_URL: url, SUPABASE_SECRET_KEY: "llave-de-prueba", CLAVE_USUARIO: "clave-de-prueba" } },
-    );
-  await assert.rejects(correr("admin"), /rol/);
-  assert.equal(creado, null);
-  assert.match((await correr("jefa_obra")).stdout, /usr-nuevo/);
-  assert.deepEqual(creado!.app_metadata, { nombre: "Carla Muñoz", empresa_id: "emp-1", rol: "jefa_obra" });
-  assert.equal(creado!.user_metadata, undefined);
+test("crear-cuentas usa el id de la fila, y al repetir actualiza el rol sin tocar la clave", async () => {
+  const script = fileURLToPath(new URL("../scripts/crear-cuentas.ts", import.meta.url));
+  const correr = (clave: string) =>
+    promisify(execFile)(process.execPath, [script], {
+      env: { ...process.env, SUPABASE_URL: url, SUPABASE_SECRET_KEY: "llave-de-prueba", CLAVE_USUARIO: clave },
+    });
+  const carla = { id: "aaaaaaaa-0000-4000-8000-000000000101", email: "carla@example.com", nombre: "Carla Muñoz", empresa_id: "emp-1", rol: "jefa_obra" };
+  filas = [carla];
+  assert.match((await correr("clave-inicial")).stdout, /1 de 1 cuentas listas/);
+  const { nombre, empresa_id, rol } = carla;
+  assert.deepEqual(cuentas.get(carla.id), { id: carla.id, email: carla.email, password: "clave-inicial", email_confirm: true, app_metadata: { empresa_id, rol, nombre } });
+
+  filas = [{ ...carla, rol: "capataz" }, { ...carla, id: "aaaaaaaa-0000-4000-8000-000000000102", rol: "admin" }];
+  await assert.rejects(correr("otra-clave"), (e: { stdout: string }) => /1 de 2 cuentas listas/.test(e.stdout));
+  assert.equal(cuentas.size, 1);
+  assert.equal(cuentas.get(carla.id)!.password, "clave-inicial");
+  assert.deepEqual(cuentas.get(carla.id)!.app_metadata, { empresa_id, rol: "capataz", nombre });
 });

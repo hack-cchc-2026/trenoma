@@ -35,16 +35,20 @@ En el navegador, el rol sirve para elegir qué pantalla mostrar. El permiso lo d
 (select auth.jwt() -> 'app_metadata' ->> 'rol')
 ```
 
-## Crear usuarios
+## Crear cuentas
 
-En el `.env` de la raíz: `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (nunca en el navegador) y `CLAVE_USUARIO`, la clave inicial del usuario.
+Cada persona es una fila de la tabla `usuario` y una cuenta de Supabase Auth con el mismo id. El comando crea las cuentas de todas las filas, con su empresa y su rol:
 
 ```sh
-pnpm --filter @trenoma/login crear-usuario --correo carla@example.com --nombre "Carla Muñoz" --empresa-id <id> --rol jefa_obra
+pnpm --filter @trenoma/login crear-cuentas
 ```
+
+Necesita en el `.env` de la raíz `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (nunca en el navegador) y `CLAVE_USUARIO`, la clave inicial de todas.
+
+Para agregar a alguien, se agrega su fila y se corre de nuevo. A las cuentas que ya existen les actualiza empresa y rol, sin tocar su clave.
 
 ## Configurar Supabase
 
 - **Claves de firma:** el proyecto debe usar claves asimétricas (ES256 o RS256). Se revisa en Settings → JWT Keys.
-- **Registro público:** desactivado. Los usuarios se crean solo con el script.
+- **Registro público:** desactivado. Las cuentas se crean solo con el comando.
 - Si cambias el rol o la empresa de alguien, vale desde que se renueva su token (1 hora por defecto).
