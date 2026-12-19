@@ -42,3 +42,14 @@ export function ultimoDelUsuario<M extends Pick<UIMessage, "role" | "parts">>(me
   }
   return null;
 }
+
+/**
+ * URL de la foto que mandó el capataz antes de la respuesta `i`. El agente real devuelve el hallazgo con
+ * `foto_url: null`, y sin esto la tarjeta diría «Sin foto» justo al lado de la foto recién enviada.
+ */
+export function fotoAntesDe(mensajes: readonly Pick<UIMessage, "role" | "parts">[], i: number): string | undefined {
+  for (let j = i - 1; j >= 0; j--) {
+    if (mensajes[j]!.role === "user") return fotoDe(mensajes[j]!)?.url;
+  }
+  return undefined;
+}

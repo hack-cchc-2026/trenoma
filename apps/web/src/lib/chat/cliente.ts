@@ -64,6 +64,17 @@ export async function subirFoto(foto: File, obraId: string, signal?: AbortSignal
   return subida.data;
 }
 
+/** Código del error de useChat (`agente_en_pausa`, `sin_sesion`…), o null si no vino del servicio. */
+export function codigoDeError(error: Error): string | null {
+  try {
+    const cuerpo = ErrorApi.safeParse(JSON.parse(error.message));
+    if (cuerpo.success) return cuerpo.data.error.codigo;
+  } catch {
+    // No era JSON.
+  }
+  return null;
+}
+
 /** Mensaje para la persona a partir del error de useChat (el cuerpo de la respuesta viene en `message`). */
 export function mensajeDeError(error: Error): string {
   try {

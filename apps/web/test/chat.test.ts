@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fechaChile, respuestaEjemplo, type EntradaEjemplo } from "../src/lib/chat/ejemplo.ts";
 import { MAX_BYTES_FOTO, medidasReducidas, revisarFoto } from "../src/lib/chat/foto-reglas.ts";
-import { mensajeDeError } from "../src/lib/chat/cliente.ts";
+import { codigoDeError, mensajeDeError } from "../src/lib/chat/cliente.ts";
 import { dataUrl, fotosParaAgente, MAX_BYTES_AGENTE, MAX_FOTOS_AGENTE } from "../src/lib/chat/fotos-agente.ts";
-import { fotoDe, textoDe, ultimoDelUsuario } from "../src/lib/chat/mensajes.ts";
+import { fotoAntesDe, fotoDe, textoDe, ultimoDelUsuario } from "../src/lib/chat/mensajes.ts";
 import { horaDe, vistaDeHallazgo } from "../src/lib/chat/vista.ts";
 
 const base: EntradaEjemplo = {
@@ -121,6 +121,9 @@ test("el error del chat se muestra con el mensaje del servicio, o uno genérico"
   const cuerpo = JSON.stringify({ error: { codigo: "agente_en_pausa", mensaje: "El agente está en pausa." } });
   assert.equal(mensajeDeError(new Error(cuerpo)), "El agente está en pausa.");
   assert.equal(mensajeDeError(new Error("fetch failed")), "No pude responder. Revisa la señal y vuelve a intentar.");
+  // Con el agente en pausa no se ofrece Reintentar: fallaría igual.
+  assert.equal(codigoDeError(new Error(cuerpo)), "agente_en_pausa");
+  assert.equal(codigoDeError(new Error("fetch failed")), null);
 });
 
 test("antes de ir al agente, las fotos de la app pasan a data: y las demás se quitan", async () => {
@@ -156,4 +159,18 @@ test("en un chat largo van solo las últimas fotos, y siempre caben en lo que ac
   assert.equal((await conFotos(12, 0.1)).length, MAX_FOTOS_AGENTE);
   assert.deepEqual(await conFotos(3, 4), [2], "dos de 4 MB no caben juntas: va la última");
   assert.deepEqual(await conFotos(1, 7), [0], "una sola en el tope sí cabe");
+});
+
+test("la tarjeta del chat usa la foto que el capataz acaba de mandar", () => {
+  const foto = { type: "file" as const, mediaType: "image/jpeg", url: "https://ejemplo.invalid/foto.jpg" };
+  const mensajes = [
+    { role: "user" as const, parts: [foto, { type: "text" as const, text: "Falta baranda en P-201" }] },
+    { role: "assistant" as const, parts: [] },
+    { role: "user" as const, parts: [{ type: "text" as const, text: "¿Y la del 204?" }] },
+    { role: "assistant" as const, parts: [] },
+  ];
+  assert.equal(fotoAntesDe(mensajes, 1), foto.url);
+  // Solo la del mensaje que se responde: una pregunta sin foto no hereda la anterior.
+  assert.equal(fotoAntesDe(mensajes, 3), undefined);
+  assert.equal(fotoAntesDe(mensajes, 0), undefined);
 });

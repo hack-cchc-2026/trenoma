@@ -84,7 +84,16 @@ export function PantallaReportar({ nombre, obraId, persona, agente }: { nombre: 
           </Button>
         </div>
         <div className={cn("min-h-0 flex-1 flex-col", vista === "chat" ? "flex" : "hidden xl:flex")}>
-          <Chat key={chat.id} nombre={nombre} obraId={obraId} persona={persona} idChat={chat.id} inicial={chat.inicial} />
+          <Chat
+            key={chat.id}
+            nombre={nombre}
+            obraId={obraId}
+            persona={persona}
+            idChat={chat.id}
+            inicial={chat.inicial}
+            puedeDecidir={agente.puedeDecidir}
+            enPausa={agente.vivo.vista ? !agente.vivo.vista.activo : false}
+          />
         </div>
         <PanelAgente {...agente} className={cn("flex-1 xl:hidden", vista === "chat" && "hidden")} />
       </div>

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { archivosDeRespuesta, sinMarkdown } from "@/lib/chat/archivos";
 import { fotoDe, textoDe, type MensajeObra } from "@/lib/chat/mensajes";
 import { vistaDeHallazgo } from "@/lib/chat/vista";
+import { urlAprobar } from "@/lib/enlaces";
 
 /** Qué hace cada herramienta del agente (services/agente), dicho para el capataz. */
 const HERRAMIENTAS: Record<string, string> = {
@@ -59,8 +60,18 @@ function Archivos({ mensaje }: { mensaje: MensajeObra }) {
   );
 }
 
+interface MensajeProps {
+  mensaje: MensajeObra;
+  nombre: string;
+  /** Foto que mandó el capataz justo antes: el agente real devuelve el hallazgo sin `foto_url`. */
+  fotoPrevia?: string;
+  /** Quien puede decidir (jefa de obra) ve el enlace a Aprobar con ese hallazgo abierto. */
+  puedeDecidir?: boolean;
+  obraId?: string | null;
+}
+
 /** Un mensaje del chat: burbuja del capataz o respuesta del agente con sus herramientas y propuestas. */
-export function Mensaje({ mensaje, nombre }: { mensaje: MensajeObra; nombre: string }) {
+export function Mensaje({ mensaje, nombre, fotoPrevia, puedeDecidir = false, obraId = null }: MensajeProps) {
   if (mensaje.role === "user") {
     const texto = textoDe(mensaje);
     return (
@@ -91,7 +102,17 @@ export function Mensaje({ mensaje, nombre }: { mensaje: MensajeObra; nombre: str
           );
         }
         if (parte.type === "data-hallazgo") {
-          return <HallazgoCard key={clave} hallazgo={vistaDeHallazgo(parte.data)} className="ml-10" />;
+          const vista = vistaDeHallazgo(parte.data);
+          return (
+            <div key={clave} className="ml-10 flex flex-col gap-2">
+              <HallazgoCard hallazgo={{ ...vista, fotoUrl: vista.fotoUrl ?? fotoPrevia }} />
+              {puedeDecidir && parte.data.estado === "propuesto" && (
+                <Link href={urlAprobar(obraId, parte.data.id)} className={buttonVariants({ variant: "secondary", className: "self-start" })}>
+                  Revisar en Aprobar
+                </Link>
+              )}
+            </div>
+          );
         }
         if (parte.type === "dynamic-tool" || parte.type.startsWith("tool-")) {
           const p = parte as ParteHerramienta;
@@ -99,7 +120,8 @@ export function Mensaje({ mensaje, nombre }: { mensaje: MensajeObra; nombre: str
           if (p.state === "output-available" && (p.toolName ?? p.type).endsWith("proponer_hallazgo")) {
             return (
               <p key={clave} className="flex items-center gap-1.5 pl-10 text-sm font-medium text-primary-ink">
-                <Sparkles className="size-3.5" aria-hidden /> Hallazgo propuesto. Queda para que la jefa de obra lo apruebe.
+                <Sparkles className="size-3.5" aria-hidden />{" "}
+                {puedeDecidir ? "Hallazgo propuesto. Revísalo en Aprobar." : "Hallazgo propuesto. Queda para que la jefa de obra lo apruebe."}
               </p>
             );
           }

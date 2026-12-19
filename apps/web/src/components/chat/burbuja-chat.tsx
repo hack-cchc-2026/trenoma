@@ -12,6 +12,8 @@ interface Props {
   nombre: string;
   obraId: string | null;
   persona: string;
+  /** La jefa de obra ve el enlace a Aprobar bajo cada propuesta. */
+  puedeDecidir?: boolean;
 }
 
 /**
@@ -19,7 +21,7 @@ interface Props {
  * por la obra (hallazgos, vencidos, cuadrillas) sin dejar lo que se está viendo. En /reportar no sale,
  * porque esa pantalla ya es el chat. Lo que se habla aquí queda en el historial de Reportar.
  */
-export function BurbujaChat({ nombre, obraId, persona }: Props) {
+export function BurbujaChat({ nombre, obraId, persona, puedeDecidir = false }: Props) {
   const ruta = usePathname();
   const [abierta, setAbierta] = useState(false);
   const [idChat, setIdChat] = useState(nuevoIdChat);
@@ -70,7 +72,7 @@ export function BurbujaChat({ nombre, obraId, persona }: Props) {
             <X aria-hidden />
           </Button>
         </div>
-        <Chat key={idChat} nombre={nombre} obraId={obraId} persona={persona} idChat={idChat} origen="burbuja" compacto />
+        <Chat key={idChat} nombre={nombre} obraId={obraId} persona={persona} idChat={idChat} origen="burbuja" compacto puedeDecidir={puedeDecidir} />
       </div>
       <button
         ref={boton}

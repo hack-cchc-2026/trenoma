@@ -44,7 +44,7 @@ export default async function LayoutObra({ children }: { children: ReactNode }) 
       />
       <Navegacion secciones={secciones.map(({ ruta, etiqueta, escritorio }) => ({ ruta, etiqueta, escritorio }))} />
       <main className="flex min-h-0 flex-1 flex-col overflow-y-auto print:block print:overflow-visible">{children}</main>
-      {conChat && <div className="print:hidden"><BurbujaChat nombre={token.nombre.split(" ")[0]!} obraId={obra?.id ?? null} persona={token.sub} /></div>}
+      {conChat && <div className="print:hidden"><BurbujaChat nombre={token.nombre.split(" ")[0]!} obraId={obra?.id ?? null} persona={token.sub} puedeDecidir={API.decidir.roles.includes(token.rol)} /></div>}
     </div>
   );
 }

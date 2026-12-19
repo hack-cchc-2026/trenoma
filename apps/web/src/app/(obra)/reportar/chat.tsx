@@ -3,11 +3,11 @@
 import { useChat } from "@ai-sdk/react";
 import { AgentePensando, Button, cn, ComposerTerreno } from "@trenoma/ui";
 import { DefaultChatTransport, type FileUIPart } from "ai";
-import { RotateCcw } from "lucide-react";
+import { CirclePause, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { almacenHistorial, type ChatGuardado } from "@/lib/chat/historial";
-import { ErrorSubida, mensajeDeError, reducirFoto, RUTA_CHAT, subirFoto } from "@/lib/chat/cliente";
-import type { MensajeObra, MetaMensaje } from "@/lib/chat/mensajes";
+import { codigoDeError, ErrorSubida, mensajeDeError, reducirFoto, RUTA_CHAT, subirFoto } from "@/lib/chat/cliente";
+import { fotoAntesDe, type MensajeObra, type MetaMensaje } from "@/lib/chat/mensajes";
 import { Mensaje } from "./mensaje";
 import { SelectorFoto, type FotoElegida } from "./selector-foto";
 
@@ -23,13 +23,20 @@ interface ChatProps {
   origen?: ChatGuardado["origen"];
   /** Versión chica, para la burbuja. */
   compacto?: boolean;
+  /** La jefa de obra: ve el enlace a Aprobar bajo cada propuesta. */
+  puedeDecidir?: boolean;
+  /** El agente está pausado en esta obra: no recibe reportes, así que no se deja escribir. */
+  enPausa?: boolean;
 }
+
+/** Texto que va con una foto enviada sin frase (el contrato acepta foto sola). */
+const SOLO_FOTO = "Te mando una foto.";
 
 /**
  * Chat de terreno: el capataz saca o elige una foto, escribe una frase y la envía.
  * La foto se sube primero (`/reportar/foto`) y el mensaje va con su URL a useChat (`/reportar/chat`).
  */
-export function Chat({ nombre, obraId, persona, idChat, inicial, origen = "reportar", compacto = false }: ChatProps) {
+export function Chat({ nombre, obraId, persona, idChat, inicial, origen = "reportar", compacto = false, puedeDecidir = false, enPausa = false }: ChatProps) {
   const transporte = useMemo(() => new DefaultChatTransport<MensajeObra>({ api: RUTA_CHAT, body: { obra_id: obraId } }), [obraId]);
   const { messages, sendMessage, status, error, regenerate, clearError } = useChat<MensajeObra>({
     transport: transporte,
@@ -45,7 +52,8 @@ export function Chat({ nombre, obraId, persona, idChat, inicial, origen = "repor
   const final = useRef<HTMLDivElement>(null);
 
   const trabajando = status === "submitted" || status === "streaming";
-  const ocupado = trabajando || subiendo || !obraId;
+  const ocupado = trabajando || subiendo || !obraId || enPausa;
+  const enPausaError = error ? codigoDeError(error) === "agente_en_pausa" : false;
   const ultimo = messages.at(-1);
   const esperandoTexto = status === "submitted" || (status === "streaming" && ultimo?.role === "assistant" && !ultimo.parts.some((p) => p.type === "text"));
 
@@ -60,7 +68,7 @@ export function Chat({ nombre, obraId, persona, idChat, inicial, origen = "repor
   }, [messages, status]);
 
   async function enviar() {
-    const frase = texto.trim();
+    const frase = texto.trim() || (foto ? SOLO_FOTO : "");
     if (!frase || ocupado) return;
     setErrorFoto(null);
     clearError();
@@ -102,8 +110,15 @@ export function Chat({ nombre, obraId, persona, idChat, inicial, origen = "repor
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            {messages.map((m) => (
-              <Mensaje key={m.id} mensaje={m} nombre={nombre} />
+            {messages.map((m, i) => (
+              <Mensaje
+                key={m.id}
+                mensaje={m}
+                nombre={nombre}
+                fotoPrevia={m.role === "assistant" ? fotoAntesDe(messages, i) : undefined}
+                puedeDecidir={puedeDecidir}
+                obraId={obraId}
+              />
             ))}
             {esperandoTexto && (
               <div className="pl-10">
@@ -121,6 +136,22 @@ export function Chat({ nombre, obraId, persona, idChat, inicial, origen = "repor
             No hay una construcción donde reportar. Elige una en Proyectos.
           </p>
         )}
+        {enPausa && obraId && (
+          <p role="status" className="mx-4 mb-2 flex items-start gap-2 rounded-md border border-border-strong bg-muted px-3 py-2 text-sm font-medium">
+            <CirclePause className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {puedeDecidir
+              ? "El agente está en pausa en esta obra. Reanúdalo en Registro para recibir reportes."
+              : "El agente está en pausa: la jefa de obra tiene que reanudarlo en Registro antes de que puedas reportar."}
+          </p>
+        )}
+        {foto && !texto.trim() && !ocupado && (
+          <div className="flex flex-wrap items-center gap-2 px-4 pb-2">
+            <p className="flex-1 text-sm">Para enviar, escribe en una frase qué pasa y dónde. O manda la foto sola:</p>
+            <Button variant="secondary" size="md" onClick={() => void enviar()}>
+              Enviar solo la foto
+            </Button>
+          </div>
+        )}
         {subiendo && (
           <div className="px-4 pb-2">
             <AgentePensando texto="Subiendo la foto…" />
@@ -133,10 +164,15 @@ export function Chat({ nombre, obraId, persona, idChat, inicial, origen = "repor
         )}
         {error && !trabajando && (
           <div role="alert" className="flex items-center gap-2 px-4 pb-2">
-            <p className="flex-1 text-sm font-medium text-destructive">{mensajeDeError(error)}</p>
-            <Button variant="secondary" size="md" onClick={() => regenerate()}>
-              <RotateCcw aria-hidden /> Reintentar
-            </Button>
+            <p className="flex-1 text-sm font-medium text-destructive">
+              {enPausaError ? "El agente está en pausa: este reporte no se procesó. Cuando lo reanuden en Registro, envíalo de nuevo." : mensajeDeError(error)}
+            </p>
+            {/* En pausa, reintentar falla igual. */}
+            {!enPausaError && (
+              <Button variant="secondary" size="md" onClick={() => regenerate()}>
+                <RotateCcw aria-hidden /> Reintentar
+              </Button>
+            )}
           </div>
         )}
       </div>
