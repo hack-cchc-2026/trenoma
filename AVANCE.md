@@ -43,7 +43,7 @@ Fuera del canvas: el sistema de diseño `@trenoma/ui` está listo en `packages/u
 | 1.2 | WEB | P | Visor del plano 2D con capas que se prenden y apagan | sáb 10:00 | 0.9 | Basti | Por probar | En `/plano`: piso, 5 capas + hallazgos con semáforo por zona y detalle al tocar. Modo de ejemplo con 3 planos (`?ejemplo=aromos\|medidas\|solo-m2`); con Supabase pide `GET /api/plano` con `PLANO_URL` y `?obra=`. `next build`, tipos y 9 pruebas OK. Falta: revisarlo en el navegador, probar con token real y traer la obra y los hallazgos reales. Para 1.7: `VisorPlano` recibe `vista3d` (ver `apps/web/README.md`) |
 | 1.3 | AGENTE | P | Harness del agente con herramientas y filtro por empresa | sáb 10:30 | 0.2 | Miguel | En curso | Se toma junto con 1.4 |
 | 1.4 | AGENTE | L | Armar el harness sobre el tool calling del AI SDK de Vercel (mismo SDK que el chat) | sáb 10:30 | 0.2 | Miguel | En curso | Se toma junto con 1.3 |
-| 1.5 | WEB | L | Chat en la app con AI SDK y subida de foto desde el celular | sáb 11:00 | 0.9 | — | Libre | |
+| 1.5 | WEB | L | Chat en la app con AI SDK y subida de foto desde el celular | sáb 11:00 | 0.9 | Basti | En curso | |
 | 1.6 | AGENTE | P | Clasificar la foto: tipo, zona y partida | sáb 12:00 | 1.3 | — | Libre | |
 | 1.7 | WEB | P | Vista 3D del plano (extruir muros con three.js) | sáb 12:30 | 0.9 | — | Libre | |
 | 1.8 | ENTREGA | L | Probar foto → agente → hallazgo en el plano con los datos ficticios | sáb 12:45 | 1.2, 1.5, 1.6 | — | Libre | |
