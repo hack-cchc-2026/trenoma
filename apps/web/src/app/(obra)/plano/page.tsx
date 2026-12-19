@@ -40,14 +40,14 @@ export default async function PlanoObra({ searchParams }: { searchParams: Promis
           )}
         </div>
         {elegido && (
-          <nav aria-label="Planos de ejemplo" className="flex flex-wrap gap-1">
+          <nav aria-label="Planos de ejemplo" className="flex gap-1 max-sm:-mx-3 max-sm:w-[calc(100%+1.5rem)] max-sm:overflow-x-auto max-sm:px-3 sm:flex-wrap">
             {planosEjemplo.map((p) => (
               <Link
                 key={p.id}
                 href={`/plano?ejemplo=${p.id}`}
                 aria-current={p.id === elegido ? "page" : undefined}
                 className={cn(
-                  "flex min-h-11 items-center rounded-md border px-3 text-sm font-medium transition-colors",
+                  "flex min-h-11 shrink-0 items-center rounded-md border px-3 text-sm font-medium whitespace-nowrap transition-colors",
                   p.id === elegido ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted",
                 )}
               >
