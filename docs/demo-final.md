@@ -8,6 +8,8 @@ Todo lo que se muestra es ficticio: empresa, obra, personas, RUT y celulares.
 
 > **Lo que el capataz ve, la jefa de obra lo resuelve hoy.**
 
+Para cerrar: **Menos tiempo coordinando, más tiempo construyendo.** Subtítulo de la portada, si hay: *La obra cambia. La coordinación también.*
+
 Lo que tiene que quedar: el agente **trabaja solo y en ciclos** (mira la obra, decide, avisa, insiste y reasigna), pero **la jefa de obra tiene el control**: fija cuánto decide solo, aprueba lo rojo y todo queda registrado.
 
 ## Palabras clave
@@ -24,6 +26,7 @@ Para las láminas y para decirlas en voz alta. Cada una se puede ver en pantalla
 | **Registro que no se borra** | Pantalla Registro |
 | **Cada empresa ve solo lo suyo** | RLS por empresa, probado en la base real |
 | **Parte con una planilla, sin BIM** | Proyectos: planilla de recintos, IFC o CAD |
+| **Sin otra aplicación para el trabajador** | El encargo le llega por WhatsApp y responde 1, 2 o 3. Decirlo solo si WhatsApp se probó ese día |
 
 ## Láminas
 
@@ -35,6 +38,7 @@ Unas 3 o 4. Poco texto, una cifra grande por lámina.
 - Debajo, chico: *Índice de Productividad Laboral de la Construcción 2025, CChC y CDT. 74 proyectos de 25 empresas. Productividad promedio de 0,26 m² por persona-día.*
 - Una línea: *El mismo estudio encontró problemas en la calidad y disponibilidad de los datos de obra.*
 - Quién y qué hace hoy: *El capataz ve el problema y avisa como puede: WhatsApp, de palabra, papel. A la jefa le llega tarde, sin ubicación y sin prioridad.*
+- La idea que ordena todo: *El problema no es solo el imprevisto. Es el tiempo que pasa entre que alguien lo ve y alguien lo está arreglando.*
 
 No decir que MODUAR baja el 15,9 %: no lo medimos. Sí se puede decir que ataca una de sus causas, los avisos que llegan tarde y desordenados.
 
@@ -56,7 +60,11 @@ No decir que MODUAR baja el 15,9 %: no lo medimos. Sí se puede decir que ataca 
 ### 4 · Hoy y el siguiente paso (15 s, opcional)
 
 - **Hoy:** funciona con una planilla de recintos (o IFC o CAD), la web y WhatsApp, en una obra ficticia.
-- **Siguiente paso:** una obra real en marcha y medir cuánto baja el tiempo entre el aviso y el trabajo asignado.
+- **Siguiente paso:** un piloto de 4 semanas en una obra real, midiendo:
+  - tiempo del aviso a la propuesta;
+  - tiempo de la propuesta a la aprobación;
+  - cuántas propuestas acepta la jefa sin cambios;
+  - cuántos encargos confirma el trabajador.
 - Contexto, si cabe: *Adopción BIM regular en Chile: 46 % en 2025.* Por eso partimos sin BIM. (Confirmar la fuente exacta antes de ponerla.)
 - Equipo: Basti, Eliezer, Miguel.
 
@@ -73,7 +81,7 @@ No decir que MODUAR baja el 15,9 %: no lo medimos. Sí se puede decir que ataca 
 | 3:10 a 3:40 | Notebook | Narra | «No le avisamos a nadie: el agente despierta solo, revisa la obra y avisa. Si J. Reyes no responde en 5 minutos, le insiste; si sigue sin responder, busca a otra persona y le avisa a la jefa.» |
 | 3:40 a 3:55 | Notebook, Registro | Narra | Todo queda escrito: quién, qué, cuándo y por qué. Botón de pausa |
 | 3:55 a 4:40 | Láminas 3 y 4 | Narra | El agente por dentro, límites y siguiente paso |
-| 4:40 a 5:00 | Plano | Narra | Cierre con la frase |
+| 4:40 a 5:00 | Plano | Narra | Cierre: «Lo que el capataz ve, la jefa de obra lo resuelve hoy. Menos tiempo coordinando, más tiempo construyendo.» |
 
 Si WhatsApp no está disponible, de 2:00 a 3:10 se muestra lo mismo en el notebook: en `Aprobar` la jefa aprueba el rojo, y en el panel junto al chat de `Reportar` se ven el encargo de J. Reyes y el estado de cada mensaje. Narra dice «esto mismo le llega por WhatsApp» solo si está probado ese día.
 
@@ -102,6 +110,22 @@ La base de la demo se crea **la misma mañana** con [`datos/demo/demo-limpia.sql
 
 **Diez minutos antes:** celulares cargados y sin notificaciones, sesiones abiertas (Pedro en Reportar, Carla en Plano), P-201 sin hallazgos abiertos, agente activo y Probar conexión una vez.
 
+## Preguntas probables
+
+Las de siempre están en [guion-demo.md](guion-demo.md#preguntas-probables-del-jurado). Estas salen de los riesgos del producto, y cada respuesta se puede mostrar:
+
+**¿Y si recomienda algo equivocado?** Propone, no impone. Lo rojo siempre lo aprueba la jefa; lo demás, solo si ella activa «Según el color», y lo puede deshacer. Su decisión y su motivo quedan en el registro.
+
+**¿Puede dar una instrucción insegura?** Los riesgos de caída y eléctricos son siempre rojos: el código sube la prioridad del modelo, nunca la baja. En rojo, lo único que pide solo es proteger la zona; la reparación espera a la jefa. No reemplaza protocolos ni al profesional competente.
+
+**¿Qué pasa si falta información?** Pregunta antes de proponer: si no sabe dónde es, pide el lugar; si no hay nadie disponible de esa especialidad, se lo dice a la jefa en vez de inventar a alguien.
+
+**¿Qué pasa con los datos de los trabajadores?** Cada empresa ve solo lo suyo: la empresa sale de la sesión y la base filtra por empresa (probado en la base real). Las fotos quedan en un bucket privado. En el hackathon todo es ficticio.
+
+**¿Y si se cae WhatsApp?** Todo funciona igual en la web: el reporte, la aprobación y el panel de encargos con el estado de cada mensaje. Si un aviso no llega, el agente se lo dice a la jefa para que avise en persona.
+
+**¿Cuánto cuesta o cuánto ahorra?** No lo hemos medido y no queremos inventar una cifra. Lo pensamos como suscripción por obra, y el piloto es para medir el ahorro de verdad.
+
 ## Video de respaldo
 
 La idea es no usarlo, pero grabarlo da tranquilidad y sirve si el jurado revisa el repo después.
@@ -114,6 +138,8 @@ La idea es no usarlo, pero grabarlo da tranquilidad y sirve si el jurado revisa 
 ## Qué no decir
 
 - Que MODUAR baja la desviación de plazo o cuánto ahorra: no está medido.
+- Que escucha audios o lee videos, o que reorganiza la planificación, las dependencias entre actividades o los materiales: no lo hace. Asigna a la persona indicada para cada hallazgo.
+- Precios, retorno o proyección de clientes: el jurado pidió demo, no modelo de negocio.
 - Que funciona en una obra real o con datos reales: todo es ficticio.
 - Que el agente aprueba o cierra trabajos: nunca lo hace.
 - Que WhatsApp funciona, si ese día no se probó con el número de la demo.
