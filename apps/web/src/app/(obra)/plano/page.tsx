@@ -1,11 +1,11 @@
 import { cn } from "@trenoma/ui";
 import Link from "next/link";
-import { VisorPlanoObra } from "@/components/plano";
+import { PlanoConLista } from "@/components/plano";
 import { planosEjemplo } from "@/ejemplos/planos";
 import { exigirSeccion } from "@/lib/sesion";
 import { planoDePantalla } from "@/lib/plano/servidor";
 
-/** 1.2 y 1.7: visor 2D y 3D con capas. Pendiente: 2.3 (lista del día). */
+/** 1.2, 1.7 y 2.3: visor 2D y 3D con capas y semáforo, y la lista priorizada del día. */
 export default async function PlanoObra({ searchParams }: { searchParams: Promise<{ obra?: string; ejemplo?: string }> }) {
   await exigirSeccion("/plano");
   const { obra, ejemplo } = await searchParams;
@@ -33,7 +33,7 @@ export default async function PlanoObra({ searchParams }: { searchParams: Promis
           </nav>
         )}
       </div>
-      <VisorPlanoObra key={plano.id} plano={plano} hallazgos={hallazgos} aviso={aviso} className="min-h-[560px] flex-1" />
+      <PlanoConLista key={plano.id} plano={plano} hallazgos={hallazgos} aviso={aviso} />
     </div>
   );
 }

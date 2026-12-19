@@ -16,7 +16,7 @@ Antes de escribir UI: [packages/ui/DISENO.md](../../packages/ui/DISENO.md).
 | `/login` | Todos | — |
 | `/reportar` | Capataz, prevencionista, jefa de obra | 1.5: listo en modo de ejemplo; falta conectar al agente |
 | `/aprobar` | Jefa de obra | 2.4: aprobar, cambiar o rechazar |
-| `/plano` | Todos | 1.2 y 1.7 listos en modo de ejemplo (2D y 3D); falta 2.3: lista del día |
+| `/plano` | Todos | 1.2, 1.7 y 2.3 listos en modo de ejemplo: 2D y 3D con semáforo y lista del día |
 | `/registro` | Todos | 2.5: registro de acciones |
 
 Los roles salen de `API` en `@trenoma/contracts`, en `src/lib/secciones.ts`. Toda pantalla nueva dentro de `src/app/(obra)` parte con `const token = await exigirSeccion("/ruta")`: el layout no basta para protegerla.
@@ -94,3 +94,20 @@ Ejes: x del plano → x, y del plano → z, altura → y, con la escena centrada
 | `src/components/plano/plano-3d.tsx` | Lienzo 3D: losas, muros, tubos, marcadores y cámara orbitable |
 | `src/lib/plano/escena3d.ts` | Qué se dibuja de un piso, a qué altura y de qué color, sin React ni three.js |
 | `test/escena3d.test.ts` | Pruebas de la escena 3D con los tres planos de ejemplo |
+
+## Semáforo y lista del día (tarea 2.3)
+
+En `/plano`, al lado del visor (debajo en el celular), va la **lista del día**: los hallazgos abiertos (propuesto, aprobado, modificado), primero los rojos, luego amarillos y verdes, y dentro de cada color el más antiguo primero. Cada fila muestra tipo, código, recinto, hora del reporte, nivel de servicio ("Vence hoy", "Vence en 6 días") y si es propuesta del agente o a quién se asignó. Lo **vencido** va destacado con borde y la palabra "Vencido". Arriba, cuántos hay abiertos y vencidos, y cuántos por color. Al tocar una fila el plano va a su piso, prende la capa de hallazgos y su color, abre el detalle y, en el celular, sube a la vista. Tocar un hallazgo en el plano también lo marca en la lista.
+
+En el plano, la leyenda del semáforo es también el **filtro**: tres botones (Hoy, Esta semana, Leve) con el conteo del piso; al apagar uno se quitan esos hallazgos del 2D y del 3D, de los conteos de piso y del pintado por zona. El detalle de un hallazgo muestra su nivel de servicio.
+
+**Nivel de servicio:** igual que el agente (`services/agente/src/prioridad.ts`): rojo vence el mismo día del reporte, amarillo a los 7 días y verde a los 30, contados en días de Chile (`America/Santiago`). Funciona igual con los hallazgos de ejemplo y con los que trae `GET /api/hallazgos`.
+
+| Archivo | Qué hace |
+|---|---|
+| `src/lib/plano/semaforo.ts` | Filtro y conteo por color, nivel de servicio, orden de la lista y piso de un hallazgo, sin React |
+| `src/components/plano/lista-dia.tsx` | Lista priorizada del día |
+| `src/components/plano/plano-con-lista.tsx` | Visor + lista con la selección compartida (lo usa `/plano`) |
+| `src/components/plano/visor-plano.tsx` | Filtro del semáforo y `seleccionado` para elegir un hallazgo desde fuera |
+| `test/semaforo.test.ts` | Pruebas del orden, el nivel de servicio, el filtro y los conteos |
+

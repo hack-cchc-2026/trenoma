@@ -15,7 +15,8 @@ import {
   VistaSelector,
   type CapaVisible,
 } from "@trenoma/ui";
-import { Layers, X } from "lucide-react";
+import type { Prioridad } from "@trenoma/contracts";
+import { AlarmClock, Layers, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   abiertosPorNivel,
@@ -26,6 +27,15 @@ import {
   nivelInicial,
   semaforoPorRecinto,
 } from "../../lib/plano/geometria.ts";
+import {
+  contarPorPrioridad,
+  etiquetaServicio,
+  filtrarPorSemaforo,
+  nivelDelHallazgo,
+  nivelDeServicio,
+  TODAS_PRIORIDADES,
+  type FiltroSemaforo,
+} from "../../lib/plano/semaforo.ts";
 import { PlanoSvg } from "./plano-svg.tsx";
 
 export type CapasVisor = Record<CapaPlanoId | "hallazgos", boolean>;
@@ -55,6 +65,11 @@ export interface VisorPlanoProps {
   vista3d?: (estado: EstadoVisor) => ReactNode;
   /** Se llama al tocar un hallazgo en el plano (o null al soltarlo). */
   onSeleccionarHallazgo?: (hallazgo: Hallazgo | null) => void;
+  /**
+   * Hallazgo elegido desde fuera, por ejemplo en la lista del día (tarea 2.3). Al cambiar, el visor va a su
+   * piso, prende la capa de hallazgos y su color del semáforo, y abre su detalle.
+   */
+  seleccionado?: string | null;
   /** Aviso arriba del lienzo, por ejemplo "Mostrando plano de ejemplo". */
   aviso?: ReactNode;
   className?: string;
@@ -70,6 +85,7 @@ export function VisorPlano({
   capasIniciales,
   vista3d,
   onSeleccionarHallazgo,
+  seleccionado: pedido,
   aviso,
   className,
 }: VisorPlanoProps) {
@@ -78,6 +94,7 @@ export function VisorPlano({
   const [seleccionado, setSeleccionado] = useState<string | null>(null);
   const [vista, setVista] = useState<"2d" | "3d">("2d");
   const [panelAbierto, setPanelAbierto] = useState(false);
+  const [filtro, setFiltro] = useState<FiltroSemaforo>({ ...TODAS_PRIORIDADES });
 
   // Otro plano: vuelve al piso inicial y suelta la selección.
   useEffect(() => {
@@ -86,10 +103,33 @@ export function VisorPlano({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plano.id]);
 
+  // Elegido desde fuera (lista del día): su piso, la capa de hallazgos y su color prendidos.
+  useEffect(() => {
+    if (pedido === undefined || pedido === seleccionado) return;
+    const h = pedido ? hallazgos.find((x) => x.id === pedido) : undefined;
+    if (!h) {
+      setSeleccionado(null);
+      return;
+    }
+    const n = nivelDelHallazgo(plano, h);
+    if (n !== null) setNivel(n);
+    setCapas((c) => (c.hallazgos ? c : { ...c, hallazgos: true }));
+    setFiltro((f) => (f[h.prioridad] ? f : { ...f, [h.prioridad]: true }));
+    setSeleccionado(h.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedido]);
+
+  // Lo que se ve en el plano, 2D y 3D por igual: solo los colores prendidos del semáforo.
+  const visibles = useMemo(() => filtrarPorSemaforo(hallazgos, filtro), [hallazgos, filtro]);
   const niveles = useMemo(() => nivelesOrdenados(plano), [plano]);
-  const { marcadores, sinUbicar } = useMemo(() => hallazgosDelNivel(plano, hallazgos, nivel), [plano, hallazgos, nivel]);
+  const { marcadores, sinUbicar } = useMemo(() => hallazgosDelNivel(plano, visibles, nivel), [plano, visibles, nivel]);
   const semaforoZonas = useMemo(() => semaforoPorRecinto(marcadores), [marcadores]);
-  const porNivel = useMemo(() => abiertosPorNivel(plano, hallazgos), [plano, hallazgos]);
+  const porNivel = useMemo(() => abiertosPorNivel(plano, visibles), [plano, visibles]);
+  // Conteo por color del piso, con todos los colores: así se ve cuántos hay aunque uno esté apagado.
+  const cuentaColores = useMemo(
+    () => contarPorPrioridad(hallazgosDelNivel(plano, hallazgos, nivel).marcadores.map((m) => m.hallazgo)),
+    [plano, hallazgos, nivel],
+  );
   const cuenta = useMemo(() => contarElementos(plano, nivel), [plano, nivel]);
   const escala = largoEscala(plano.ancho);
   const nivelActual = niveles.find((n) => n.numero === nivel);
@@ -99,7 +139,13 @@ export function VisorPlano({
     setSeleccionado(id);
     onSeleccionarHallazgo?.(hallazgos.find((h) => h.id === id) ?? null);
   };
-  const estado: EstadoVisor = { plano, nivel, capas, hallazgos, seleccionado, onSeleccionar: seleccionar };
+  const alternarColor = (p: Prioridad) => {
+    const prendido = !filtro[p];
+    setFiltro({ ...filtro, [p]: prendido });
+    if (!prendido && elegido?.prioridad === p) seleccionar(null);
+  };
+  const estado: EstadoVisor = { plano, nivel, capas, hallazgos: visibles, seleccionado, onSeleccionar: seleccionar };
+  const servicio = elegido ? nivelDeServicio(elegido) : null;
 
   return (
     <div className={cn("fondo-plano relative h-full min-h-[520px] overflow-hidden rounded-lg border border-border", className)}>
@@ -115,7 +161,7 @@ export function VisorPlano({
           seleccionado={seleccionado}
           onSeleccionar={seleccionar}
           escala={escala}
-          className="absolute inset-0 m-auto h-full w-full px-3 pt-36 pb-24 sm:pt-6 sm:pr-6 sm:pb-20 sm:pl-72"
+          className="absolute inset-0 m-auto h-full w-full px-3 pt-36 pb-28 sm:pt-6 sm:pr-6 sm:pb-28 sm:pl-72"
         />
       )}
 
@@ -208,24 +254,48 @@ export function VisorPlano({
             <SemaforoBadge prioridad={elegido.prioridad} />
             <EstadoBadge estado={elegido.estado} />
           </div>
+          {servicio && (
+            <p className={cn("mt-2 flex items-center gap-1.5 text-sm", servicio.vencido ? "font-semibold text-destructive" : servicio.porVencer ? "font-semibold text-foreground" : "text-muted-foreground")}>
+              <AlarmClock className="size-4 shrink-0" aria-hidden />
+              {etiquetaServicio(servicio)}
+            </p>
+          )}
           {elegido.zona && <p className="mt-2 text-sm">{elegido.zona.nombre}</p>}
           {elegido.texto && <p className="mt-1 text-sm text-muted-foreground">“{elegido.texto}”</p>}
         </PanelFlotante>
       ) : (
-        <PanelFlotante className="absolute right-3 bottom-3 flex items-center gap-3 px-3 py-2">
-          {ORDEN_PRIORIDAD.map((p) => (
-            <span key={p} className="flex items-center gap-1.5 text-xs font-medium">
-              <SemaforoIcono prioridad={p} className="size-3" /> {PRIORIDAD[p].plazo}
-            </span>
-          ))}
-          <Badge variant="contorno" className="dato">
-            {nivelActual?.nombre}
-          </Badge>
+        <PanelFlotante className="absolute right-3 bottom-3 left-3 p-1.5 sm:left-auto">
+          <div className="flex items-center justify-between gap-2 px-1.5 pb-1">
+            <p className="rotulo text-muted-foreground">Semáforo · toca para filtrar</p>
+            <Badge variant="contorno" className="dato">
+              {nivelActual?.nombre}
+            </Badge>
+          </div>
+          <div role="group" aria-label="Filtrar hallazgos por prioridad" className="grid grid-cols-3 gap-1">
+            {ORDEN_PRIORIDAD.map((p) => (
+              <button
+                key={p}
+                type="button"
+                aria-pressed={filtro[p]}
+                aria-label={`${PRIORIDAD[p].etiqueta}, ${PRIORIDAD[p].plazo}: ${cuentaColores[p]} en este piso${filtro[p] ? "" : ", oculto"}`}
+                title={PRIORIDAD[p].descripcion}
+                onClick={() => alternarColor(p)}
+                className={cn(
+                  "flex min-h-11 items-center justify-center gap-1.5 rounded-md border px-2 text-xs font-medium whitespace-nowrap transition-colors",
+                  filtro[p] ? "border-border bg-card hover:bg-muted" : "border-dashed border-border bg-muted text-muted-foreground line-through",
+                )}
+              >
+                <SemaforoIcono prioridad={p} className={cn("size-3.5", !filtro[p] && "opacity-40")} />
+                {PRIORIDAD[p].plazo}
+                <span className="dato rounded-sm bg-muted px-1">{cuentaColores[p]}</span>
+              </button>
+            ))}
+          </div>
         </PanelFlotante>
       )}
 
       {!plano.validado && (
-        <p className="rotulo absolute bottom-16 left-3 text-muted-foreground sm:hidden">Propuesta · validar con profesional</p>
+        <p className="rotulo absolute bottom-28 left-3 text-muted-foreground sm:hidden">Propuesta · validar con profesional</p>
       )}
     </div>
   );
