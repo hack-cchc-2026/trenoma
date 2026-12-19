@@ -30,7 +30,8 @@ export async function decidir(hallazgoId: unknown, entrada: unknown): Promise<Re
     return { ok: false, mensaje: "No se pudo guardar la decisión. Vuelve a intentar." };
   } finally {
     // También si falló: puede que otra persona ya la haya tomado.
-    revalidatePath("/aprobar");
+    revalidatePath("/aprobar", "layout");
+    revalidatePath("/reportar");
     revalidatePath("/plano");
   }
 }

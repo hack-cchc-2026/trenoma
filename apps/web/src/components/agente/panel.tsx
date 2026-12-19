@@ -1,7 +1,7 @@
 "use client";
 
-import type { Autonomia, ClasePaso, Encargo, EntradaEncargo, MensajeAgente, PasoAgente } from "@trenoma/contracts";
-import { AgenteEstado, Badge, Button, buttonVariants, cn, Field, Input, SemaforoBadge, SemaforoIcono } from "@trenoma/ui";
+import type { Autonomia, ClasePaso, Encargo, MensajeAgente, PasoAgente } from "@trenoma/contracts";
+import { AgenteEstado, Badge, Button, buttonVariants, cn, SemaforoIcono } from "@trenoma/ui";
 import {
   BellRing, Check, CircleAlert, ClipboardCheck, ListOrdered, LogIn, LogOut, MapPin, MessageCircle, Repeat, Send, Sparkles, UserCheck, UserSearch, type LucideIcon,
 } from "lucide-react";
@@ -13,6 +13,7 @@ import type { Vivo } from "@/lib/agente/servidor";
 import { conversaciones, pendientesDe, personasConFila, totalPendientes, type FilaDePersona } from "@/lib/agente/vista";
 import { cuandoLegible } from "@/lib/registro/cuando";
 import { asistencia, autonomia as guardarAutonomia, encargo as decidirEncargo, type Resultado } from "@/app/(obra)/reportar/acciones";
+import { PorAprobar, PorCerrar, TituloEncargo, type Decidir } from "./encargo";
 
 const PASOS_A_LA_VISTA = 8;
 
@@ -24,7 +25,6 @@ export interface DatosAgente {
   puedeMarcar: boolean;
 }
 type Hacer = (accion: () => Promise<Resultado>) => void;
-type Decidir = (id: string, entrada: EntradaEncargo) => void;
 
 /** 3.28 · Lo que el agente hace en la obra: lo que espera a la jefa, quién está con su fila, los pasos y las conversaciones. */
 export function PanelAgente({ vivo: { vista, obraId, aviso, error }, ahora: ahoraIso, puedeDecidir, puedeMarcar, className }: DatosAgente & { className?: string }) {
@@ -222,114 +222,6 @@ function SelectorAutonomia({ actual, por, puede, alGuardar }: { actual: Autonomi
         )}
       </div>
     </details>
-  );
-}
-
-function TituloEncargo({ e }: { e: Encargo }) {
-  return (
-    <>
-      <div className="flex flex-wrap items-center gap-2">
-        <SemaforoBadge prioridad={e.hallazgo.prioridad} />
-        <span className="dato text-sm">{e.hallazgo.codigo}</span>
-      </div>
-      <h4 className="mt-2 text-lg leading-tight">{e.hallazgo.tipo}</h4>
-      <p className="dato text-sm text-muted-foreground">{e.hallazgo.lugar ?? "Sin ubicar en el plano"}</p>
-    </>
-  );
-}
-
-function PorAprobar({ e, decidir }: { e: Encargo; decidir?: Decidir }) {
-  const otros = e.candidatos.filter((c) => !c.elegido);
-  return (
-    <article className="borde-propuesta rounded-lg bg-card p-4">
-      <p className="rotulo mb-2 flex items-center gap-1.5">
-        <Sparkles className="size-3.5" aria-hidden /> Propuesta del agente
-      </p>
-      <TituloEncargo e={e} />
-      <p className="mt-3">
-        Propongo a <strong>{e.trabajador.nombre}</strong>. {e.motivo}
-      </p>
-      {otros.length > 0 && (
-        <details className="mt-2">
-          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold underline underline-offset-4">A quién más miró</summary>
-          <ul className="flex flex-col gap-2 border-l border-border pl-3">
-            {otros.map((c) => (
-              <li key={c.trabajador.id}>
-                <p className="font-semibold">{c.trabajador.nombre}</p>
-                <p className="text-sm text-muted-foreground">{c.razones.join(", ")}</p>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {decidir && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => decidir(e.id, { accion: "aprobar" })}>
-            <Check aria-hidden /> Aprobar
-          </Button>
-          <Button variant="secondary" onClick={() => decidir(e.id, { accion: "deshacer" })}>
-            Elegir yo
-          </Button>
-        </div>
-      )}
-    </article>
-  );
-}
-
-function PorCerrar({ e, decidir }: { e: Encargo; decidir?: Decidir }) {
-  const [falta, setFalta] = useState<string | null>(null);
-  return (
-    <article className="rounded-lg border border-border bg-card p-4">
-      <TituloEncargo e={e} />
-      <p className="mt-3">
-        <strong>{e.trabajador.nombre}</strong> dice que terminó.
-      </p>
-      {e.con_foto && (
-        // eslint-disable-next-line @next/next/no-img-element -- pide sesión: el optimizador de Next no la tiene
-        <img src={`/reportar/encargo/${encodeURIComponent(e.id)}`} alt={`Cómo quedó ${e.hallazgo.codigo}, según ${e.trabajador.nombre}`} className="mt-3 max-h-80 w-full rounded-md border border-border object-contain" />
-      )}
-      {e.revision ? (
-        <p className="mt-3">
-          <span className="rotulo mb-0.5 flex items-center gap-1.5">
-            <Sparkles className="size-3.5" aria-hidden /> Lo que ve el agente en la foto
-          </span>
-          {e.revision}
-        </p>
-      ) : (
-        !e.con_foto && <p className="mt-1 text-sm text-muted-foreground">No mandó foto. Revísalo en terreno antes de cerrar.</p>
-      )}
-      {decidir && falta === null && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => decidir(e.id, { accion: "cerrar" })}>
-            <Check aria-hidden /> Cerrar trabajo
-          </Button>
-          <Button variant="secondary" onClick={() => setFalta("")}>
-            Todavía falta
-          </Button>
-        </div>
-      )}
-      {decidir && falta !== null && (
-        <form
-          className="mt-3 flex flex-col gap-3"
-          onSubmit={(ev) => {
-            ev.preventDefault();
-            if (falta.trim()) decidir(e.id, { accion: "devolver", motivo: falta.trim() });
-          }}
-        >
-          <Field label="Qué falta" ayuda={`El agente se lo manda a ${e.trabajador.nombre}.`}>
-            {(props) => <Input {...props} value={falta} onChange={(ev) => setFalta(ev.target.value)} placeholder="Sigue goteando por la unión" maxLength={300} required autoFocus />}
-          </Field>
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="secondary">
-              <Send aria-hidden /> Devolver trabajo
-            </Button>
-            <Button variant="ghost" onClick={() => setFalta(null)}>
-              Volver
-            </Button>
-          </div>
-        </form>
-      )}
-    </article>
   );
 }
 

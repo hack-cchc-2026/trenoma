@@ -1,6 +1,6 @@
 "use client";
 
-import type { EntradaDecision, Hallazgo } from "@trenoma/contracts";
+import type { Asignacion, EntradaDecision, Hallazgo } from "@trenoma/contracts";
 import { Button, Field, SemaforoSelector, Textarea } from "@trenoma/ui";
 import { useEffect, useRef, useState, type FormEvent, type SelectHTMLAttributes } from "react";
 import { armarCambio, type ErroresCambio } from "@/lib/hallazgos/decidir";
@@ -35,7 +35,7 @@ function Selector(props: SelectHTMLAttributes<HTMLSelectElement>) {
   );
 }
 
-export function FormularioCambiar({ hallazgo: h, cuadrillas, guardando, onVolver, onEnviar }: Props & { cuadrillas: CuadrillaOpcion[] }) {
+export function FormularioCambiar({ hallazgo: h, guardada, cuadrillas, guardando, onVolver, onEnviar }: Props & { guardada: Asignacion | null; cuadrillas: CuadrillaOpcion[] }) {
   const titulo = useFocoAlAbrir();
   const [prioridad, setPrioridad] = useState(h.prioridad);
   const [cuadrillaId, setCuadrilla] = useState(h.asignacion_propuesta?.cuadrilla.id ?? "");
@@ -48,7 +48,7 @@ export function FormularioCambiar({ hallazgo: h, cuadrillas, guardando, onVolver
 
   function guardar(e: FormEvent) {
     e.preventDefault();
-    const r = armarCambio(h, { prioridad, cuadrillaId, trabajadorId, motivo });
+    const r = armarCambio(h, { prioridad, cuadrillaId, trabajadorId, motivo }, guardada);
     setErrores(r.errores ?? {});
     if (r.decision) onEnviar(r.decision);
   }

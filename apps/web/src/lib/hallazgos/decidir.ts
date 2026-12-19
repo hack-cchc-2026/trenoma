@@ -73,8 +73,11 @@ export interface FormularioCambio {
 
 export type ErroresCambio = Partial<Record<"cuadrilla" | "motivo" | "general", string>>;
 
-/** Pasa el formulario Cambiar a la decisión del contrato, mandando solo lo que cambió. */
-export function armarCambio(h: Hallazgo, f: FormularioCambio): { decision?: EntradaDecision; errores?: ErroresCambio } {
+/**
+ * Pasa el formulario Cambiar a la decisión del contrato, mandando solo lo que cambió. `guardada` es la asignación que
+ * tiene el servicio: si el agente eligió después a otra persona, hay que mandarla aunque solo cambie el color.
+ */
+export function armarCambio(h: Hallazgo, f: FormularioCambio, guardada: Asignacion | null = h.asignacion_propuesta): { decision?: EntradaDecision; errores?: ErroresCambio } {
   const errores: ErroresCambio = {};
   const motivo = f.motivo.trim();
   if (!f.cuadrillaId) errores.cuadrilla = "Elige la cuadrilla que hará el trabajo.";
@@ -82,7 +85,8 @@ export function armarCambio(h: Hallazgo, f: FormularioCambio): { decision?: Entr
 
   const propuesta = h.asignacion_propuesta;
   const otraPrioridad = f.prioridad !== h.prioridad;
-  const otraAsignacion = f.cuadrillaId !== (propuesta?.cuadrilla.id ?? "") || f.trabajadorId !== (propuesta?.trabajador?.id ?? "");
+  const difiere = (a: Asignacion | null) => f.cuadrillaId !== (a?.cuadrilla.id ?? "") || f.trabajadorId !== (a?.trabajador?.id ?? "");
+  const otraAsignacion = difiere(propuesta);
   if (f.cuadrillaId && !otraPrioridad && !otraAsignacion) {
     errores.general = "No cambiaste nada. Cambia la prioridad, la cuadrilla o el trabajador, o vuelve y aprueba la propuesta.";
   }
@@ -91,7 +95,7 @@ export function armarCambio(h: Hallazgo, f: FormularioCambio): { decision?: Entr
     decision: {
       accion: "cambiar",
       ...(otraPrioridad && { prioridad: f.prioridad }),
-      ...(otraAsignacion && { asignacion: { cuadrilla_id: f.cuadrillaId, trabajador_id: f.trabajadorId || null } }),
+      ...((otraAsignacion || difiere(guardada)) && { asignacion: { cuadrilla_id: f.cuadrillaId, trabajador_id: f.trabajadorId || null } }),
       motivo,
     },
   };

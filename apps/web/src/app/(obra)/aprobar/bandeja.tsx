@@ -1,20 +1,38 @@
 "use client";
 
-import type { EntradaDecision, Hallazgo } from "@trenoma/contracts";
+import type { Encargo, EntradaDecision, EntradaEncargo, Hallazgo } from "@trenoma/contracts";
 import { Button, HallazgoCard, HallazgoFila } from "@trenoma/ui";
-import { HardHat, X } from "lucide-react";
+import { HardHat, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { encargo as decidirEncargo } from "@/app/(obra)/reportar/acciones";
+import { OtrosCandidatos, PorAprobar } from "@/components/agente/encargo";
+import { Avisos, NoSePudo } from "@/components/aprobar/avisos";
+import { SIN_CONFIRMAR } from "@/lib/agente/api";
 import { vistaDeHallazgo } from "@/lib/chat/vista";
 import { SIN_RESPUESTA } from "@/lib/hallazgos/decidir";
-import type { Bandeja } from "@/lib/hallazgos/servidor";
+import type { Propuesta } from "@/lib/hallazgos/propuestas";
+import type { CuadrillaOpcion } from "@/lib/hallazgos/servidor";
 import { decidir, type Resultado } from "./acciones";
 import { FormularioCambiar, FormularioRechazar } from "./formularios";
 
 /** Cada cuánto se buscan reportes nuevos con la pantalla abierta. */
 const CADA_MS = 20_000;
 
-export function BandejaAprobar({ hallazgos, cuadrillas, obraId, aviso, error }: Bandeja) {
+export interface Bandeja {
+  propuestas: Propuesta[];
+  /** Trabajos ya aprobados donde la persona no pudo y el agente propone a otra. */
+  reemplazos: Encargo[];
+  cuadrillas: CuadrillaOpcion[];
+  obraId: string | null;
+  aviso: string | null;
+  error: string | null;
+  /** Hallazgo que se abre al entrar, si sigue esperando. */
+  inicial: string | null;
+}
+
+export function BandejaAprobar({ propuestas, reemplazos, cuadrillas, obraId, aviso, error, inicial }: Bandeja) {
+  const hallazgos = propuestas.map((p) => p.hallazgo);
   const router = useRouter();
   const [guardando, iniciar] = useTransition();
   const [resultado, setResultado] = useState<Resultado | null>(null);
@@ -23,8 +41,9 @@ export function BandejaAprobar({ hallazgos, cuadrillas, obraId, aviso, error }: 
 
   // La selección queda fija: si llega un reporte más urgente, la tarjeta no cambia justo cuando se va a tocar Aprobar.
   const primero = hallazgos[0]?.id ?? null;
-  const [elegido, setElegido] = useState(primero);
-  const actual = hallazgos.find((h) => h.id === elegido);
+  const [elegido, setElegido] = useState(() => (hallazgos.some((h) => h.id === inicial) ? inicial : primero));
+  const propuesta = propuestas.find((p) => p.hallazgo.id === elegido);
+  const actual = propuesta?.hallazgo;
   if (!actual && elegido !== primero) {
     setElegido(primero);
     setFormulario(null);
@@ -61,25 +80,30 @@ export function BandejaAprobar({ hallazgos, cuadrillas, obraId, aviso, error }: 
     });
   }
 
-  const verPlano = () => router.push(obraId ? `/plano?${new URLSearchParams({ obra: obraId })}` : "/plano");
-
-  if (error) {
-    return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col items-start gap-4 px-4 py-8">
-        <h1 className="text-3xl">Por aprobar</h1>
-        <p role="alert">{error}</p>
-        <Button onClick={() => iniciar(() => router.refresh())} disabled={guardando}>
-          Reintentar
-        </Button>
-      </div>
-    );
+  function enviarEncargo(id: string, entrada: EntradaEncargo, listo?: string) {
+    setResultado(null);
+    iniciar(async () => {
+      const r = await decidirEncargo(id, entrada).catch(() => ({ ok: false, mensaje: SIN_CONFIRMAR }));
+      setResultado(r.ok && listo ? { ok: true, mensaje: listo } : r);
+      if (r.ok) irAlDetalle();
+    });
   }
 
+  /** Con alguien elegido por el agente se aprueba ese encargo: si cambió mientras se miraba, el servicio lo rechaza. */
+  function aprobar({ hallazgo: h, encargo }: Propuesta) {
+    if (!encargo) return enviar(h, { accion: "aprobar" });
+    const { trabajador } = encargo;
+    enviarEncargo(encargo.id, { accion: "aprobar" }, `Aprobaste ${h.codigo}: ${trabajador.nombre}, ${h.asignacion_propuesta!.cuadrilla.nombre}. El agente le avisa.`);
+  }
+
+  const verPlano = () => router.push(obraId ? `/plano?${new URLSearchParams({ obra: obraId })}` : "/plano");
+
+  if (error) return <NoSePudo error={error} />;
+
   return (
-    <div ref={detalle} tabIndex={-1} className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-4 outline-none md:py-6">
-      <header>
-        <h1 className="text-3xl">Por aprobar</h1>
-        <p className="mt-1">
+    <div ref={detalle} tabIndex={-1} className="flex flex-col gap-4 outline-none">
+      <div>
+        <p>
           {hallazgos.length === 0
             ? "No hay propuestas por revisar. Aparecen aquí solas cuando alguien reporta desde terreno."
             : hallazgos.length === 1
@@ -87,19 +111,9 @@ export function BandejaAprobar({ hallazgos, cuadrillas, obraId, aviso, error }: 
               : `${hallazgos.length} propuestas esperan tu decisión.`}
         </p>
         {aviso && <p className="mt-1 text-sm text-muted-foreground">{aviso}</p>}
-      </header>
+      </div>
 
-      {/* Siempre montados: así el lector de pantalla anuncia el resultado. */}
-      <div role="status" className="empty:hidden">
-        {resultado?.ok && (
-          <p className="rounded-md border border-primary bg-primary-soft px-3 py-2.5 text-primary-ink">{resultado.mensaje}</p>
-        )}
-      </div>
-      <div role="alert" className="empty:hidden">
-        {resultado && !resultado.ok && (
-          <p className="rounded-md border border-destructive bg-card px-3 py-2.5 text-destructive">{resultado.mensaje}</p>
-        )}
-      </div>
+      <Avisos resultado={resultado} />
 
       {!actual && (
         <Button variant="secondary" onClick={verPlano} className="self-start">
@@ -107,7 +121,7 @@ export function BandejaAprobar({ hallazgos, cuadrillas, obraId, aviso, error }: 
         </Button>
       )}
 
-      {actual && (
+      {propuesta && actual && (
         <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
           {/* El fieldset apaga todos los botones mientras se guarda: un doble toque no decide dos veces. */}
           <fieldset disabled={guardando} aria-busy={guardando} className="flex min-w-0 flex-col gap-4">
@@ -115,11 +129,21 @@ export function BandejaAprobar({ hallazgos, cuadrillas, obraId, aviso, error }: 
             <HallazgoCard
               hallazgo={vistaDeHallazgo(actual)}
               puedeAprobar={formulario === null && actual.asignacion_propuesta !== null}
-              onAprobar={() => enviar(actual, { accion: "aprobar" })}
+              onAprobar={() => aprobar(propuesta)}
               onCambiar={() => setFormulario("cambiar")}
               onRechazar={() => setFormulario("rechazar")}
               onVerEnPlano={actual.zona && formulario === null ? verPlano : undefined}
             />
+
+            {formulario === null && propuesta.encargo && (
+              <section className="borde-propuesta rounded-lg bg-card p-4">
+                <h2 className="rotulo flex items-center gap-1.5">
+                  <Sparkles className="size-3.5" aria-hidden /> Por qué {propuesta.encargo.trabajador.nombre}
+                </h2>
+                <p className="mt-1">{propuesta.encargo.motivo}</p>
+                <OtrosCandidatos e={propuesta.encargo} />
+              </section>
+            )}
 
             {formulario === null && actual.asignacion_propuesta === null && (
               <>
@@ -139,6 +163,7 @@ export function BandejaAprobar({ hallazgos, cuadrillas, obraId, aviso, error }: 
               <FormularioCambiar
                 key={actual.id}
                 hallazgo={actual}
+                guardada={propuesta.guardada}
                 cuadrillas={cuadrillas}
                 guardando={guardando}
                 onVolver={() => setFormulario(null)}
@@ -176,6 +201,19 @@ export function BandejaAprobar({ hallazgos, cuadrillas, obraId, aviso, error }: 
             </nav>
           )}
         </div>
+      )}
+
+      {reemplazos.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-xl">Cambio de persona</h2>
+          <p>Ya aprobaste estos trabajos, pero quien los tenía no puede o no respondió.</p>
+          <fieldset disabled={guardando} aria-busy={guardando} className="grid min-w-0 items-start gap-3 md:grid-cols-2">
+            <legend className="sr-only">Personas propuestas de reemplazo</legend>
+            {reemplazos.map((e) => (
+              <PorAprobar key={e.id} e={e} decidir={enviarEncargo} />
+            ))}
+          </fieldset>
+        </section>
       )}
     </div>
   );

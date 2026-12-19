@@ -118,6 +118,16 @@ export function marcarEjemplo(v: VistaAgente, trabajador_id: string, presente: b
   return true;
 }
 
+/** La jefa decidió en Aprobar o en el plano: los encargos se ponen al día, como hace el agente en el servicio. */
+export function sincronizarEjemplo(v: VistaAgente, h: Hallazgo) {
+  if (h.estado === "cerrado") v.encargos = v.encargos.filter((e) => e.hallazgo.id !== h.id);
+  for (const e of v.encargos) {
+    if (e.hallazgo.id !== h.id || e.estado !== "por_aprobar" || h.estado === "propuesto") continue;
+    const leToca = h.estado !== "rechazado" && h.asignacion?.trabajador?.id === e.trabajador.id;
+    e.estado = leToca ? "enviado" : "cancelado";
+  }
+}
+
 /** Devuelve qué decisión tomar sobre el hallazgo, o null si no cambia. undefined: ese encargo ya no está en ese estado. */
 export function decidirEjemplo(v: VistaAgente, id: string, entrada: EntradaEncargo, quien: PersonaRef, ahora: string): { hallazgo_id: string; accion: "aprobar" | "cerrar" | null } | undefined {
   const e = v.encargos.find((x) => x.id === id);

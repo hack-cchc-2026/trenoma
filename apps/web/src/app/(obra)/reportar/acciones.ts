@@ -27,6 +27,9 @@ async function hacer(roles: readonly Rol[], listo: string, accion: (token: Token
     return { ok: false, mensaje: "No se pudo guardar. Vuelve a intentar." };
   } finally {
     revalidatePath("/reportar");
+    // Lo mismo se decide en Aprobar, y cambia el hallazgo en el plano.
+    revalidatePath("/aprobar", "layout");
+    revalidatePath("/plano");
   }
 }
 

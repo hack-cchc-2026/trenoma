@@ -83,6 +83,17 @@ Las acciones van por `src/app/(obra)/reportar/acciones.ts`, que revisa la sesió
 
 ## Aprobación (tarea 2.4)
 
+La sección tiene un submenú (`components/aprobar/marco.tsx`), con cuánto espera en las dos primeras:
+
+| Ruta | Pestaña | Qué hay |
+|---|---|---|
+| `/aprobar` | Propuestas | Lo que propone el agente. `?ver=<id>` abre una en particular |
+| `/aprobar/cerrar` | Por cerrar | Trabajos que la persona dice que terminó, con su foto: cerrar o devolver |
+| `/aprobar/reportes` | Reportes | Todos los hallazgos de la obra, en cualquier estado, con quién los tiene y en qué van. Solo se mira |
+| `/aprobar/archivos` | Archivos | Los de la obra y los de toda la empresa. Solo se miran: se suben y editan en `/db` |
+
+Propuestas muestra a la persona que el agente eligió al final, según quién está en la obra y su carga (`lib/hallazgos/propuestas.ts`). Aprobar es aprobar ese encargo.
+
 `/aprobar` muestra las propuestas del agente de a una, con la lista de las que esperan: primero lo rojo y, dentro de cada color, lo más antiguo. La jefa de obra puede:
 
 - **Aprobar** la propuesta tal cual. Si el agente no encontró cuadrilla, en vez de Aprobar aparece **Asignar cuadrilla**.
@@ -97,6 +108,7 @@ La lista se actualiza sola cada 20 segundos, pero la propuesta que se está mira
 | Archivo | Qué hace |
 |---|---|
 | `src/app/(obra)/aprobar/bandeja.tsx` | Pantalla: propuesta, lista en espera y resultado |
+| `src/components/aprobar/pagina.tsx` | Lo común de las cuatro pestañas: permiso, datos y números del submenú |
 | `src/app/(obra)/aprobar/formularios.tsx` | Formularios Cambiar y Rechazar |
 | `src/app/(obra)/aprobar/acciones.ts` | Acción del servidor: revisa sesión, rol y entrada |
 | `src/lib/hallazgos/decidir.ts` | Orden, reglas y mensajes, sin React ni Next |

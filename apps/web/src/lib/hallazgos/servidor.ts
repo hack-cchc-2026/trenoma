@@ -1,6 +1,8 @@
 import "server-only";
 import type { Cuadrilla, EntradaDecision, Hallazgo, Token } from "@trenoma/contracts";
 import * as ejemplos from "@trenoma/contracts/ejemplos";
+import { sincronizarEjemplo, vistaEjemplo } from "@/lib/agente/ejemplo";
+import { vivoDePantalla, type Vivo } from "@/lib/agente/servidor";
 import { SIN_AGENTE, urlAgente } from "@/lib/chat/agente";
 import { fechaChile } from "@/lib/chat/ejemplo";
 import { jwtSesion } from "@/lib/chat/sesion-api";
@@ -10,12 +12,14 @@ import { obraActual } from "@/lib/obra";
 import { ErrorPlano, pedirHallazgos } from "@/lib/plano/api";
 import { crearSupabase } from "@/lib/supabase";
 import { enviarDecision } from "./api.ts";
-import { aplicarDecision, ErrorDecision, porRevisar } from "./decidir.ts";
+import { aplicarDecision, ErrorDecision } from "./decidir.ts";
 
 /** Cuadrilla con lo justo para el formulario Cambiar. */
 export type CuadrillaOpcion = Pick<Cuadrilla, "id" | "nombre" | "trabajadores">;
 
-export interface Bandeja {
+/** Lo que comparten las pestañas de Aprobar. */
+export interface DatosAprobar {
+  /** Todos los hallazgos de la obra, en cualquier estado. La foto es la ruta guardada: se firma con `conFotosFirmadas`. */
   hallazgos: Hallazgo[];
   cuadrillas: CuadrillaOpcion[];
   /** Obra que se está viendo, para abrirla en el plano. null en modo de ejemplo. */
@@ -23,18 +27,26 @@ export interface Bandeja {
   aviso: string | null;
   /** No se pudo leer la lista. Nunca se reemplaza por datos de ejemplo: aquí se toman decisiones. */
   error: string | null;
+  /** Encargos y personas, según el agente. Puede fallar sin que falle la lista de hallazgos. */
+  vivo: Vivo;
 }
 
-const conError = (error: string): Bandeja => ({ hallazgos: [], cuadrillas: [], obraId: null, aviso: null, error });
+type SinVivo = Omit<DatosAprobar, "vivo">;
+const conError = (error: string): SinVivo => ({ hallazgos: [], cuadrillas: [], obraId: null, aviso: null, error });
 
 /**
- * Propuestas por revisar. En modo de ejemplo, las de contracts; con Supabase, las del agente (`AGENTE_URL`)
+ * Hallazgos de la obra. En modo de ejemplo, los de contracts; con Supabase, los del agente (`AGENTE_URL`)
  * para la obra de la persona (`obraActual`). Empresa y permisos salen siempre del token.
  */
-export async function bandejaDePantalla(token: Token, obraPedida?: string | string[]): Promise<Bandeja> {
+export async function datosAprobar(token: Token, obraPedida?: string | string[]): Promise<DatosAprobar> {
+  const [hallazgos, vivo] = await Promise.all([hallazgosDePantalla(token, obraPedida), vivoDePantalla(obraPedida)]);
+  return { ...hallazgos, vivo };
+}
+
+async function hallazgosDePantalla(token: Token, obraPedida?: string | string[]): Promise<SinVivo> {
   if (modoEjemplo()) {
     return {
-      hallazgos: porRevisar([...memoriaEjemplo().hallazgos.values()].filter((h) => h.empresa_id === token.empresa_id)),
+      hallazgos: [...memoriaEjemplo().hallazgos.values()].filter((h) => h.empresa_id === token.empresa_id),
       cuadrillas: ejemplos.cuadrillas,
       obraId: null,
       aviso: "Datos de ejemplo. Lo que decidas se borra al reiniciar el servidor.",
@@ -59,19 +71,20 @@ export async function bandejaDePantalla(token: Token, obraPedida?: string | stri
     ]);
     if (cuadrillas.error) console.error("[aprobar] no se pudieron leer las cuadrillas:", cuadrillas.error.message);
     return {
-      hallazgos: await conFotosFirmadas(porRevisar(hallazgos), token),
+      hallazgos,
       cuadrillas: cuadrillas.data ?? [],
       obraId,
       aviso: cuadrillas.error ? "No se pudieron traer las cuadrillas: por ahora solo puedes aprobar o rechazar." : null,
       error: null,
     };
   } catch (e) {
-    return conError(e instanceof ErrorPlano ? e.message : "No se pudieron traer las propuestas. Revisa la señal y vuelve a intentar.");
+    return conError(e instanceof ErrorPlano ? e.message : "No se pudieron traer los hallazgos. Revisa la señal y vuelve a intentar.");
   }
 }
 
 /** El agente guarda la ruta de la foto en Storage. Se firma solo si es de la carpeta de la empresa del token. */
-async function conFotosFirmadas(hallazgos: Hallazgo[], token: Token): Promise<Hallazgo[]> {
+export async function conFotosFirmadas(hallazgos: Hallazgo[], token: Token): Promise<Hallazgo[]> {
+  if (modoEjemplo()) return hallazgos;
   const rutas = hallazgos.flatMap((h) => (h.foto_url?.startsWith(`${token.empresa_id}/`) ? [h.foto_url] : []));
   const enlaces = new Map<string, string>();
   if (rutas.length > 0) {
@@ -100,6 +113,7 @@ export async function decidirHallazgo(token: Token, hallazgoId: string, decision
       cuadrillas: ejemplos.cuadrillas,
     });
     guardarDecision(memoria, h, nuevo, decision, token, ahora);
+    sincronizarEjemplo(vistaEjemplo(), nuevo);
     return nuevo;
   }
   const base = urlAgente();

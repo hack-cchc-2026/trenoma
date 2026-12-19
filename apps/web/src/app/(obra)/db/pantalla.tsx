@@ -317,7 +317,7 @@ interface FilaProps {
   yo: string;
 }
 
-function FilaArchivo({ archivo: a, obras, trabajadores, personas, carpetas, yo }: FilaProps) {
+export function FilaArchivo({ archivo: a, obras, trabajadores, personas, carpetas, yo }: FilaProps) {
   const [editando, setEditando] = useState(false);
   const { resultado, ocupado, correr } = useAccion();
   const detalles = [a.tipo, pesoLegible(a.peso), a.carpeta, a.obra?.nombre ?? "Toda la empresa", fecha(a.creado_en)];
