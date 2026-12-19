@@ -11,8 +11,11 @@ Esquema de Supabase Postgres, RLS por `empresa_id`, login con roles y registro d
 - `migrations/0005_search_path.sql`: `search_path` fijo en las funciones de `app` (aviso del revisor de Supabase).
 - `migrations/0006_nivel_servicio.sql`: vencimiento y estado de servicio del semáforo en `hallazgo_contrato` (ver abajo).
 - `migrations/0007_proyectos.sql`: proyectos de cada empresa; una construcción es una `obra` con `proyecto_id`. Crean proyectos y construcciones la jefa de obra y el administrador de contrato. Las obras que ya existían quedan en "Proyecto principal" (el seed las pasa a su proyecto real).
+- `migrations/0008_cuentas.sql`: cuentas, invitaciones, roles y accesos (3.20): `usuario.activo` y `administra`, `invitacion`, y `copiar_obra_de_ejemplo` para empresas nuevas.
+- `migrations/0009_archivos.sql`: archivos por persona y compartidos, bucket privado `archivos` (solo Supabase) y ficha del trabajador (RUT, cargo, teléfono, fecha de ingreso).
 - `migrations/0010_agente_vivo.sql`: lo que necesita el agente para coordinar (3.28): cuánto decide solo en cada obra (`obra.autonomia`, parte en `apagado`), asistencia, encargos con su foto, mensajes y pasos. El agente entra con su propia identidad y la base limita lo que puede hacer.
 - `migrations/0011_credencial.sql`: credencial del trabajador en la app de teléfono (3.29). El código y la llave se guardan como huella, y la clave del QR no la puede leer ninguna persona.
+- `migrations/0012_candados.sql`: candados de la revisión del 19-dic: nadie escribe el registro a mano (se quita `generar_plano`), en un hallazgo solo se pueden editar estado, prioridad, asignación, motivo y ubicación (no `creado_en`, la frase, la foto ni la propuesta), quien responde por la autonomía es siempre una jefa de obra activa y solo cambia con la autonomía, y `search_path` fijo en `app.gestiona_proyectos()`.
 - `local/00_supabase.sql`: roles y `auth.*` de Supabase para el Postgres local. **No correr en Supabase.**
 - `pruebas/aislamiento.sql`: prueba de aislamiento entre empresas y de las reglas. Deshace todo al terminar.
 - `pruebas/vistas.sql`: prueba de las vistas de 0003 e imprime muestras JSON. Deshace todo al terminar.
@@ -21,13 +24,31 @@ Esquema de Supabase Postgres, RLS por `empresa_id`, login con roles y registro d
 - `pruebas/proyectos.sql`: proyectos y construcciones por empresa: quién crea, sin mezclar empresas. Deshace todo al terminar.
 - `pruebas/agente_vivo.sql`: prueba de 0010: qué puede y qué no puede hacer el agente en cada nivel, y que nadie se haga pasar por él. Deshace todo al terminar.
 - `pruebas/credencial.sql`: prueba de 0011: quién crea, qué se puede leer, un solo uso, vencimiento y aislamiento. Deshace todo al terminar.
+- `pruebas/cuentas.sql`: prueba de 0008: registro, invitaciones, roles y accesos. Deshace todo al terminar.
+- `pruebas/archivos.sql`: prueba de 0009: archivos por persona, compartidos y ficha del trabajador. Deshace todo al terminar.
+- `pruebas/candados.sql`: prueba de 0012: el registro no se escribe a mano, las columnas del hallazgo que no cambian y el responsable de la autonomía. Deshace todo al terminar.
 - `aplicar.sh`: carga migraciones y seed y corre las pruebas.
 
 ## Aplicar
 
 - **Supabase:** `DATABASE_URL=… sh db/aplicar.sh` (o pegar `migrations/*.sql` en orden en el SQL Editor y después `datos/seed.sql`).
 - **Local:** `docker compose -f infra/docker-compose.yml --profile local up db` carga `local/`, `migrations/`, `datos/seed.sql`, el resto de `datos/*.sql` y, con `DATOS_DEMO=1`, `datos/demo/*.sql`.
-- **Probar:** `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/pruebas/aislamiento.sql` (y `vistas.sql`) → termina en `TODO OK`.
+- **Probar:** `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/pruebas/<prueba>.sql` → termina en `TODO OK`. `aplicar.sh` corre todas.
+- **Base que ya existe (Supabase real):** `aplicar.sh` es para una base vacía. En una base con datos, pega en el SQL Editor solo las migraciones que falten, en orden, y después `datos/seed.sql` (se puede repetir).
+
+### ¿Qué migraciones tiene la base?
+
+No hay tabla de migraciones: se revisa por lo que cada una deja. Pegar en el SQL Editor; cada columna en `true` es una migración aplicada:
+
+```sql
+select
+  to_regclass('public.proyecto') is not null as "0007",
+  to_regclass('public.invitacion') is not null as "0008",
+  to_regclass('public.archivo') is not null as "0009",
+  to_regclass('public.encargo') is not null as "0010",
+  to_regclass('public.credencial') is not null as "0011",
+  not exists (select 1 from pg_policies where schemaname = 'public' and policyname = 'registro_generar_plano') as "0012";
+```
 
 ## Tablas y contratos
 
@@ -103,11 +124,14 @@ Lo emite Supabase Auth y lo arma `@trenoma/login` (`db/login`): empresa, rol y n
   - `aprobado` copia la asignación propuesta (sin propuesta falla: hay que usar cambiar).
   - `modificado` y `rechazado` piden `motivo_decision`.
   - Se guardan solos `aprobado_por`, `aprobado_en` y `cerrado_en`, como pide el contrato.
-- **Pausar el agente** y cambiar cuánto decide solo: solo `jefa_obra`.
+- **Pausar el agente** y cambiar cuánto decide solo: solo `jefa_obra`. Quien responde por lo que asigna el agente (`obra.autonomia_por`) es la jefa que cambió la autonomía; no se edita aparte (0012).
 - **El agente** aprueba solo con `por_color`, sin pausa y solo amarillo o verde. Nunca rechaza ni cierra.
 - **Registro:** proponer, aprobar, cambiar, rechazar, cerrar, pausar y reanudar se escriben
-  solos, con la frase `que` ("cambió H-031 de rojo a amarillo"). A mano solo se puede agregar
-  `generar_plano`, a nombre propio. Nadie lo edita ni lo borra.
+  solos, con la frase `que` ("cambió H-031 de rojo a amarillo"). Nadie lo escribe a mano (0012
+  quitó `generar_plano`), lo edita ni lo borra.
+- **Columnas fijas del hallazgo (0012):** con el token de una persona o del agente solo se actualizan
+  `estado`, `prioridad`, `cuadrilla_id`, `trabajador_id`, `motivo_decision`, `recinto_id`, `punto`,
+  `partida_id` y `manual`. Lo demás lo pone la base o queda como se reportó.
 
 ## Para AGENTE y los servicios
 
