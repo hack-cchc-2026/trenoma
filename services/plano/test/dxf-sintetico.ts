@@ -84,6 +84,11 @@ export class Dxf {
     return this.ent("INSERT", capa, [[2, bloque], [10, x], [20, y], [30, 0], [41, sx], [42, sy], [43, 1], [50, opciones.giro ?? 0]]);
   }
 
+  /** INSERT en matriz: `columnas` × `filas` copias del bloque, separadas `dx` y `dy`. */
+  matriz(capa: string, bloque: string, x: number, y: number, columnas: number, filas: number, dx: number, dy: number) {
+    return this.ent("INSERT", capa, [[2, bloque], [10, x], [20, y], [30, 0], [70, columnas], [71, filas], [44, dx], [45, dy]]);
+  }
+
   /** Para probar que el paper space se salta. */
   enPapel(capa: string, x1: number, y1: number, x2: number, y2: number) {
     this.actual.push([0, "LINE"], [67, 1], [8, capa], [10, x1], [20, y1], [30, 0], [11, x2], [21, y2], [31, 0]);
