@@ -87,12 +87,14 @@ export type DestinoCapaCad = z.infer<typeof DestinoCapaCad>;
 export function destinoCapaCadConocido(nombre: string): DestinoCapaCad | null {
   const n = nombre.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (/cota|dim|text|rotulo|eje|grid|achur|hatch|mueble|mobil|furn|defpoints|viewport|marco|norte|simbol|logo|applian|artefac|electrodom|equipamiento|vegeta|arbol|tree|auto|car\b/.test(n)) return "omitir";
+  // Vistas que no son planta (elevaciones, cortes, detalles, techumbre), leyendas, notas, viñeta y la planta de otro piso como referencia.
+  if (/elev|fachad|corte|detal|(^|[^a-z])(sect|section|detl|elev)([^a-z]|$)|leyend|legend|anot|annot|(^|[^a-z])anno([^a-z]|$)|(^|[^a-z])notas?([^a-z]|$)|(^|[^a-z])notes?([^a-z]|$)|titulo|title|border|vineta|planta (inferior|superior)|referenc|(^|[^a-z])tramas?([^a-z]|$)|cubierta|techumbre|limates|limahoya|canalon|gutter|roof|(^|[^a-z])tejas?([^a-z]|$)/.test(n)) return "omitir";
   if (/recint|room|espacio|space|area|zona|habit|local/.test(n)) return "recintos";
   if (/elec|ilumin|alumbr|enchuf|fuerza|corrient|tablero|canaliz|luminar|^e[-_ ]/.test(n)) return "electrica";
   if (/sanit|agua|alcant|desag|plum|hidra|cañer|caner|tuber|gas|pvc|^p[-_ ]|^ap[-_ ]|^ac[-_ ]|^ll[-_ ]/.test(n)) return "sanitaria";
   if (/clima|hvac|ventil|ducto|aire|calef|extrac|^m[-_ ]/.test(n)) return "clima";
   if (/estruc|struct|pilar|column|viga|losa|fundac|hormig|^s[-_ ]/.test(n)) return "estructura";
-  if (/muro|wall|tabiq|arq|puerta|door|ventan|window|escal|stair|^a[-_ ]|^0$/.test(n)) return "arquitectura";
+  if (/muro|wall|tabiq|arq|puerta|door|ventan|window|escal|stair|abertura|carpinter|(^|[^a-z])vanos?([^a-z]|$)|glaz|^a[-_ ]|^0$/.test(n)) return "arquitectura";
   return null;
 }
 
@@ -107,7 +109,7 @@ export function destinoCapaCad(nombre: string): DestinoCapaCad {
  */
 export function destinosCapasCad(nombres: readonly string[]): Record<string, DestinoCapaCad> {
   const conocidos = nombres.map((n) => [n, destinoCapaCadConocido(n)] as const);
-  const hayMuros = conocidos.some(([n, d]) => d === "arquitectura" && !/puerta|door|ventan|window|escal|stair/i.test(n));
+  const hayMuros = conocidos.some(([n, d]) => d === "arquitectura" && !/puerta|door|ventan|window|escal|stair|abertura|carpinter|vano|glaz/i.test(n));
   return Object.fromEntries(conocidos.map(([n, d]) => [n, d ?? (hayMuros ? "omitir" : "arquitectura")]));
 }
 

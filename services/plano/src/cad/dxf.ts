@@ -193,6 +193,9 @@ function puntosSpline(ctrl: IPoint[], nudos: number[], grado: number): number[] 
   return out;
 }
 
+/** Los DXF guardan las letras fuera de ASCII como \U+00F1 («ñ»). */
+const legible = (nombre: string) => nombre.replace(/\\U\+([0-9a-f]{4})/gi, (_, h: string) => String.fromCharCode(Number.parseInt(h, 16)));
+
 /** El eje Z de la entidad apunta hacia abajo: el dibujo está espejado en x (OCS). */
 function espejo(e: Record<string, unknown>): boolean {
   const z = (e.extrusionDirection as IPoint | undefined)?.z ?? (e.extrusionDirectionZ as number | undefined);
@@ -466,7 +469,7 @@ export function leerDxf(texto: string): DibujoLeido {
     if (!c) {
       const def = tabla[nombre];
       const visible = (def?.visible ?? true) && !def?.frozen && nombre.toLowerCase() !== "defpoints";
-      c = { nombre: nombre.slice(0, 255), visible, trazos: [], textos: [] };
+      c = { nombre: legible(nombre).slice(0, 255), visible, trazos: [], textos: [] };
       capas.set(nombre, c);
     }
     return c;
@@ -509,7 +512,7 @@ export function leerDxf(texto: string): DibujoLeido {
   if (papel) avisos.push(`Se saltaron ${papel} elementos de las presentaciones (paper space): se muestra solo el espacio modelo.`);
   if (!unidad) avisos.push("El archivo no dice sus unidades: las medidas van en unidades del dibujo, sin escala en metros.");
 
-  const orden = Object.keys(tabla);
+  const orden = Object.keys(tabla).map(legible);
   const lista = [...capas.values()]
     .filter((c) => c.trazos.length || c.textos.length)
     .sort((a, b) => {

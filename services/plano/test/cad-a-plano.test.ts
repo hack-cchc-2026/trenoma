@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { crearApp, type Autorizar } from "../src/app.ts";
 import { planoDesdeCad } from "../src/cad/a-plano.ts";
 import { detectarEscaleras } from "../src/cad/escaleras.ts";
+import { murosDobles } from "../src/cad/muros.ts";
 import { leerArchivoCad } from "../src/cad/leer.ts";
 import { Dxf } from "./dxf-sintetico.ts";
 
@@ -273,7 +274,7 @@ describe("plantas lado a lado y nombres por muebles", () => {
     expect(res.pisos).toEqual([1, 2]);
     expect(res.plano.niveles.map((n) => n.numero)).toEqual([1, 2]);
     expect(res.plano.ancho).toBeCloseTo(8, 0);
-    expect(res.avisos.some((a) => a.includes("2 plantas lado a lado") && a.includes("por la escalera"))).toBe(true);
+    expect(res.avisos.some((a) => a.includes("2 plantas") && a.includes("de izquierda a derecha") && a.includes("por la escalera"))).toBe(true);
     const escaleras = res.plano.recintos.filter((r) => r.nombre === "Escalera");
     expect(escaleras.map((r) => r.nivel).sort()).toEqual([1, 2]);
     const caja = (r: (typeof escaleras)[number]) => [Math.min(...r.poligono.map((p) => p.x)), Math.min(...r.poligono.map((p) => p.y))];
@@ -311,5 +312,87 @@ describe("plantas lado a lado y nombres por muebles", () => {
     expect(nombres.slice(0, 2)).toEqual(["Baño", "Dormitorio"]);
     expect(nombres[2]).toMatch(/^Recinto \d$/); // la pieza vacía queda sin nombre
     expect(res.avisos.some((a) => a.includes("2 recintos quedaron con el nombre que sugieren sus muebles"))).toBe(true);
+  });
+});
+
+describe("láminas reales: vistas, títulos, nombres y capas a medias", () => {
+  const planta = (d: Dxf, x: number, titulo: string, capa = "MUROS") => {
+    d.rectangulo(capa, x, 0, 8, 6);
+    d.linea(capa, x + 4, 0, x + 4, 6);
+    d.texto("TEXTOS", x, -1.5, 0.4, titulo);
+  };
+
+  it("deja fuera la elevación dibujada en la capa de muros y ordena las plantas por su título", async () => {
+    const d = new Dxf({ insunits: 6 }).capa("MUROS").capa("TEXTOS");
+    planta(d, 0, "PLANTA SEGUNDO PISO");
+    planta(d, 12, "PLANTA PRIMER PISO");
+    // Elevación: fachada con ventanas, en la misma capa de muros.
+    d.rectangulo("MUROS", 24, 0, 8, 5).linea("MUROS", 24, 5, 28, 7).linea("MUROS", 28, 7, 32, 5).rectangulo("MUROS", 25, 1, 1, 1.2).rectangulo("MUROS", 29, 1, 1, 1.2);
+    d.texto("TEXTOS", 24, -1.5, 0.4, "ELEVACIÓN NORTE");
+    d.texto("TEXTOS", 2, 3, 0.25, "Dormitorio").texto("TEXTOS", 14, 3, 0.25, "Estar");
+    const res = planoDesdeCad(await leerArchivoCad(new TextEncoder().encode(d.toString()), datos), { obra_id: "obra-1" });
+    expect(res.pisos).toEqual([1, 2]);
+    expect(res.avisos.some((a) => a.includes("1 vista que no es planta") && a.includes("ELEVACIÓN NORTE"))).toBe(true);
+    expect(res.avisos.some((a) => a.includes("«PLANTA PRIMER PISO» → piso 1"))).toBe(true);
+    // El Estar (de la planta de la derecha, «primer piso») queda en el piso 1.
+    expect(res.plano.recintos.find((r) => r.nombre === "Estar")?.nivel).toBe(1);
+    expect(res.plano.recintos.find((r) => r.nombre === "Dormitorio")?.nivel).toBe(2);
+    expect(res.plano.recintos.some((r) => r.nivel === 3)).toBe(false);
+  });
+
+  it("junta nombres en dos líneas, ignora códigos repetidos y textos de instalaciones", async () => {
+    const d = new Dxf({ insunits: 6 }).capa("MUROS").capa("TEXTOS").capa("ELEC_TEXTOS").capa("COTAS");
+    d.rectangulo("MUROS", 0, 0, 8, 5).linea("MUROS", 4, 0, 4, 5);
+    // En DXF la y sube: «CUARTO CON» arriba, «CAMA» abajo.
+    d.texto("TEXTOS", 1, 3, 0.25, "CUARTO CON").texto("TEXTOS", 1, 2.6, 0.25, "CAMA");
+    d.texto("TEXTOS", 5, 3, 0.25, "COCINA");
+    for (const x of [1.5, 5.5]) d.texto("ELEC_TEXTOS", x, 1, 0.3, "C4").texto("ELEC_TEXTOS", x, 1.5, 0.3, "servicio");
+    d.texto("COTAS", 6, 4, 0.2, "R500");
+    const res = planoDesdeCad(await leerArchivoCad(new TextEncoder().encode(d.toString()), datos), { obra_id: "obra-1" });
+    const porNombre = Object.fromEntries(res.plano.recintos.map((r) => [r.nombre, r.codigo]));
+    expect(Object.keys(porNombre).sort()).toEqual(["COCINA", "CUARTO CON CAMA"]);
+    expect(Object.values(porNombre).every((c) => /^R-1\d\d$/.test(c))).toBe(true);
+  });
+
+  it("si la capa de recintos trae solo algunas piezas, suma las que faltan", async () => {
+    const d = new Dxf({ insunits: 6 }).capa("MUROS").capa("A-AREA").capa("TEXTOS");
+    d.rectangulo("MUROS", 0, 0, 9, 4).linea("MUROS", 3, 0, 3, 4).linea("MUROS", 6, 0, 6, 4);
+    d.lwpolilinea("A-AREA", [[0.1, 0.1], [2.9, 0.1], [2.9, 3.9], [0.1, 3.9]], true);
+    d.texto("TEXTOS", 1, 2, 0.25, "WC").texto("TEXTOS", 4, 2, 0.25, "Cocina").texto("TEXTOS", 7, 2, 0.25, "Estar");
+    const res = planoDesdeCad(await leerArchivoCad(new TextEncoder().encode(d.toString()), datos), { obra_id: "obra-1" });
+    expect(res.plano.recintos.map((r) => r.nombre).sort()).toEqual(["Cocina", "Estar", "WC"]);
+    expect(res.avisos.some((a) => a.includes("tenía 1; se sumaron 2"))).toBe(true);
+  });
+
+  it("propone bien capas de vistas, notas, aberturas y techumbre", () => {
+    const p = destinosCapasCad(["MUROS", "A-ELEV", "A-SECT", "ELEC_LEYENDA", "ABERTURA", "NOTAS", "A-ANNO", "Planta inferior", "Cubierta", "TRAMAS"]);
+    expect(p).toMatchObject({ MUROS: "arquitectura", "A-ELEV": "omitir", "A-SECT": "omitir", ELEC_LEYENDA: "omitir", ABERTURA: "arquitectura", NOTAS: "omitir", "A-ANNO": "omitir", "Planta inferior": "omitir", Cubierta: "omitir", TRAMAS: "omitir" });
+  });
+});
+
+describe("muros de línea doble", () => {
+  it("junta las dos caras de un muro en un sólido con su grosor y deja suelto lo que no tiene pareja", () => {
+    // Muro de 4 m con caras a 0,2 m, más una línea suelta lejos.
+    const { solidos, sueltos } = murosDobles([
+      [{ x: 0, y: 0 }, { x: 4, y: 0 }],
+      [{ x: 0, y: 0.2 }, { x: 4, y: 0.2 }],
+      [{ x: 0, y: 3 }, { x: 2, y: 3 }],
+    ]);
+    expect(solidos).toHaveLength(1);
+    const ys = solidos[0]!.map((p) => p.y);
+    const xs = solidos[0]!.map((p) => p.x);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(0.2, 3);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(4, 3);
+    expect(sueltos).toHaveLength(1);
+    expect(sueltos[0]![0].y).toBeCloseTo(3, 3);
+  });
+
+  it("no junta líneas paralelas más separadas que un muro", () => {
+    const { solidos, sueltos } = murosDobles([
+      [{ x: 0, y: 0 }, { x: 4, y: 0 }],
+      [{ x: 0, y: 1 }, { x: 4, y: 1 }],
+    ]);
+    expect(solidos).toHaveLength(0);
+    expect(sueltos).toHaveLength(2);
   });
 });

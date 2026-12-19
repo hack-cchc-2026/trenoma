@@ -56,7 +56,7 @@ const dentro = (p: Punto, pol: Punto[]) => {
  * Busca escaleras en los trazos de cada capa (`capas`: una lista de trazos por capa). Devuelve un polígono
  * (rectángulo) por escalera, con el eje en que se sube.
  */
-export function detectarEscaleras(capas: Punto[][][], opciones: OpcionesEscaleras = {}): Escalera[] {
+export function detectarEscaleras(capas: Punto[][][], opciones: OpcionesEscaleras = {}, nombres: string[] = []): Escalera[] {
   const minimos = opciones.peldañosMinimos ?? 7;
   const huellaMin = opciones.huellaMinima ?? 0.15;
   const huellaMax = opciones.huellaMaxima ?? 0.45;
@@ -64,7 +64,13 @@ export function detectarEscaleras(capas: Punto[][][], opciones: OpcionesEscalera
   const anchoMax = opciones.anchoMaximo ?? 3;
   const cajas: Caja[] = [];
 
-  for (const trazos of capas) {
+  capas.forEach((trazos, indice) => {
+    const esCapaEscalera = /escal|stair|grada|pelda/i.test(nombres[indice] ?? "");
+    // Centros de los tramos cortos (guiones de un achurado).
+    const cortos: Punto[] = [];
+    for (const t of trazos)
+      for (let i = 1; i < t.length; i++)
+        if (Math.hypot(t[i]!.x - t[i - 1]!.x, t[i]!.y - t[i - 1]!.y) < 0.6) cortos.push({ x: (t[i]!.x + t[i - 1]!.x) / 2, y: (t[i]!.y + t[i - 1]!.y) / 2 });
     const deCapa: Caja[] = [];
     const cerrados = trazos.filter((t) => t.length >= 4 && Math.hypot(t[0]!.x - t.at(-1)!.x, t[0]!.y - t.at(-1)!.y) < 0.02);
     // Peldaños candidatos: tramos rectos, agrupados por dirección (de a 2°) y largo (de a 4 cm).
@@ -99,8 +105,16 @@ export function detectarEscaleras(capas: Punto[][][], opciones: OpcionesEscalera
         const caja = cajaDe(serie.flatMap((s) => [s.a, s.b]));
         const centro = { x: (caja.x0 + caja.x1) / 2, y: (caja.y0 + caja.y1) / 2 };
         const areaCaja = Math.max((caja.x1 - caja.x0) * (caja.y1 - caja.y0), 0.01);
-        // Un contorno cerrado que la encierra de cerca: es un achurado (terraza, piso), no una escalera.
-        if (cerrados.some((pol) => dentro(centro, pol) && areaDe(pol) < areaCaja * 4)) return;
+        // Un contorno cerrado que la encierra de cerca: es un achurado (terraza, piso), no una escalera. Salvo
+        // en una capa de escaleras con peldaños de línea entera: el achurado viene en guiones (tramos cortos).
+        const contorno = cerrados.find((pol) => dentro(centro, pol) && areaDe(pol) < areaCaja * 4);
+        if (contorno) {
+          const c = cajaDe(contorno);
+          const guiones = cortos.filter((m) => m.x >= c.x0 && m.x <= c.x1 && m.y >= c.y0 && m.y <= c.y1).length;
+          // Huella de escalera de verdad (≥ 24 cm): un achurado suele ir más tupido.
+          const huella = (serie.at(-1)!.off - serie[0]!.off) / (serie.length - 1);
+          if (!esCapaEscalera || serie.length < 8 || huella < 0.24 || guiones >= serie.length) return;
+        }
         const { ux, uy } = serie[0]!;
         deCapa.push({ ...caja, corre: Math.abs(uy) < 0.1 ? "y" : Math.abs(ux) < 0.1 ? "x" : undefined });
       };
@@ -138,7 +152,7 @@ export function detectarEscaleras(capas: Punto[][][], opciones: OpcionesEscalera
       }
       cajas.push(actual);
     }
-  }
+  });
 
   // Tramos que se tocan (una escalera en U, dos tramos de la misma serie) quedan como una sola escalera.
   const unidas: Caja[] = [];

@@ -19,6 +19,14 @@ export interface Planta {
   dy: number;
   /** Cómo se alineó con la primera. */
   alineada: "primera" | "escalera" | "esquina";
+  /** Título de la lámina para esta planta («PLANTA SEGUNDO PISO»), si tiene. */
+  titulo?: string;
+}
+
+export interface TextoPlanta {
+  texto: string;
+  alto: number;
+  p: Punto;
 }
 
 export interface OpcionesPlantas {
@@ -26,45 +34,98 @@ export interface OpcionesPlantas {
   separacion?: number;
   /** Lado mínimo de una planta, en metros. */
   ladoMinimo?: number;
+  /** Textos del dibujo, para leer los títulos de cada vista. */
+  textos?: TextoPlanta[];
+}
+
+export interface ResultadoPlantas {
+  /** De abajo hacia arriba: la primera es el piso más bajo. */
+  plantas: Planta[];
+  /** Títulos de las vistas que no son planta y quedaron fuera (elevaciones, cortes…). */
+  descartadas: string[];
 }
 
 const BIN = 0.1;
+const sinTildes = (t: string) => t.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const VISTA = /elevaci|elevation|fachada|corte|section|detalle|detail|emplazamiento|ubicacion|site plan|cubierta|techumbre|techo|roof/;
+const PLANTA = /planta|piso|nivel|floor|(^|[^a-z])plan([^a-z]|$)|level|subterr|sotano|basement/;
+
+/** Número de piso que dice un título, o null. */
+export function pisoDelTitulo(titulo: string): number | null {
+  const t = sinTildes(titulo);
+  if (/subterr|sotano|basement/.test(t)) return -(Number(/(\d+)/.exec(t)?.[1] ?? 1) || 1);
+  const n = /(?:piso|nivel|level|floor)\s*n?[°º.]?\s*(\d{1,2})\b/.exec(t)?.[1] ?? /\b(\d{1,2})\s*(?:er|ro|do|to|vo|no|°|º|o)?\s*(?:piso|nivel)/.exec(t)?.[1];
+  if (n) return Number(n);
+  if (/primer|baja|ground/.test(t)) return 1;
+  if (/segund|alta|upper/.test(t)) return 2;
+  if (/tercer/.test(t)) return 3;
+  if (/cuart/.test(t)) return 4;
+  if (/quint/.test(t)) return 5;
+  return null;
+}
 
 /**
  * Busca plantas en los trazos de muros (`capas`: una lista de trazos por capa, en metros). Devuelve una
- * planta por cada grupo, de izquierda a derecha (o de arriba abajo), o una sola si no hay más de una.
+ * planta por cada grupo, del piso más bajo al más alto (por su título o, si no, de izquierda a derecha o de
+ * arriba abajo), o una sola si no hay más de una. Las vistas que se titulan elevación, corte, detalle o
+ * cubierta quedan fuera.
  */
-export function detectarPlantas(capas: Punto[][][], opciones: OpcionesPlantas = {}): Planta[] {
+export function detectarPlantas(capas: Punto[][][], opciones: OpcionesPlantas = {}): ResultadoPlantas {
   const separacion = opciones.separacion ?? 2;
   const ladoMinimo = opciones.ladoMinimo ?? 4;
   const trazos = capas.flat().filter((t) => t.length >= 2);
-  const una: Planta[] = [{ eje: "x", desde: -Infinity, hasta: Infinity, dx: 0, dy: 0, alineada: "primera" }];
+  const una: ResultadoPlantas = { plantas: [{ eje: "x", desde: -Infinity, hasta: Infinity, dx: 0, dy: 0, alineada: "primera" }], descartadas: [] };
   if (!trazos.length) return una;
 
   for (const eje of ["x", "y"] as const) {
     const cortes = cortesEn(trazos, eje, separacion, ladoMinimo);
     if (cortes.length < 2) continue;
-    const plantas = cortes.map(([desde, hasta]) => ({ desde, hasta }));
-    // Cada planta, con sus trazos y escaleras.
-    const deCada = plantas.map(({ desde, hasta }) => {
+    // Los extremos se abren hasta el infinito para no dejar nada fuera (textos, cotas a los lados).
+    let grupos = cortes.map(([desde, hasta], i) => ({ desde: i === 0 ? -Infinity : desde, hasta: i === cortes.length - 1 ? Infinity : hasta, titulo: undefined as string | undefined, vista: false }));
+    // Título de cada vista: el texto más alto de los que dicen planta, piso, elevación, corte…
+    for (const g of grupos) {
+      const candidatos = (opciones.textos ?? [])
+        .filter((t) => dentroDe(t.p, eje, g.desde, g.hasta))
+        .map((t) => ({ ...t, n: sinTildes(t.texto) }))
+        .filter((t) => VISTA.test(t.n) || PLANTA.test(t.n))
+        .sort((a, b) => b.alto - a.alto);
+      const titulo = candidatos[0];
+      if (!titulo) continue;
+      g.titulo = titulo.texto.trim().slice(0, 80);
+      g.vista = VISTA.test(titulo.n);
+    }
+    const descartadas = grupos.filter((g) => g.vista).map((g) => g.titulo!);
+    const quedan = grupos.filter((g) => !g.vista);
+    if (!quedan.length) return { ...una, descartadas };
+    // Cada planta queda con su tramo; el de una vista quitada no es de nadie.
+    grupos = quedan;
+    // Orden: por el número de piso del título si todas lo dicen; si no, como vienen.
+    const pisos = grupos.map((g) => (g.titulo ? pisoDelTitulo(g.titulo) : null));
+    if (pisos.every((p) => p !== null) && new Set(pisos).size === pisos.length) grupos = grupos.map((g, i) => ({ g, p: pisos[i]! })).sort((a, b) => a.p - b.p).map(({ g }) => g);
+    if (grupos.length === 1) {
+      const g = grupos[0]!;
+      return { plantas: [{ eje, desde: g.desde, hasta: g.hasta, dx: 0, dy: 0, alineada: "primera", titulo: g.titulo }], descartadas };
+    }
+    // Cada planta, con sus trazos y escaleras; se alinean sobre la primera (el piso más bajo).
+    const deCada = grupos.map(({ desde, hasta }) => {
       const propias = capas.map((ts) => ts.filter((t) => t.length >= 2 && dentroDe(centro(t), eje, desde, hasta)));
       const todos = propias.flat();
       const xs = todos.flatMap((t) => t.map((p) => p.x));
       const ys = todos.flatMap((t) => t.map((p) => p.y));
-      return { propias, x0: Math.min(...xs), y0: Math.min(...ys), escaleras: detectarEscaleras(propias).map((e) => caja(e.poligono)) };
+      return { x0: Math.min(...xs), y0: Math.min(...ys), escaleras: detectarEscaleras(propias).map((e) => caja(e.poligono)) };
     });
     const base = deCada[0]!;
-    return plantas.map(({ desde, hasta }, i) => {
+    const plantas = grupos.map(({ desde, hasta, titulo }, i): Planta => {
       const yo = deCada[i]!;
-      const extremos = { desde: i === 0 ? -Infinity : desde, hasta: i === plantas.length - 1 ? Infinity : hasta };
-      if (i === 0) return { eje, ...extremos, dx: 0, dy: 0, alineada: "primera" as const };
+      if (i === 0) return { eje, desde, hasta, dx: 0, dy: 0, alineada: "primera", titulo };
       // La misma escalera en las dos plantas (mismo ancho y largo, ±25 cm).
       for (const a of base.escaleras)
         for (const b of yo.escaleras)
           if (Math.abs(a.x1 - a.x0 - (b.x1 - b.x0)) < 0.25 && Math.abs(a.y1 - a.y0 - (b.y1 - b.y0)) < 0.25)
-            return { eje, ...extremos, dx: a.x0 - b.x0, dy: a.y0 - b.y0, alineada: "escalera" as const };
-      return { eje, ...extremos, dx: base.x0 - yo.x0, dy: base.y0 - yo.y0, alineada: "esquina" as const };
+            return { eje, desde, hasta, dx: a.x0 - b.x0, dy: a.y0 - b.y0, alineada: "escalera", titulo };
+      return { eje, desde, hasta, dx: base.x0 - yo.x0, dy: base.y0 - yo.y0, alineada: "esquina", titulo };
     });
+    return { plantas, descartadas };
   }
   return una;
 }
