@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { armarPlantilla, EntradaCuadrilla, EntradaTrabajador, explicarErrorPlantilla, filtrarPlantilla } from "../src/lib/plantilla/reglas.ts";
+import { armarPlantilla, EntradaCuadrilla, EntradaTrabajador, explicarErrorPlantilla, filtrarPlantilla, formatearRut, formatearTelefono } from "../src/lib/plantilla/reglas.ts";
 
 const cuadrillas = [
   { id: "c2", nombre: "Cuadrilla Sanitaria 1", especialidad: "sanitaria" as const },
   { id: "c1", nombre: "Cuadrilla Eléctrica", especialidad: "electrica" as const },
   { id: "c3", nombre: "Cuadrilla Clima", especialidad: "clima" as const },
 ];
+const ficha = { rut: null, cargo: null, telefono: null, fecha_ingreso: null };
 const trabajadores = [
-  { id: "t1", nombre: "M. Rojas", cuadrilla_id: "c2", disponible: true },
-  { id: "t2", nombre: "L. Vega", cuadrilla_id: "c1", disponible: true },
-  { id: "t3", nombre: "C. Núñez", cuadrilla_id: "c1", disponible: false },
-  { id: "t4", nombre: "Otro", cuadrilla_id: "c-de-otra-obra", disponible: true },
+  { id: "t1", nombre: "M. Rojas", cuadrilla_id: "c2", disponible: true, ...ficha },
+  { id: "t2", nombre: "L. Vega", cuadrilla_id: "c1", disponible: true, ...ficha, cargo: "Maestro eléctrico" },
+  { id: "t3", nombre: "C. Núñez", cuadrilla_id: "c1", disponible: false, ...ficha },
+  { id: "t4", nombre: "Otro", cuadrilla_id: "c-de-otra-obra", disponible: true, ...ficha },
 ];
 
 test("cada cuadrilla trae a su gente por nombre, y no entra quien es de otra cuadrilla", () => {
@@ -56,4 +57,42 @@ test("los errores de la base se explican en palabras de obra", () => {
   assert.match(explicarErrorPlantilla("23503", "trabajador")!, /no disponible/);
   assert.match(explicarErrorPlantilla("42501", "cuadrilla")!, /jefa de obra/);
   assert.equal(explicarErrorPlantilla("XX000", "cuadrilla"), null);
+});
+
+test("la búsqueda también mira el cargo", () => {
+  const p = armarPlantilla(cuadrillas, trabajadores);
+  assert.deepEqual(filtrarPlantilla(p, "maestro", false).map((c) => c.trabajadores.map((t) => t.id)), [["t2"]]);
+});
+
+test("el RUT se valida con su dígito verificador y queda con puntos y guion", () => {
+  assert.equal(formatearRut("12345678-5"), "12.345.678-5");
+  assert.equal(formatearRut("12.345.678-5"), "12.345.678-5");
+  assert.equal(formatearRut("123456785"), "12.345.678-5");
+  assert.equal(formatearRut("9.876.543-k"), formatearRut("9876543K"));
+  assert.equal(formatearRut("12345678-4"), null);
+  assert.equal(formatearRut("123"), null);
+});
+
+test("el teléfono queda como +56 9 1234 5678", () => {
+  assert.equal(formatearTelefono("912345678"), "+56 9 1234 5678");
+  assert.equal(formatearTelefono("+56 9 1234 5678"), "+56 9 1234 5678");
+  assert.equal(formatearTelefono("12345678"), "+56 9 1234 5678");
+  assert.equal(formatearTelefono("22345678 9"), null);
+});
+
+test("la ficha es opcional: lo vacío queda en null y lo malo se rechaza", () => {
+  const base = { nombre: "J. Reyes", cuadrilla_id: "c1", disponible: true };
+  assert.deepEqual(EntradaTrabajador.parse({ ...base, rut: "", cargo: " ", telefono: "", fecha_ingreso: "" }), {
+    ...base,
+    rut: null,
+    cargo: null,
+    telefono: null,
+    fecha_ingreso: null,
+  });
+  assert.deepEqual(EntradaTrabajador.parse(base), { ...base, rut: null, cargo: null, telefono: null, fecha_ingreso: null });
+  const lleno = EntradaTrabajador.parse({ ...base, rut: "123456785", cargo: "Jornal", telefono: "912345678", fecha_ingreso: "2026-03-02" });
+  assert.equal(lleno.rut, "12.345.678-5");
+  assert.equal(lleno.telefono, "+56 9 1234 5678");
+  assert.equal(EntradaTrabajador.safeParse({ ...base, rut: "12345678-4" }).success, false);
+  assert.equal(EntradaTrabajador.safeParse({ ...base, fecha_ingreso: "02-03-2026" }).success, false);
 });

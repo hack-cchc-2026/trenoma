@@ -5,8 +5,10 @@ import { randomUUID } from "node:crypto";
 import { modoEjemplo } from "@/lib/entorno";
 import { crearSupabase } from "@/lib/supabase";
 import { memoriaPlantilla } from "./memoria";
+import { ROLES_VEN_TODO } from "@/lib/archivos/reglas";
 import {
   armarPlantilla,
+  EDITAN_PLANTILLA,
   explicarErrorPlantilla,
   type CuadrillaFila,
   type EntradaCuadrilla,
@@ -28,8 +30,20 @@ function fallar(error: { code?: string; message: string }, que: "trabajador" | "
 const NO_ESTA = (que: "trabajador" | "cuadrilla") =>
   new ErrorPlantilla(que === "trabajador" ? "Ese trabajador ya no está en la obra. Recarga la pantalla." : "Esa cuadrilla ya no está en la obra. Recarga la pantalla.");
 
+/** RUT y celular son datos personales: solo los ven quienes editan la plantilla y quienes ven todos los archivos. */
+const VEN_FICHA: readonly Token["rol"][] = [...new Set([...EDITAN_PLANTILLA, ...ROLES_VEN_TODO])];
+
+function sinDatosPersonales(p: Plantilla): Plantilla {
+  return { ...p, cuadrillas: p.cuadrillas.map((c) => ({ ...c, trabajadores: c.trabajadores.map((t) => ({ ...t, rut: null, telefono: null })) })) };
+}
+
 /** Cuadrillas de la obra con sus trabajadores. Con Supabase se lee con la sesión: RLS deja solo su empresa. */
 export async function plantillaDeObra(token: Token, obraId: string): Promise<Plantilla> {
+  const plantilla = await leerPlantilla(token, obraId);
+  return VEN_FICHA.includes(token.rol) ? plantilla : sinDatosPersonales(plantilla);
+}
+
+async function leerPlantilla(token: Token, obraId: string): Promise<Plantilla> {
   if (modoEjemplo()) {
     const cuadrillas = memoriaPlantilla.cuadrillas.filter((c) => c.empresa_id === token.empresa_id && c.obra_id === obraId);
     const ids = new Set(cuadrillas.map((c) => c.id));
@@ -41,7 +55,7 @@ export async function plantillaDeObra(token: Token, obraId: string): Promise<Pla
     if (cuadrillas.error) throw new Error(cuadrillas.error.message);
     const ids = (cuadrillas.data ?? []).map((c) => c.id as string);
     const trabajadores = ids.length
-      ? await supabase.from("trabajador").select("id,nombre,cuadrilla_id,disponible").in("cuadrilla_id", ids)
+      ? await supabase.from("trabajador").select("id,nombre,cuadrilla_id,disponible,rut,cargo,telefono,fecha_ingreso").in("cuadrilla_id", ids)
       : { data: [], error: null };
     if (trabajadores.error) throw new Error(trabajadores.error.message);
     return armarPlantilla((cuadrillas.data ?? []) as CuadrillaFila[], (trabajadores.data ?? []) as TrabajadorFila[]);
@@ -126,7 +140,7 @@ export async function crearTrabajador(token: Token, obraId: string, entrada: Ent
   const { data, error } = await (await crearSupabase())
     .from("trabajador")
     .insert({ empresa_id: token.empresa_id, ...entrada })
-    .select("id,nombre,cuadrilla_id,disponible")
+    .select("id,nombre,cuadrilla_id,disponible,rut,cargo,telefono,fecha_ingreso")
     .single();
   if (error) fallar(error, "trabajador");
   return data as TrabajadorFila;

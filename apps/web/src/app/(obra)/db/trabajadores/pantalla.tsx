@@ -1,8 +1,9 @@
 "use client";
 
 import { Especialidad } from "@trenoma/contracts";
-import { Badge, Button, Card, cn, Field, Input } from "@trenoma/ui";
-import { Pencil, Plus, Search, UserPlus } from "lucide-react";
+import { Badge, Button, buttonVariants, Card, cn, Field, Input } from "@trenoma/ui";
+import { FileText, Pencil, Plus, Search, UserPlus } from "lucide-react";
+import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import type { ObraSesion } from "@/lib/obra";
 import { ESPECIALIDAD, filtrarPlantilla, type CuadrillaVista, type Plantilla, type TrabajadorFila } from "@/lib/plantilla/reglas";
@@ -162,10 +163,42 @@ function Disponible({ valor, alCambiar }: { valor: boolean; alCambiar: (v: boole
   );
 }
 
+interface Ficha {
+  rut: string;
+  cargo: string;
+  telefono: string;
+  fecha_ingreso: string;
+}
+
+const FICHA_VACIA: Ficha = { rut: "", cargo: "", telefono: "", fecha_ingreso: "" };
+const fichaDe = (t: TrabajadorFila): Ficha => ({ rut: t.rut ?? "", cargo: t.cargo ?? "", telefono: t.telefono ?? "", fecha_ingreso: t.fecha_ingreso ?? "" });
+
+/** RUT, cargo, teléfono y fecha de ingreso. Todo opcional. */
+function CamposFicha({ ficha, alCambiar }: { ficha: Ficha; alCambiar: (f: Ficha) => void }) {
+  const campo = (k: keyof Ficha) => ({ value: ficha[k], onChange: (e: { target: { value: string } }) => alCambiar({ ...ficha, [k]: e.target.value }) });
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Field label="RUT" ayuda="Opcional. Con o sin puntos.">
+        {(p) => <Input {...p} {...campo("rut")} inputMode="text" autoComplete="off" placeholder="12.345.678-5" maxLength={12} />}
+      </Field>
+      <Field label="Cargo" ayuda="Opcional.">
+        {(p) => <Input {...p} {...campo("cargo")} placeholder="Ej.: Maestro eléctrico" maxLength={80} />}
+      </Field>
+      <Field label="Celular" ayuda="Opcional.">
+        {(p) => <Input {...p} {...campo("telefono")} type="tel" inputMode="tel" placeholder="+56 9 1234 5678" maxLength={20} />}
+      </Field>
+      <Field label="Fecha de ingreso" ayuda="Opcional.">
+        {(p) => <Input {...p} {...campo("fecha_ingreso")} type="date" />}
+      </Field>
+    </div>
+  );
+}
+
 function NuevoTrabajador({ obraId, cuadrillas }: { obraId: string; cuadrillas: CuadrillaVista[] }) {
   const [nombre, setNombre] = useState("");
   const [cuadrilla, setCuadrilla] = useState(cuadrillas[0]?.id ?? "");
   const [disponible, setDisponible] = useState(true);
+  const [ficha, setFicha] = useState<Ficha>(FICHA_VACIA);
   const { resultado, ocupado, correr } = useAccion();
   const elegida = cuadrillas.some((c) => c.id === cuadrilla) ? cuadrilla : (cuadrillas[0]?.id ?? "");
 
@@ -180,8 +213,8 @@ function NuevoTrabajador({ obraId, cuadrillas }: { obraId: string; cuadrillas: C
           onSubmit={(e) => {
             e.preventDefault();
             correr(
-              () => nuevoTrabajador(obraId, { nombre, cuadrilla_id: elegida, disponible }),
-              (r) => r.ok && (setNombre(""), setDisponible(true)),
+              () => nuevoTrabajador(obraId, { nombre, cuadrilla_id: elegida, disponible, ...ficha }),
+              (r) => r.ok && (setNombre(""), setDisponible(true), setFicha(FICHA_VACIA)),
             );
           }}
         >
@@ -189,6 +222,7 @@ function NuevoTrabajador({ obraId, cuadrillas }: { obraId: string; cuadrillas: C
             {(p) => <Input {...p} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej.: J. Reyes" maxLength={80} required />}
           </Field>
           <ElegirCuadrilla valor={elegida} alCambiar={setCuadrilla} cuadrillas={cuadrillas} />
+          <CamposFicha ficha={ficha} alCambiar={setFicha} />
           <Disponible valor={disponible} alCambiar={setDisponible} />
           <Button type="submit" disabled={ocupado}>
             <UserPlus aria-hidden />
@@ -321,19 +355,40 @@ interface FilaProps {
   puedeEditar: boolean;
 }
 
+const fechaCorta = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("es-CL", { day: "numeric", month: "short", year: "numeric" });
+
 function FilaTrabajador({ trabajador, cuadrillas, obraId, puedeEditar }: FilaProps) {
   const [editando, setEditando] = useState(false);
+  const datos = [
+    trabajador.cargo,
+    trabajador.rut && `RUT ${trabajador.rut}`,
+    trabajador.telefono,
+    trabajador.fecha_ingreso && `Desde ${fechaCorta(trabajador.fecha_ingreso)}`,
+  ].filter(Boolean) as string[];
   return (
     <li className="flex flex-col">
       <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
-        <span className="text-base font-semibold">{trabajador.nombre}</span>
+        <span className="flex min-w-0 flex-col">
+          <span className="text-base font-semibold">{trabajador.nombre}</span>
+          {datos.length > 0 && <span className="text-sm text-muted-foreground">{datos.join(" · ")}</span>}
+        </span>
         <Badge variant={trabajador.disponible ? "marca" : "contorno"}>{trabajador.disponible ? "Disponible" : "No disponible"}</Badge>
-        {puedeEditar && !editando && (
-          <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setEditando(true)} aria-label={`Editar a ${trabajador.nombre}`}>
-            <Pencil aria-hidden />
-            Editar
-          </Button>
-        )}
+        <span className="ml-auto flex flex-wrap gap-1">
+          <Link
+            href={`/db?trabajador=${encodeURIComponent(trabajador.id)}`}
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
+            aria-label={`Documentos de ${trabajador.nombre}`}
+          >
+            <FileText aria-hidden />
+            Documentos
+          </Link>
+          {puedeEditar && !editando && (
+            <Button variant="ghost" size="sm" onClick={() => setEditando(true)} aria-label={`Editar a ${trabajador.nombre}`}>
+              <Pencil aria-hidden />
+              Editar
+            </Button>
+          )}
+        </span>
       </div>
       {editando && <EditarTrabajador trabajador={trabajador} cuadrillas={cuadrillas} obraId={obraId} alTerminar={() => setEditando(false)} />}
     </li>
@@ -344,19 +399,21 @@ function EditarTrabajador({ trabajador, cuadrillas, obraId, alTerminar }: Omit<F
   const [nombre, setNombre] = useState(trabajador.nombre);
   const [cuadrilla, setCuadrilla] = useState(trabajador.cuadrilla_id);
   const [disponible, setDisponible] = useState(trabajador.disponible);
+  const [ficha, setFicha] = useState<Ficha>(fichaDe(trabajador));
   const { resultado, ocupado, correr } = useAccion();
   return (
     <form
       className="flex flex-col gap-4 bg-muted p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        correr(() => guardarTrabajador(obraId, trabajador.id, { nombre, cuadrilla_id: cuadrilla, disponible }), (r) => r.ok && alTerminar());
+        correr(() => guardarTrabajador(obraId, trabajador.id, { nombre, cuadrilla_id: cuadrilla, disponible, ...ficha }), (r) => r.ok && alTerminar());
       }}
     >
       <Field label="Nombre">
         {(p) => <Input {...p} value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={80} required />}
       </Field>
       <ElegirCuadrilla valor={cuadrilla} alCambiar={setCuadrilla} cuadrillas={cuadrillas} />
+      <CamposFicha ficha={ficha} alCambiar={setFicha} />
       <Disponible valor={disponible} alCambiar={setDisponible} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="secondary" disabled={ocupado}>

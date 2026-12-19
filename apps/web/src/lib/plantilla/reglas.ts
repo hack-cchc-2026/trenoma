@@ -1,4 +1,4 @@
-import { Especialidad, type Rol } from "@trenoma/contracts";
+import { Especialidad, normalizarCelular, type Rol } from "@trenoma/contracts";
 import { z } from "zod";
 
 /**
@@ -27,10 +27,50 @@ export const EntradaCuadrilla = z.strictObject({
 });
 export type EntradaCuadrilla = z.infer<typeof EntradaCuadrilla>;
 
+/** Dígito verificador del RUT (módulo 11). */
+export function digitoRut(cuerpo: string): string {
+  let suma = 0;
+  let factor = 2;
+  for (let i = cuerpo.length - 1; i >= 0; i--) {
+    suma += Number(cuerpo[i]) * factor;
+    factor = factor === 7 ? 2 : factor + 1;
+  }
+  const resto = 11 - (suma % 11);
+  return resto === 11 ? "0" : resto === 10 ? "K" : String(resto);
+}
+
+/** "12345678-5", "12.345.678-5" o "123456785" → "12.345.678-5". null si no es un RUT válido. */
+export function formatearRut(texto: string): string | null {
+  const limpio = texto.replace(/[^0-9kK]/g, "").toUpperCase();
+  if (limpio.length < 8 || limpio.length > 9) return null;
+  const cuerpo = limpio.slice(0, -1);
+  const dv = limpio.slice(-1);
+  if (!/^\d+$/.test(cuerpo) || digitoRut(cuerpo) !== dv) return null;
+  return `${cuerpo.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}-${dv}`;
+}
+
+/** Celular de Chile → "+56 9 1234 5678". null si no lo es. */
+export function formatearTelefono(texto: string): string | null {
+  const n = normalizarCelular(texto);
+  return /^569\d{8}$/.test(n) ? `+56 9 ${n.slice(3, 7)} ${n.slice(7)}` : null;
+}
+
+/** Texto vacío → null, para los datos opcionales de la ficha. */
+const opcional = <T extends z.ZodType>(esquema: T) =>
+  z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), esquema.nullable().default(null));
+
 export const EntradaTrabajador = z.strictObject({
   nombre: nombre("el nombre del trabajador"),
   cuadrilla_id: z.string().min(1, "Elige una cuadrilla."),
   disponible: z.boolean(),
+  rut: opcional(
+    z.string().transform((t, ctx) => formatearRut(t) ?? (ctx.addIssue({ code: "custom", message: "Revisa el RUT: el dígito verificador no calza." }), z.NEVER)),
+  ),
+  cargo: opcional(z.string().trim().max(80, "El cargo puede tener hasta 80 letras.")),
+  telefono: opcional(
+    z.string().transform((t, ctx) => formatearTelefono(t) ?? (ctx.addIssue({ code: "custom", message: "Escribe un celular de Chile: +56 9 y 8 dígitos." }), z.NEVER)),
+  ),
+  fecha_ingreso: opcional(z.iso.date("Revisa la fecha de ingreso.")),
 });
 export type EntradaTrabajador = z.infer<typeof EntradaTrabajador>;
 
@@ -45,6 +85,10 @@ export interface TrabajadorFila {
   nombre: string;
   cuadrilla_id: string;
   disponible: boolean;
+  rut: string | null;
+  cargo: string | null;
+  telefono: string | null;
+  fecha_ingreso: string | null;
 }
 
 export interface CuadrillaVista extends CuadrillaFila {
@@ -84,7 +128,9 @@ export function filtrarPlantilla(plantilla: Plantilla, texto: string, soloDispon
     .map((c) => {
       const calzaCuadrilla = !buscado || sinTildes(`${c.nombre} ${ESPECIALIDAD[c.especialidad]}`).includes(buscado);
       const trabajadores = c.trabajadores.filter(
-        (t) => (!soloDisponibles || t.disponible) && (calzaCuadrilla || sinTildes(t.nombre).includes(buscado)),
+        (t) =>
+          (!soloDisponibles || t.disponible) &&
+          (calzaCuadrilla || sinTildes([t.nombre, t.cargo, t.rut].filter(Boolean).join(" ")).includes(buscado)),
       );
       return { ...c, trabajadores, calzaCuadrilla };
     })
@@ -99,7 +145,7 @@ export function explicarErrorPlantilla(codigo: string | undefined, que: "trabaja
     return que === "trabajador"
       ? "Este trabajador tiene hallazgos asignados en su cuadrilla. Márcalo como no disponible en vez de borrarlo o moverlo."
       : "Esta cuadrilla tiene trabajadores o hallazgos asignados. Mueve o borra a sus trabajadores primero.";
-  if (codigo === "23505") return que === "trabajador" ? "Ese trabajador ya existe." : "Ya hay una cuadrilla con ese nombre.";
+  if (codigo === "23505") return que === "trabajador" ? "Ya hay otro trabajador con ese RUT en la empresa." : "Ya hay una cuadrilla con ese nombre.";
   if (codigo === "23514") return "Revisa los datos: falta el nombre.";
   return null;
 }
