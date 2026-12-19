@@ -12,6 +12,8 @@ RUN pnpm install --frozen-lockfile --prod --filter @trenoma/plano...
 COPY packages/contracts/src packages/contracts/src
 COPY db/login/src db/login/src
 COPY services/plano/src services/plano/src
+# Planillas de las obras ficticias: el servicio carga sus planos al partir (src/semilla.ts).
+COPY datos/*.csv datos/
 WORKDIR /repo/services/plano
 ENV NODE_ENV=production PORT=4003
 USER node

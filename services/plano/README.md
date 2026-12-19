@@ -65,6 +65,7 @@ Acepta coma decimal ("12,5") y CSV con `;`, como lo exporta Excel en Chile. Los 
 ## Pendiente
 
 - Comprobar que `obra_id` sea de la empresa del token (falta la consulta a la tabla `obra` de DATOS).
+- Al partir carga los planos de las obras ficticias de `datos/` (`src/semilla.ts`, se apaga con `PLANO_SEMILLA=0`), porque el almacén es en memoria.
 - Guardar el plano en Supabase en vez de en memoria (`AlmacenPlanos` en `src/app.ts`); la tabla `recinto` ya tiene `geometria jsonb`. Los ids de recinto en la base son uuid; hoy el plano usa `rec-<código>`.
 - `xlsx` 0.18.5 es la última versión de SheetJS en npm y tiene avisos de seguridad conocidos con archivos manipulados. SheetJS publica versiones nuevas en su CDN; cambiarla si el equipo lo aprueba.
 - Probar con un token real de Supabase.
