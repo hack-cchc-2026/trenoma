@@ -1,0 +1,25 @@
+{
+  "name": "@trenoma/whatsapp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Puente de WhatsApp (Baileys) hacia el agente de MODUAR: el capataz reporta por WhatsApp.",
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit && node --test test/*.test.ts",
+    "dev": "node --env-file-if-exists=../../.env src/servidor.ts",
+    "start": "node src/servidor.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
+    "@trenoma/contracts": "workspace:*",
+    "@whiskeysockets/baileys": "^7.2.4",
+    "pino": "^10.4.0",
+    "qrcode-terminal": "^0.12.0"
+  },
+  "devDependencies": {
+    "@trenoma/agente": "workspace:*",
+    "@trenoma/login": "workspace:*",
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  }
+}

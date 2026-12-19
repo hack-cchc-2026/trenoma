@@ -68,6 +68,25 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
+  # Puente de WhatsApp (Baileys), solo con --profile whatsapp. El QR para vincular el número
+  # sale en los logs: docker compose -f infra/docker-compose.yml logs -f whatsapp
+  # La sesión vinculada queda en el volumen whatsapp-sesion. Ver services/whatsapp/README.md.
+  whatsapp:
+    <<: *node
+    profiles: [whatsapp]
+    build:
+      context: ..
+      dockerfile: infra/docker/node.Dockerfile
+      args:
+        PAQUETE: "@trenoma/whatsapp"
+    environment:
+      AGENTE_URL: http://agente:4001
+      WHATSAPP_SESION: /sesion-whatsapp
+    volumes:
+      - whatsapp-sesion:/sesion-whatsapp
+    depends_on:
+      - agente
+
   # PLANO trae su propio Dockerfile (services/plano), con healthcheck en /salud.
   plano:
     <<: *node
@@ -108,3 +127,4 @@ networks:
 volumes:
   db-datos:
   agente-datos:
+  whatsapp-sesion:

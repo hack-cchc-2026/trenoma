@@ -1,0 +1,247 @@
+import { randomUUID } from "node:crypto";
+import type { Hallazgo, Prioridad } from "@trenoma/contracts";
+import { hablarConAgente, type MensajeChat, type Pedir, type RespuestaAgente } from "./agente.ts";
+import type { Contacto } from "./contactos.ts";
+import type { Foto, Supabase } from "./supabase.ts";
+
+/** Un mensaje que llegó por WhatsApp, ya sin nada propio de Baileys. */
+export interface Entrante {
+  /** Solo dígitos, con código de país: "56912345678". */
+  telefono: string;
+  texto: string;
+  foto: Foto | null;
+  /** Algo que el agente no entiende todavía (audio, video, documento, sticker…). */
+  otro: string | null;
+}
+
+export interface OpcionesPuente {
+  contactos: Map<string, Contacto>;
+  supabase: Supabase;
+  /** Origen del agente, por ejemplo "http://agente:4001". */
+  agenteUrl: string;
+  /** Manda un texto por WhatsApp a ese teléfono. */
+  enviar: (telefono: string, texto: string) => Promise<void>;
+  /** Muestra "escribiendo…" mientras piensa el agente. Opcional. */
+  escribiendo?: (telefono: string, activo: boolean) => Promise<void>;
+  /** Para pruebas: llama al agente sin red. */
+  pedir?: Pedir;
+  /** Espera para juntar la foto y la frase que llegan en mensajes separados. */
+  esperaMs?: number;
+  ahora?: () => number;
+}
+
+export const LIMITE_FOTO_BYTES = 5 * 1024 * 1024;
+const MAX_MENSAJES = 12;
+const CONVERSACION_VENCE_MS = 60 * 60 * 1000;
+const AVISO_NO_REGISTRADO_MS = 24 * 60 * 60 * 1000;
+const MAX_PENDIENTES = 8;
+const MAX_RESPUESTA = 3500;
+
+export const TEXTOS = {
+  noRegistrado: "Este número no está registrado en MODUAR. Pídele a la jefa de obra que lo agregue.",
+  soloTextoYFotos: "Por ahora entiendo texto y fotos. Escríbeme qué pasó y dónde, o manda una foto.",
+  fotoPesada: "La foto es muy pesada. Mándala de nuevo como foto normal, no como documento.",
+  nuevo: "Listo, empezamos un reporte nuevo. Mándame una foto y cuéntame qué pasó y dónde.",
+  ayuda:
+    "Soy el agente de MODUAR. Mándame una foto del problema y una frase con qué pasó y dónde " +
+    '(por ejemplo "filtración en el baño del 304"). Propongo solución, cuadrilla y prioridad, y la jefa de obra lo aprueba. ' +
+    'Escribe "nuevo" para empezar otro reporte.',
+  sinSesion: "No pude abrir tu sesión en MODUAR. Avísale a la jefa de obra para que revise tu cuenta.",
+  sinObra: "No encontré una obra para tu usuario. Avísale a la jefa de obra.",
+  sinRespuesta: "El agente no respondió nada. Intenta de nuevo.",
+  pausa: "El agente está en pausa en esta obra. Avísale directo a la jefa de obra.",
+  sinPermiso: "Tu usuario no puede reportar con el agente. Habla con la jefa de obra.",
+  falla: "El agente no pudo responder ahora. Intenta de nuevo en un rato.",
+} as const;
+
+const PRIORIDAD: Record<Prioridad, string> = { rojo: "🔴 Prioridad: Hoy", amarillo: "🟡 Prioridad: Esta semana", verde: "🟢 Prioridad: Leve" };
+
+/** Resumen corto del hallazgo para WhatsApp: código, lugar, prioridad y a quién se asignó. */
+export function resumirHallazgo(h: Hallazgo): string {
+  const asignacion = h.asignacion ?? h.asignacion_propuesta;
+  const lineas = [
+    `📋 *${h.codigo} · ${h.tipo}*`,
+    `📍 ${h.zona ? `${h.zona.codigo} · ${h.zona.nombre} (piso ${h.zona.nivel})` : "Sin ubicar en el plano"}`,
+    PRIORIDAD[h.prioridad],
+    `👷 ${asignacion ? [asignacion.cuadrilla.nombre, asignacion.trabajador?.nombre].filter(Boolean).join(" · ") : "Sin cuadrilla asignada"}`,
+  ];
+  if (h.estado === "propuesto") lineas.push("Queda como propuesta hasta que la jefa de obra la apruebe.");
+  return lineas.join("\n");
+}
+
+/** El agente escribe Markdown; WhatsApp usa *negrita* y _cursiva_. */
+export function aWhatsApp(texto: string): string {
+  return texto
+    .replace(/\*\*(.+?)\*\*/g, "*$1*")
+    .replace(/__(.+?)__/g, "_$1_")
+    .replace(/^#{1,6}\s+/gm, "")
+    .trim();
+}
+
+function textoDeError(r: Extract<RespuestaAgente, { ok: false }>): string {
+  switch (r.codigo) {
+    case "agente_en_pausa":
+      return TEXTOS.pausa;
+    case "sin_sesion":
+    case "sin_permiso":
+      return TEXTOS.sinPermiso;
+    case "estado_invalido":
+    case "entrada_invalida":
+    case "no_existe":
+      return r.mensaje;
+    default:
+      return TEXTOS.falla;
+  }
+}
+
+/** Deja la foto solo en el último mensaje que trae una, para no mandar megas en cada turno. */
+export function podar(mensajes: MensajeChat[]): MensajeChat[] {
+  const recientes = mensajes.slice(-MAX_MENSAJES);
+  let ultimaConFoto = -1;
+  recientes.forEach((m, i) => {
+    if (m.parts.some((p) => p.type === "file")) ultimaConFoto = i;
+  });
+  return recientes.map((m, i) =>
+    i === ultimaConFoto || !m.parts.some((p) => p.type === "file")
+      ? m
+      : { ...m, parts: [{ type: "text" as const, text: "(foto enviada antes)" }, ...m.parts.filter((p) => p.type === "text")] },
+  );
+}
+
+interface Estado {
+  mensajes: MensajeChat[];
+  ultima: number;
+  pendientes: Entrante[];
+  timer: NodeJS.Timeout | null;
+  cola: Promise<void>;
+}
+
+/**
+ * El puente: recibe mensajes de WhatsApp de personas registradas, los pasa al agente con la sesión
+ * de cada una, y responde el texto del agente y el resumen de cada hallazgo propuesto.
+ */
+export function crearPuente(opciones: OpcionesPuente) {
+  const { contactos, supabase, enviar } = opciones;
+  const esperaMs = opciones.esperaMs ?? 2500;
+  const ahora = opciones.ahora ?? Date.now;
+  const estados = new Map<string, Estado>();
+  const avisados = new Map<string, number>();
+  const enCurso = new Set<Promise<void>>();
+
+  const estadoDe = (telefono: string): Estado => {
+    let e = estados.get(telefono);
+    if (!e) estados.set(telefono, (e = { mensajes: [], ultima: 0, pendientes: [], timer: null, cola: Promise.resolve() }));
+    return e;
+  };
+
+  const responder = (telefono: string, texto: string) =>
+    enviar(telefono, texto.length > MAX_RESPUESTA ? `${texto.slice(0, MAX_RESPUESTA)}…` : texto).catch((e) =>
+      console.error(`[whatsapp] no se pudo responder a ${telefono}:`, e),
+    );
+
+  async function turno(contacto: Contacto, estado: Estado) {
+    const lote = estado.pendientes.splice(0);
+    if (lote.length === 0) return;
+    const { telefono } = contacto;
+
+    const fotos = lote.flatMap((e) => (e.foto ? [e.foto] : []));
+    const textos = lote.map((e) => e.texto.trim()).filter(Boolean);
+    const grandes = fotos.filter((f) => f.datos.length > LIMITE_FOTO_BYTES);
+    if (grandes.length > 0) await responder(telefono, TEXTOS.fotoPesada);
+    const validas = fotos.filter((f) => f.datos.length <= LIMITE_FOTO_BYTES).slice(0, 3);
+    if (validas.length === 0 && textos.length === 0) return;
+
+    let sesion;
+    try {
+      sesion = await supabase.sesion(contacto.correo);
+    } catch (e) {
+      console.error(`[whatsapp] sin sesión para ${contacto.correo}:`, (e as Error).message);
+      return responder(telefono, TEXTOS.sinSesion);
+    }
+    const obra_id = contacto.obra_id ?? (await supabase.obraPorDefecto(sesion).catch(() => null));
+    if (!obra_id) return responder(telefono, TEXTOS.sinObra);
+
+    // La primera foto queda en Storage, como en la app, para que el hallazgo la muestre.
+    const foto_id = validas[0] ? await supabase.subirFoto(sesion, obra_id, validas[0]).catch(() => null) : null;
+
+    if (ahora() - estado.ultima > CONVERSACION_VENCE_MS) estado.mensajes = [];
+    const mensaje: MensajeChat = {
+      id: randomUUID(),
+      role: "user",
+      parts: [
+        ...validas.map((f) => ({ type: "file" as const, mediaType: f.mediaType, url: `data:${f.mediaType};base64,${f.datos.toString("base64")}` })),
+        ...(textos.length ? [{ type: "text" as const, text: textos.join("\n") }] : []),
+      ],
+      ...(foto_id ? { metadata: { foto_id } } : {}),
+    };
+    const historial = podar([...estado.mensajes, mensaje]);
+
+    await opciones.escribiendo?.(telefono, true).catch(() => {});
+    const r = await hablarConAgente({ url: opciones.agenteUrl, jwt: sesion.jwt, obra_id, mensajes: historial, pedir: opciones.pedir });
+    await opciones.escribiendo?.(telefono, false).catch(() => {});
+
+    if (!r.ok) {
+      console.warn(`[whatsapp] el agente respondió ${r.codigo} a ${telefono}: ${r.mensaje}`);
+      return responder(telefono, textoDeError(r));
+    }
+    const partes = [aWhatsApp(r.texto), ...r.hallazgos.map(resumirHallazgo)].filter(Boolean);
+    const respuesta = partes.join("\n\n") || TEXTOS.sinRespuesta;
+    estado.mensajes = podar([...historial, { id: randomUUID(), role: "assistant", parts: [{ type: "text", text: respuesta }] }]);
+    estado.ultima = ahora();
+    await responder(telefono, respuesta);
+  }
+
+  function programar(contacto: Contacto, estado: Estado) {
+    if (estado.timer) clearTimeout(estado.timer);
+    estado.timer = setTimeout(() => {
+      estado.timer = null;
+      // Un turno a la vez por persona: lo que llegue mientras piensa el agente va en el siguiente.
+      const p = (estado.cola = estado.cola.then(() => turno(contacto, estado)).catch((e) => console.error("[whatsapp] falla en el turno:", e)));
+      enCurso.add(p);
+      void p.finally(() => enCurso.delete(p));
+    }, esperaMs);
+  }
+
+  return {
+    /** Recibe un mensaje. No espera la respuesta del agente. */
+    async recibir(entrante: Entrante): Promise<void> {
+      const contacto = contactos.get(entrante.telefono);
+      if (!contacto) {
+        // Una sola respuesta al día por número: nada de mensajes a quien no está en la lista.
+        const ultimo = avisados.get(entrante.telefono);
+        if (ultimo !== undefined && ahora() - ultimo < AVISO_NO_REGISTRADO_MS) return;
+        avisados.set(entrante.telefono, ahora());
+        console.log(`[whatsapp] mensaje de un número no registrado (${entrante.telefono.slice(0, -4)}····)`);
+        return responder(entrante.telefono, TEXTOS.noRegistrado);
+      }
+
+      const comando = entrante.texto.trim().toLowerCase().replace(/^\//, "");
+      const estado = estadoDe(contacto.telefono);
+      if (!entrante.foto && (comando === "nuevo" || comando === "reiniciar")) {
+        estado.mensajes = [];
+        estado.pendientes = [];
+        return responder(contacto.telefono, TEXTOS.nuevo);
+      }
+      if (!entrante.foto && (comando === "ayuda" || comando === "hola")) {
+        return responder(contacto.telefono, TEXTOS.ayuda);
+      }
+      if (!entrante.foto && !entrante.texto.trim()) {
+        if (entrante.otro) return responder(contacto.telefono, TEXTOS.soloTextoYFotos);
+        return;
+      }
+      if (estado.pendientes.length >= MAX_PENDIENTES) return;
+      estado.pendientes.push(entrante);
+      programar(contacto, estado);
+    },
+
+    /** Para pruebas y para apagar con calma: espera los turnos en curso. */
+    async terminar(): Promise<void> {
+      while (true) {
+        const timers = [...estados.values()].some((e) => e.timer);
+        if (!timers && enCurso.size === 0) return;
+        await new Promise((r) => setTimeout(r, Math.max(5, esperaMs)));
+        await Promise.all(enCurso);
+      }
+    },
+  };
+}
