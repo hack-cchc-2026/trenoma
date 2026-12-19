@@ -18,6 +18,7 @@ Antes de escribir UI: [packages/ui/DISENO.md](../../packages/ui/DISENO.md).
 | `/plano` | Todos | 1.2, 1.7 y 2.3 listos en modo de ejemplo: 2D y 3D con semáforo y lista del día |
 | `/aprobar` | Jefa de obra | 2.4 lista; falta probarla con cuentas reales |
 | `/registro` | Todos | 2.5 lista en modo de ejemplo; falta probarla con cuentas reales |
+| `/indicadores` | Jefa de obra, prevencionista, oficina técnica, administrador de contrato | 3.6 lista en modo de ejemplo; falta probarla con cuentas reales |
 | `/ajustes` | Todos (modelo de IA: jefa de obra) | 3.4: WhatsApp de cada persona. 3.10: modelo de IA del agente. Falta probarla con cuentas reales, el puente de WhatsApp y Ollama |
 
 Los roles salen de `API` en `@trenoma/contracts`, en `src/lib/secciones.ts`. Toda pantalla nueva dentro de `src/app/(obra)` parte con `const token = await exigirSeccion("/ruta")`: el layout no basta para protegerla.
@@ -150,6 +151,29 @@ En el plano, la leyenda del semáforo es también el **filtro**: tres botones (H
 | `src/lib/registro/api.ts` | Llamadas al agente según el contrato, sin React ni Next |
 | `src/lib/registro/cuando.ts` | "Hoy 10:14", "Ayer 19:02" en hora de Chile, y el orden |
 | `test/registro.test.ts` | Pruebas de las llamadas y del formato de la hora |
+
+## Indicadores (tarea 3.6)
+
+`/indicadores` resume la obra actual para la jefa: cuántos hallazgos hay abiertos, vencidos y por aprobar, y cuatro bloques.
+
+- **Por color del semáforo:** abiertos (barra llena) y cerrados (barra clara) de cada prioridad, con por aprobar, vencidos y rechazados.
+- **Nivel de servicio:** cerrados a tiempo y abiertos en plazo, y la tabla color × `a_tiempo` / `por_vencer` / `vencido` / `atrasado` / `cumplido`. Va en negro y gris: rojo, amarillo y verde quedan solo para la prioridad.
+- **Tiempo de cierre:** mediana y promedio desde el reporte hasta el cierre, por color, contra el plazo (rojo el mismo día, amarillo 7 días, verde 30). La barra llega a 2 veces el plazo y la raya del medio es el plazo.
+- **Por zona:** abiertos por piso y los recintos más problemáticos primero (más vencidos, luego más rojos abiertos, más abiertos y más hallazgos en total). Lo que el agente no pudo ubicar va como «Sin ubicar». Los rechazados no cuentan.
+
+Se calcula en la web sobre el `Hallazgo` del contrato (`GET /api/hallazgos`), con la misma regla de `vence_en` y `servicio` de `db/migrations/0006` que usa la lista del día. No cambia contratos ni el agente. Siempre filtra por la empresa del token y la obra de `obraActual`. Se actualiza sola cada minuto.
+
+- **Modo de ejemplo:** por defecto muestra la obra en marcha de 3.17 (los 16 hallazgos de `datos/demo/obra-en-marcha.sql`, con fechas contadas desde ahora); el botón «Lo de la app» muestra lo reportado y decidido en las otras pantallas. Solo Edificio Los Aromos trae datos.
+- **Con Supabase:** pide los hallazgos al agente (`AGENTE_URL`) con el token de la sesión. Si falla, lo dice; nunca muestra datos de ejemplo en su lugar.
+- **Menú:** en escritorio va en la barra de secciones; en el celular, con el ícono de gráfico del encabezado (la barra de abajo ya va llena).
+
+| Archivo | Qué hace |
+|---|---|
+| `src/app/(obra)/indicadores/pantalla.tsx` | Pantalla: resumen, gráficos y tablas |
+| `src/lib/indicadores/calculo.ts` | Cálculos sin React: color, zona, cierre y nivel de servicio |
+| `src/lib/indicadores/servidor.ts` | De dónde salen los hallazgos (ejemplo o agente) |
+| `src/ejemplos/obra-en-marcha.ts` | La obra en marcha de 3.17 con los ids del modo de ejemplo |
+| `test/indicadores.test.ts` | Pruebas de los cálculos, comparadas con lo que dice `obra-en-marcha.sql` |
 
 ## Ajustes: modelo de IA (tarea 3.10)
 

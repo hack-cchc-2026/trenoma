@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@trenoma/ui";
-import { ClipboardCheck, FolderKanban, History, Map, MessageSquare, Settings } from "lucide-react";
+import { ChartColumn, ClipboardCheck, FolderKanban, History, Map, MessageSquare, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { RutaSeccion } from "@/lib/secciones";
@@ -11,6 +11,7 @@ const ICONO = {
   "/reportar": MessageSquare,
   "/aprobar": ClipboardCheck,
   "/plano": Map,
+  "/indicadores": ChartColumn,
   "/registro": History,
   "/ajustes": Settings,
 } as const;
