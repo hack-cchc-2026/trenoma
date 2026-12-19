@@ -22,7 +22,7 @@ Esquema de Supabase Postgres, RLS por `empresa_id`, login con roles y registro d
 ## Aplicar
 
 - **Supabase:** `DATABASE_URL=… sh db/aplicar.sh` (o pegar `migrations/*.sql` en orden en el SQL Editor y después `datos/seed.sql`).
-- **Local:** `docker compose -f infra/docker-compose.yml --profile local up db` carga `local/`, `migrations/` y `datos/*.sql`.
+- **Local:** `docker compose -f infra/docker-compose.yml --profile local up db` carga `local/`, `migrations/`, `datos/seed.sql`, el resto de `datos/*.sql` y, con `DATOS_DEMO=1`, `datos/demo/*.sql`.
 - **Probar:** `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/pruebas/aislamiento.sql` (y `vistas.sql`) → termina en `TODO OK`.
 
 ## Tablas y contratos

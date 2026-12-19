@@ -22,7 +22,11 @@ if [ "${1:-}" = "--local" ]; then
   correr db/local/*.sql
 fi
 correr db/migrations/*.sql
-correr datos/*.sql
+# El seed va primero: los demás archivos usan su empresa.
+correr datos/seed.sql
+for f in datos/*.sql; do
+  [ "$f" = datos/seed.sql ] || correr "$f"
+done
 
 echo "→ pruebas"
 fallas=0

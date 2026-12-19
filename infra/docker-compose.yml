@@ -79,7 +79,7 @@ services:
 
   # Solo con --profile local. Postgres con lo mínimo de Supabase que usa el
   # esquema (roles y request.jwt.claims). Al crear el volumen corre, en orden,
-  # lo que DATOS deje en db/local/, db/migrations/ y datos/*.sql.
+  # lo que DATOS deje en db/local/, db/migrations/ y datos/ (ver db/init.sh).
   db:
     profiles: [local]
     image: postgres:17-alpine
@@ -88,6 +88,8 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-moduar-local}
       POSTGRES_DB: moduar
+      # 1: parte con hallazgos, decisiones y registro ficticios (datos/demo).
+      DATOS_DEMO: ${DATOS_DEMO:-}
     ports:
       - "127.0.0.1:54322:5432"
     volumes:
