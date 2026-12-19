@@ -1,0 +1,21 @@
+Código,Recinto,Piso,Superficie (m²),Ancho,Largo,X,Y,Altura
+C1-E,Casa 1 · Estar-comedor,1,20,5,4,0,0,2.4
+C1-C,Casa 1 · Cocina,1,16,4,4,5,0,2.4
+C1-B1,Casa 1 · Baño de visitas,1,6,2,3,0,4,2.4
+C1-P1,Casa 1 · Pasillo,1,9,3,3,2,4,2.4
+C1-D1,Casa 1 · Dormitorio 1,1,12,4,3,5,4,2.4
+C1-D2,Casa 1 · Dormitorio 2,2,20,5,4,0,0,2.4
+C1-D3,Casa 1 · Dormitorio 3,2,16,4,4,5,0,2.4
+C1-B2,Casa 1 · Baño,2,6,2,3,0,4,2.4
+C1-P2,Casa 1 · Pasillo,2,9,3,3,2,4,2.4
+C1-ES,Casa 1 · Escritorio,2,12,4,3,5,4,2.4
+C2-E,Casa 2 · Estar-comedor,1,20,5,4,11,0,2.4
+C2-C,Casa 2 · Cocina,1,16,4,4,16,0,2.4
+C2-B1,Casa 2 · Baño de visitas,1,6,2,3,11,4,2.4
+C2-P1,Casa 2 · Pasillo,1,9,3,3,13,4,2.4
+C2-D1,Casa 2 · Dormitorio 1,1,12,4,3,16,4,2.4
+C2-D2,Casa 2 · Dormitorio 2,2,20,5,4,11,0,2.4
+C2-D3,Casa 2 · Dormitorio 3,2,16,4,4,16,0,2.4
+C2-B2,Casa 2 · Baño,2,6,2,3,11,4,2.4
+C2-P2,Casa 2 · Pasillo,2,9,3,3,13,4,2.4
+C2-ES,Casa 2 · Escritorio,2,12,4,3,16,4,2.4

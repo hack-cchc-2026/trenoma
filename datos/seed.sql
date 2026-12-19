@@ -1,0 +1,153 @@
+-- Datos ficticios: 2 empresas, una obra cada una, usuarios, partidas, cuadrillas y
+-- planilla de recintos. Personas, empresas y direcciones son inventadas.
+-- Se corre después de db/migrations. Se puede repetir: lo que ya existe no se toca.
+--
+-- Ids fijos: aaaaaaaa-… es Andes Sur y bbbbbbbb-… es Biobío Norte.
+-- 1 empresa · 2 obra · 1xx usuarios · 2xx partidas · 3xx cuadrillas · 4xx trabajadores · 5xx recintos
+
+begin;
+
+-- ─── Constructora Andes Sur (ficticia) ─────────────────────────────────────
+
+insert into public.empresa (id, nombre) values
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'Constructora Andes Sur (ficticia)')
+on conflict do nothing;
+
+insert into public.obra (id, empresa_id, nombre, direccion) values
+  ('aaaaaaaa-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000001', 'Edificio Los Aromos', 'Av. Los Aromos 1200, Ñuñoa (ficticia)')
+on conflict do nothing;
+
+insert into public.usuario (id, empresa_id, nombre, email, rol) values
+  ('aaaaaaaa-0000-4000-8000-000000000101', 'aaaaaaaa-0000-4000-8000-000000000001', 'Carla Muñoz', 'carla@andes-sur.example', 'jefa_obra'),
+  ('aaaaaaaa-0000-4000-8000-000000000102', 'aaaaaaaa-0000-4000-8000-000000000001', 'Pedro Soto', 'pedro@andes-sur.example', 'capataz'),
+  ('aaaaaaaa-0000-4000-8000-000000000103', 'aaaaaaaa-0000-4000-8000-000000000001', 'Inés Araya', 'ines@andes-sur.example', 'prevencionista'),
+  ('aaaaaaaa-0000-4000-8000-000000000104', 'aaaaaaaa-0000-4000-8000-000000000001', 'Tomás Leiva', 'tomas@andes-sur.example', 'oficina_tecnica'),
+  ('aaaaaaaa-0000-4000-8000-000000000105', 'aaaaaaaa-0000-4000-8000-000000000001', 'Elena Pizarro', 'elena@andes-sur.example', 'administrador_contrato'),
+  ('aaaaaaaa-0000-4000-8000-000000000106', 'aaaaaaaa-0000-4000-8000-000000000001', 'Raúl Cortés', 'raul@andes-sur.example', 'bodeguero')
+on conflict do nothing;
+
+insert into public.partida (id, empresa_id, obra_id, codigo, descripcion, unidad, capa) values
+  ('aaaaaaaa-0000-4000-8000-000000000201', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '1.4.2', 'Protecciones colectivas', 'ml', 'estructura'),
+  ('aaaaaaaa-0000-4000-8000-000000000202', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '2.1.3', 'Reparación de hormigón', 'm2', 'estructura'),
+  ('aaaaaaaa-0000-4000-8000-000000000203', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '3.2.1', 'Impermeabilización', 'm2', 'sanitaria'),
+  ('aaaaaaaa-0000-4000-8000-000000000204', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '3.3.2', 'Redes de agua y alcantarillado', 'ml', 'sanitaria'),
+  ('aaaaaaaa-0000-4000-8000-000000000205', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '4.1.3', 'Cajas y enchufes', 'un', 'electrica'),
+  ('aaaaaaaa-0000-4000-8000-000000000206', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '4.2.1', 'Tableros eléctricos', 'un', 'electrica'),
+  ('aaaaaaaa-0000-4000-8000-000000000207', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '5.2.4', 'Sellos de ventanas', 'ml', 'arquitectura'),
+  ('aaaaaaaa-0000-4000-8000-000000000208', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '5.3.1', 'Pintura interior', 'm2', 'arquitectura'),
+  ('aaaaaaaa-0000-4000-8000-000000000209', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '6.1.1', 'Ductos de extracción', 'ml', 'clima')
+on conflict do nothing;
+
+insert into public.cuadrilla (id, empresa_id, obra_id, nombre, especialidad) values
+  ('aaaaaaaa-0000-4000-8000-000000000301', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'Cuadrilla Obra gruesa 2', 'estructura'),
+  ('aaaaaaaa-0000-4000-8000-000000000302', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'Cuadrilla Sanitaria 1', 'sanitaria'),
+  ('aaaaaaaa-0000-4000-8000-000000000303', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'Cuadrilla Eléctrica', 'electrica'),
+  ('aaaaaaaa-0000-4000-8000-000000000304', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'Cuadrilla Terminaciones', 'arquitectura'),
+  ('aaaaaaaa-0000-4000-8000-000000000305', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'Cuadrilla Clima', 'clima')
+on conflict do nothing;
+
+insert into public.trabajador (id, empresa_id, cuadrilla_id, nombre, oficio) values
+  ('aaaaaaaa-0000-4000-8000-000000000401', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000301', 'J. Reyes', 'Carpintero de obra gruesa'),
+  ('aaaaaaaa-0000-4000-8000-000000000402', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000301', 'H. Paredes', 'Enfierrador'),
+  ('aaaaaaaa-0000-4000-8000-000000000403', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000302', 'M. Rojas', 'Gásfiter'),
+  ('aaaaaaaa-0000-4000-8000-000000000404', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000302', 'S. Fuentes', 'Impermeabilizador'),
+  ('aaaaaaaa-0000-4000-8000-000000000405', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000303', 'L. Vega', 'Electricista'),
+  ('aaaaaaaa-0000-4000-8000-000000000406', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000303', 'C. Núñez', 'Electricista'),
+  ('aaaaaaaa-0000-4000-8000-000000000407', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000304', 'P. Salas', 'Pintor'),
+  ('aaaaaaaa-0000-4000-8000-000000000408', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000304', 'V. Tapia', 'Instalador de ventanas'),
+  ('aaaaaaaa-0000-4000-8000-000000000409', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000305', 'G. Molina', 'Ductero')
+on conflict do nothing;
+
+-- Igual que datos/planilla-los-aromos.csv
+insert into public.recinto (id, empresa_id, obra_id, codigo, nombre, piso, m2) values
+  ('aaaaaaaa-0000-4000-8000-000000000501', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-201-E', 'D-201 · Estar', 2, 20),
+  ('aaaaaaaa-0000-4000-8000-000000000502', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-201-B', 'D-201 · Baño', 2, 8),
+  ('aaaaaaaa-0000-4000-8000-000000000503', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-202-D1', 'D-202 · Dormitorio 1', 2, 20),
+  ('aaaaaaaa-0000-4000-8000-000000000504', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-202-B', 'D-202 · Baño', 2, 8),
+  ('aaaaaaaa-0000-4000-8000-000000000505', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'P-201', 'Piso 2 · Pasillo P-201', 2, 17.25),
+  ('aaaaaaaa-0000-4000-8000-000000000506', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'ESC-2', 'Piso 2 · Escalera', 2, 3.75),
+  ('aaaaaaaa-0000-4000-8000-000000000507', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-204-E', 'D-204 · Estar', 2, 20),
+  ('aaaaaaaa-0000-4000-8000-000000000508', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-204-B', 'D-204 · Baño', 2, 8),
+  ('aaaaaaaa-0000-4000-8000-000000000509', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-203-D1', 'D-203 · Dormitorio 1', 2, 20),
+  ('aaaaaaaa-0000-4000-8000-000000000510', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-203-B', 'D-203 · Baño', 2, 8),
+  ('aaaaaaaa-0000-4000-8000-000000000511', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-301-E', 'D-301 · Estar', 3, 20),
+  ('aaaaaaaa-0000-4000-8000-000000000512', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-301-B', 'D-301 · Baño', 3, 8),
+  ('aaaaaaaa-0000-4000-8000-000000000513', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-302-D1', 'D-302 · Dormitorio 1', 3, 20),
+  ('aaaaaaaa-0000-4000-8000-000000000514', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-302-B', 'D-302 · Baño', 3, 8),
+  ('aaaaaaaa-0000-4000-8000-000000000515', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'P-301', 'Piso 3 · Pasillo P-301', 3, 17.25),
+  ('aaaaaaaa-0000-4000-8000-000000000516', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'ESC-3', 'Piso 3 · Escalera', 3, 3.75),
+  ('aaaaaaaa-0000-4000-8000-000000000517', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-304-E', 'D-304 · Estar', 3, 20),
+  ('aaaaaaaa-0000-4000-8000-000000000518', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-304-B', 'D-304 · Baño', 3, 8),
+  ('aaaaaaaa-0000-4000-8000-000000000519', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-303-D1', 'D-303 · Dormitorio 1', 3, 20),
+  ('aaaaaaaa-0000-4000-8000-000000000520', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-303-B', 'D-303 · Baño', 3, 8)
+on conflict do nothing;
+
+-- ─── Constructora Biobío Norte (ficticia) ──────────────────────────────────
+
+insert into public.empresa (id, nombre) values
+  ('bbbbbbbb-0000-4000-8000-000000000001', 'Constructora Biobío Norte (ficticia)')
+on conflict do nothing;
+
+insert into public.obra (id, empresa_id, nombre, direccion) values
+  ('bbbbbbbb-0000-4000-8000-000000000002', 'bbbbbbbb-0000-4000-8000-000000000001', 'Condominio El Roble', 'Camino El Roble 450, Concepción (ficticia)')
+on conflict do nothing;
+
+insert into public.usuario (id, empresa_id, nombre, email, rol) values
+  ('bbbbbbbb-0000-4000-8000-000000000101', 'bbbbbbbb-0000-4000-8000-000000000001', 'Rosa Contreras', 'rosa@biobio-norte.example', 'jefa_obra'),
+  ('bbbbbbbb-0000-4000-8000-000000000102', 'bbbbbbbb-0000-4000-8000-000000000001', 'Luis Espinoza', 'luis@biobio-norte.example', 'capataz'),
+  ('bbbbbbbb-0000-4000-8000-000000000103', 'bbbbbbbb-0000-4000-8000-000000000001', 'Marta Saavedra', 'marta@biobio-norte.example', 'oficina_tecnica')
+on conflict do nothing;
+
+insert into public.partida (id, empresa_id, obra_id, codigo, descripcion, unidad, capa) values
+  ('bbbbbbbb-0000-4000-8000-000000000201', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '1.2.1', 'Barandas de escalera', 'ml', 'estructura'),
+  ('bbbbbbbb-0000-4000-8000-000000000202', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '2.3.1', 'Sobrecimientos', 'ml', 'estructura'),
+  ('bbbbbbbb-0000-4000-8000-000000000203', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '3.2.1', 'Alcantarillado domiciliario', 'ml', 'sanitaria'),
+  ('bbbbbbbb-0000-4000-8000-000000000204', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '4.1.1', 'Canalización eléctrica', 'ml', 'electrica'),
+  ('bbbbbbbb-0000-4000-8000-000000000205', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '5.1.2', 'Cerámica de baños', 'm2', 'arquitectura'),
+  ('bbbbbbbb-0000-4000-8000-000000000206', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '5.4.1', 'Puertas interiores', 'un', 'arquitectura'),
+  ('bbbbbbbb-0000-4000-8000-000000000207', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '6.2.1', 'Calefacción', 'un', 'clima')
+on conflict do nothing;
+
+insert into public.cuadrilla (id, empresa_id, obra_id, nombre, especialidad) values
+  ('bbbbbbbb-0000-4000-8000-000000000301', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'Cuadrilla Albañilería', 'estructura'),
+  ('bbbbbbbb-0000-4000-8000-000000000302', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'Cuadrilla Gasfitería', 'sanitaria'),
+  ('bbbbbbbb-0000-4000-8000-000000000303', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'Cuadrilla Electricidad', 'electrica'),
+  ('bbbbbbbb-0000-4000-8000-000000000304', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'Cuadrilla Terminaciones', 'arquitectura'),
+  ('bbbbbbbb-0000-4000-8000-000000000305', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'Cuadrilla Calefacción', 'clima')
+on conflict do nothing;
+
+insert into public.trabajador (id, empresa_id, cuadrilla_id, nombre, oficio) values
+  ('bbbbbbbb-0000-4000-8000-000000000401', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000301', 'F. Henríquez', 'Albañil'),
+  ('bbbbbbbb-0000-4000-8000-000000000402', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000301', 'N. Cárdenas', 'Carpintero'),
+  ('bbbbbbbb-0000-4000-8000-000000000403', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000302', 'R. Alarcón', 'Gásfiter'),
+  ('bbbbbbbb-0000-4000-8000-000000000404', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000303', 'D. Sepúlveda', 'Electricista'),
+  ('bbbbbbbb-0000-4000-8000-000000000405', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000304', 'K. Inostroza', 'Ceramista'),
+  ('bbbbbbbb-0000-4000-8000-000000000406', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000304', 'B. Ulloa', 'Carpintero de terminaciones'),
+  ('bbbbbbbb-0000-4000-8000-000000000407', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000305', 'E. Burgos', 'Instalador de calefacción')
+on conflict do nothing;
+
+-- Igual que datos/planilla-el-roble.csv
+insert into public.recinto (id, empresa_id, obra_id, codigo, nombre, piso, m2) values
+  ('bbbbbbbb-0000-4000-8000-000000000501', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C1-E', 'Casa 1 · Estar-comedor', 1, 20),
+  ('bbbbbbbb-0000-4000-8000-000000000502', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C1-C', 'Casa 1 · Cocina', 1, 16),
+  ('bbbbbbbb-0000-4000-8000-000000000503', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C1-B1', 'Casa 1 · Baño de visitas', 1, 6),
+  ('bbbbbbbb-0000-4000-8000-000000000504', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C1-P1', 'Casa 1 · Pasillo', 1, 9),
+  ('bbbbbbbb-0000-4000-8000-000000000505', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C1-D1', 'Casa 1 · Dormitorio 1', 1, 12),
+  ('bbbbbbbb-0000-4000-8000-000000000506', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C1-D2', 'Casa 1 · Dormitorio 2', 2, 20),
+  ('bbbbbbbb-0000-4000-8000-000000000507', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C1-D3', 'Casa 1 · Dormitorio 3', 2, 16),
+  ('bbbbbbbb-0000-4000-8000-000000000508', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C1-B2', 'Casa 1 · Baño', 2, 6),
+  ('bbbbbbbb-0000-4000-8000-000000000509', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C1-P2', 'Casa 1 · Pasillo', 2, 9),
+  ('bbbbbbbb-0000-4000-8000-000000000510', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C1-ES', 'Casa 1 · Escritorio', 2, 12),
+  ('bbbbbbbb-0000-4000-8000-000000000511', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C2-E', 'Casa 2 · Estar-comedor', 1, 20),
+  ('bbbbbbbb-0000-4000-8000-000000000512', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C2-C', 'Casa 2 · Cocina', 1, 16),
+  ('bbbbbbbb-0000-4000-8000-000000000513', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C2-B1', 'Casa 2 · Baño de visitas', 1, 6),
+  ('bbbbbbbb-0000-4000-8000-000000000514', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C2-P1', 'Casa 2 · Pasillo', 1, 9),
+  ('bbbbbbbb-0000-4000-8000-000000000515', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C2-D1', 'Casa 2 · Dormitorio 1', 1, 12),
+  ('bbbbbbbb-0000-4000-8000-000000000516', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C2-D2', 'Casa 2 · Dormitorio 2', 2, 20),
+  ('bbbbbbbb-0000-4000-8000-000000000517', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C2-D3', 'Casa 2 · Dormitorio 3', 2, 16),
+  ('bbbbbbbb-0000-4000-8000-000000000518', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C2-B2', 'Casa 2 · Baño', 2, 6),
+  ('bbbbbbbb-0000-4000-8000-000000000519', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C2-P2', 'Casa 2 · Pasillo', 2, 9),
+  ('bbbbbbbb-0000-4000-8000-000000000520', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C2-ES', 'Casa 2 · Escritorio', 2, 12)
+on conflict do nothing;
+
+commit;
