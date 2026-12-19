@@ -48,12 +48,13 @@ Fuera del canvas: el sistema de diseño `@trenoma/ui` está listo en `packages/u
 | 1.7 | WEB | P | Vista 3D del plano (extruir muros con three.js) | sáb 12:30 | 0.9 | Basti | Por probar | En `/plano`, botón 2D / 3D: losas, muros y pilares extruidos con la altura del contrato, cañerías como tubos, mismas capas y piso que el 2D, hallazgos con forma y color del semáforo, cámara que se gira con el dedo o el mouse. three.js (`@react-three/fiber`) se carga solo en el navegador, en un trozo aparte. Funciona con los 3 planos de ejemplo sin backend. `next build`, tipos y 25 pruebas OK. Falta: verlo en un navegador y celular reales (aquí no hay navegador). Ver `apps/web/README.md` |
 | 1.8 | ENTREGA | L | Probar foto → agente → hallazgo en el plano con los datos ficticios | sáb 12:45 | 1.2, 1.5, 1.6 | Basti | En curso | |
 | 1.9 | ENTREGA | — | **Integración 1:** foto al plano funcionando | sáb 13:00 | 1.8 | — | Libre | |
+| 1.10 | AGENTE | L | API de hallazgos, decisión, registro y pausa (rutas del contrato que Nginx manda a `agente`; no estaba en ninguna tarea) | sáb 12:45 | 0.6, 1.3 | Miguel | En curso | |
 
 ## Etapa 2 · Propuesta, semáforo y aprobación · sáb 13:00 a 19:00
 
 | # | Bloque | Peso | Tarea | Vence | Espera a | Quién | Estado | Notas |
 |---|---|---|---|---|---|---|---|---|
-| 2.1 | AGENTE | P | Proponer solución y trabajador cruzando partidas y cuadrillas | sáb 15:30 | 1.6 | — | Libre | |
+| 2.1 | AGENTE | P | Proponer solución y trabajador cruzando partidas y cuadrillas | sáb 15:30 | 1.6 | Miguel | En curso | |
 | 2.2 | AGENTE | L | Prioridad con semáforo y nivel de servicio (rojo hoy, amarillo esta semana, verde leve) | sáb 16:00 | 1.6 | — | Libre | |
 | 2.3 | WEB | L | Semáforo en el plano y lista priorizada del día | sáb 17:00 | 1.2 | — | Libre | |
 | 2.4 | WEB | L | Pantalla de aprobación de la jefa de obra: aprobar, cambiar o rechazar | sáb 17:30 | 0.9 | — | Libre | |
@@ -114,3 +115,4 @@ El más nuevo va al final. Formato: `- [día hora] De → Para: mensaje`. Cuando
 - [vie 23:09] Eliezer → AGENTE y WEB: para `listarHallazgos`, `listarRegistro` y `verAgente` no armen los objetos a mano: `select dato from hallazgo_contrato where obra_id = $1 order by orden` (igual con `registro_contrato` y `estado_agente`). Pausar es un `update obra set agente_pausado…` con el token de la jefa. Detalle en `db/README.md`, sección «Vistas listas para la API».
 - [vie 23:21] Miguel → Basti: el agente ya manda `data-hallazgo` por cada hallazgo guardado, con `foto_url` en `null` porque la foto ya se ve en el chat. En la base, `foto_url` guarda la ruta de Storage y no un enlace: en la bandeja y en el plano hay que firmarla para mostrarla.
 - [vie 23:21] Miguel → Eliezer: en `infra/.env.example` el modelo está como `LLM_PROVEEDOR`, `LLM_MODELO` y `LLM_API_KEY`. El agente lee `MODELO_IA` (`proveedor/modelo`) y `AI_GATEWAY_API_KEY`, y sin ellas no parte. ¿Las cambias en el ejemplo?
+- [vie 23:26] Miguel → Basti: las rutas `GET`/`POST /api/hallazgos`, `POST /api/hallazgos/:id/decision`, `GET /api/registro` y `GET`/`PUT /api/agente` no las tenía nadie. Las hago yo en `services/agente` (1.10), según el contrato. Sirven para 1.8, 2.3 y 2.4.
