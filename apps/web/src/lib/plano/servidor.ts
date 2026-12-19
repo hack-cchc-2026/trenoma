@@ -3,7 +3,7 @@ import type { Hallazgo, Plano } from "@trenoma/contracts";
 import { planosEjemplo, type PlanoEjemplo } from "@/ejemplos/planos";
 import { configSupabase, modoEjemplo } from "@/lib/entorno";
 import { crearSupabase } from "@/lib/supabase";
-import { pedirPlano } from "./api.ts";
+import { pedirHallazgos, pedirPlano } from "./api.ts";
 
 export interface PlanoPantalla {
   plano: Plano;
@@ -31,9 +31,19 @@ export async function planoDePantalla({ obraId, ejemplo }: { obraId?: string; ej
   const { data } = await (await crearSupabase()).auth.getSession();
   if (!data.session) return respaldo("Tu sesión venció. Vuelve a entrar para ver el plano.");
   try {
-    const plano = await pedirPlano({ obraId, token: data.session.access_token, base });
-    // Los hallazgos llegan con 1.x (GET /api/hallazgos). Mientras, el plano va sin ellos.
-    return { plano, hallazgos: [], aviso: null, ejemplo: null };
+    const token = data.session.access_token;
+    const agente = process.env.AGENTE_URL;
+    const [plano, hallazgos] = await Promise.all([
+      pedirPlano({ obraId, token, base }),
+      // Los hallazgos los entrega el agente (GET /api/hallazgos). Si fallan, el plano se ve igual, sin ellos.
+      agente
+        ? pedirHallazgos({ obraId, token, base: agente }).then(
+            (lista) => ({ lista, aviso: null }),
+            (e: unknown) => ({ lista: [], aviso: e instanceof Error ? e.message : "No se pudieron traer los hallazgos." }),
+          )
+        : { lista: [], aviso: "Falta conectar el agente (AGENTE_URL): el plano va sin hallazgos." },
+    ]);
+    return { plano, hallazgos: hallazgos.lista, aviso: hallazgos.aviso, ejemplo: null };
   } catch (e) {
     return respaldo(`${e instanceof Error ? e.message : "No se pudo traer el plano."} Ves un plano de ejemplo.`);
   }

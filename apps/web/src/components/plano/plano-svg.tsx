@@ -66,7 +66,7 @@ export function PlanoSvg({ plano, nivel, capas, marcadores, semaforoZonas, selec
     // Si un marcador cae sobre el rótulo, el rótulo se corre.
     const tapado =
       capas.hallazgos &&
-      marcadores.some((m) => m.hallazgo.zona?.recinto_id === r.id && Math.hypot(m.punto.x - c.x, m.punto.y - c.y) * ESCALA < 28);
+      marcadores.some((m) => m.recinto.id === r.id && Math.hypot(m.punto.x - c.x, m.punto.y - c.y) * ESCALA < 28);
     const dy = tapado ? (altoPx >= 110 ? 34 : -26) : 0;
     return { r, p, c, fuente, cabeCodigo, cabeM2, dy };
   });

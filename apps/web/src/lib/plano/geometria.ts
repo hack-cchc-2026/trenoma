@@ -91,6 +91,11 @@ export function contarElementos(plano: Plano, nivel: number): Record<CapaPlanoId
 
 export interface MarcadorHallazgo {
   hallazgo: Hallazgo;
+  /**
+   * Recinto del plano donde cae. Puede tener otro id que `hallazgo.zona.recinto_id`: la base usa
+   * sus propios ids y el plano generado usa `rec-<codigo>`, así que se ubica también por código.
+   */
+  recinto: Recinto;
   /** En metros. */
   punto: Punto;
 }
@@ -113,19 +118,18 @@ export function hallazgosDelNivel(plano: Plano, hallazgos: Hallazgo[], nivel: nu
       continue;
     }
     if (recinto.nivel !== nivel) continue;
-    marcadores.push({ hallazgo: h, punto: h.zona.punto ?? centroide(recinto.poligono) });
+    marcadores.push({ hallazgo: h, recinto, punto: h.zona.punto ?? centroide(recinto.poligono) });
   }
   // Los más urgentes se dibujan al final, encima de los demás.
   marcadores.sort((a, b) => PESO[a.hallazgo.prioridad] - PESO[b.hallazgo.prioridad]);
   return { marcadores, sinUbicar };
 }
 
-/** Prioridad más urgente de los hallazgos abiertos de cada recinto: el semáforo por zona. */
+/** Prioridad más urgente de los hallazgos abiertos de cada recinto del plano (por su id): el semáforo por zona. */
 export function semaforoPorRecinto(marcadores: MarcadorHallazgo[]): Map<string, Prioridad> {
   const porRecinto = new Map<string, Prioridad[]>();
-  for (const { hallazgo } of marcadores) {
-    const id = hallazgo.zona!.recinto_id;
-    porRecinto.set(id, [...(porRecinto.get(id) ?? []), hallazgo.prioridad]);
+  for (const { hallazgo, recinto } of marcadores) {
+    porRecinto.set(recinto.id, [...(porRecinto.get(recinto.id) ?? []), hallazgo.prioridad]);
   }
   return new Map([...porRecinto].map(([id, ps]) => [id, masUrgente(ps)!]));
 }

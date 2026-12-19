@@ -67,6 +67,17 @@ test("semáforo por zona toma la prioridad más urgente", () => {
   assert.equal(semaforoPorRecinto(marcadores).get("rec-p-301"), "rojo");
 });
 
+test("hallazgo con el id de recinto de la base: se ubica por código y pinta el recinto del plano", () => {
+  // La base usa sus propios ids de recinto; el plano generado desde la planilla usa rec-<codigo>.
+  const base = hallazgos.find((h) => h.codigo === "H-031")!;
+  const deLaBase = { ...base, zona: { ...base.zona!, recinto_id: "aaaaaaaa-0000-4000-8000-000000000515", punto: null } };
+  const { marcadores, sinUbicar } = hallazgosDelNivel(plano, [deLaBase], 3);
+  assert.equal(sinUbicar.length, 0);
+  assert.equal(marcadores[0]!.recinto.id, "rec-p-301");
+  assert.deepEqual(marcadores[0]!.punto, centroide(marcadores[0]!.recinto.poligono));
+  assert.equal(semaforoPorRecinto(marcadores).get("rec-p-301"), base.prioridad);
+});
+
 test("conteos por nivel y por capa", () => {
   const porNivel = abiertosPorNivel(plano, hallazgos);
   assert.equal([...porNivel.values()].reduce((a, b) => a + b, 0), hallazgos.filter((h) => h.zona && ["propuesto", "aprobado", "modificado"].includes(h.estado)).length);

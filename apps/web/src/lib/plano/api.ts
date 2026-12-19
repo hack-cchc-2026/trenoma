@@ -1,8 +1,9 @@
 /**
- * Pide el plano de una obra a PLANO (`GET /api/plano?obra_id=`, contrato `API.verPlano`).
+ * Pide el plano de una obra a PLANO (`GET /api/plano?obra_id=`, contrato `API.verPlano`) y sus
+ * hallazgos al agente (`GET /api/hallazgos?obra_id=`, contrato `API.listarHallazgos`).
  * `empresa_id` no se manda: el servicio lo lee del token.
  */
-import { API, ErrorApi, Plano } from "@trenoma/contracts";
+import { API, ErrorApi, Hallazgo, Plano } from "@trenoma/contracts";
 
 export interface PedirPlano {
   obraId: string;
@@ -14,12 +15,13 @@ export interface PedirPlano {
 }
 
 export class ErrorPlano extends Error {
-  constructor(
-    message: string,
-    readonly codigo: ErrorApi["error"]["codigo"] | "red" | "respuesta_invalida",
-  ) {
+  // Sin propiedad en el constructor, para que las pruebas lo corran con node directo.
+  readonly codigo: ErrorApi["error"]["codigo"] | "red" | "respuesta_invalida";
+
+  constructor(message: string, codigo: ErrorPlano["codigo"]) {
     super(message);
     this.name = "ErrorPlano";
+    this.codigo = codigo;
   }
 }
 
@@ -49,4 +51,36 @@ export async function pedirPlano({ obraId, token, base = "", signal }: PedirPlan
   const plano = Plano.safeParse(cuerpo);
   if (!plano.success) throw new ErrorPlano(MENSAJES.respuesta_invalida!, "respuesta_invalida");
   return plano.data;
+}
+
+const MENSAJES_HALLAZGOS: Partial<Record<ErrorPlano["codigo"], string>> = {
+  sin_sesion: "Tu sesión venció. Vuelve a entrar para ver los hallazgos.",
+  sin_permiso: "Tu rol no puede ver los hallazgos de esta obra.",
+  red: "No se pudieron traer los hallazgos. Revisa la señal y vuelve a intentar.",
+  respuesta_invalida: "Los hallazgos llegaron con un formato que no se puede dibujar.",
+};
+
+/** Ruta que todavía no existe en el servicio: responde 404 sin el `ErrorApi` del contrato. */
+export const SIN_RUTA_HALLAZGOS = "Los hallazgos todavía no llegan al plano: falta GET /api/hallazgos en el agente.";
+
+/** Hallazgos de la obra para la capa de hallazgos del visor. Mismos parámetros que `pedirPlano`. */
+export async function pedirHallazgos({ obraId, token, base = "", signal }: PedirPlano): Promise<Hallazgo[]> {
+  const url = `${base.replace(/\/$/, "")}${API.listarHallazgos.ruta}?${new URLSearchParams({ obra_id: obraId })}`;
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal });
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    throw new ErrorPlano(MENSAJES_HALLAZGOS.red!, "red");
+  }
+  const cuerpo: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const error = ErrorApi.safeParse(cuerpo);
+    if (!error.success && res.status === 404) throw new ErrorPlano(SIN_RUTA_HALLAZGOS, "no_existe");
+    const codigo = error.success ? error.data.error.codigo : "interno";
+    throw new ErrorPlano(MENSAJES_HALLAZGOS[codigo] ?? (error.success ? error.data.error.mensaje : `Error ${res.status}`), codigo);
+  }
+  const lista = Hallazgo.array().safeParse(cuerpo);
+  if (!lista.success) throw new ErrorPlano(MENSAJES_HALLAZGOS.respuesta_invalida!, "respuesta_invalida");
+  return lista.data;
 }
