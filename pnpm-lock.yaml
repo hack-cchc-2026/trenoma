@@ -216,6 +216,9 @@ importers:
       hono:
         specifier: ^5.0.3
         version: 5.0.3
+      web-ifc:
+        specifier: 0.0.81
+        version: 0.0.81
       xlsx:
         specifier: ^0.18.5
         version: 0.18.5
@@ -1467,6 +1470,9 @@ packages:
       jsdom:
         optional: true
 
+  web-ifc@0.0.81:
+    resolution: {integrity: sha512-1RV6EGpny6im7USgSXMn0HYavy4VCNZCp9UV+zfy1xffku3OBLL5DxQR475HMgs1CCfMvxG41dqGtQYAkGS5lw==}
+
   which@2.0.2:
     resolution: {integrity: sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA==}
     engines: {node: '>= 8'}
@@ -2475,6 +2481,8 @@ snapshots:
       '@types/node': 22.20.8
     transitivePeerDependencies:
       - msw
+
+  web-ifc@0.0.81: {}
 
   which@2.0.2:
     dependencies:
