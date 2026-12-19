@@ -98,6 +98,10 @@ services:
       dockerfile: services/plano/Dockerfile
     environment:
       PORT: "4003"
+      # Planos CAD subidos (3.22). Quedan en el volumen plano-datos.
+      CAD_DIRECTORIO: /datos-plano/cad
+    volumes:
+      - plano-datos:/datos-plano
 
   # Solo con --profile local. Postgres con lo mínimo de Supabase que usa el
   # esquema (roles y request.jwt.claims). Al crear el volumen corre, en orden,
@@ -132,4 +136,5 @@ networks:
 volumes:
   db-datos:
   agente-datos:
+  plano-datos:
   whatsapp-datos:

@@ -14,6 +14,9 @@ COPY db/login/src db/login/src
 COPY services/plano/src services/plano/src
 # Planillas de las obras ficticias: el servicio carga sus planos al partir (src/semilla.ts).
 COPY datos/*.csv datos/
+# Carpeta para los planos CAD (CAD_DIRECTORIO). Un volumen nuevo montado aquí copia este dueño: sin esto
+# queda de root y el usuario node no puede guardar.
+RUN mkdir -p /datos-plano/cad && chown -R node:node /datos-plano
 WORKDIR /repo/services/plano
 ENV NODE_ENV=production PORT=4003
 USER node

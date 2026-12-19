@@ -84,6 +84,10 @@ services:
       <<: *sin-secretos
       PORT: "4003"
       SUPABASE_URL: ${SUPABASE_URL}
+      # Planos CAD subidos (3.22). Quedan en el volumen: sin esto se pierden en cada despliegue.
+      CAD_DIRECTORIO: /datos-plano/cad
+    volumes:
+      - plano-datos:/datos-plano
     healthcheck:
       <<: *salud
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4003/salud"]
@@ -123,4 +127,5 @@ services:
 
 volumes:
   agente-datos:
+  plano-datos:
   whatsapp-datos:
