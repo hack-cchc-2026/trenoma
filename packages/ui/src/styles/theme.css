@@ -1,0 +1,240 @@
+/*
+ * MODUAR · tema de Tailwind v4 compatible con shadcn/ui
+ *
+ * Uso en apps/web/app/globals.css:
+ *   @import "tailwindcss";
+ *   @import "@trenoma/ui/theme.css";
+ *   @source "../../../packages/ui/src";
+ *
+ * Los valores hex deben coincidir con src/tokens.ts (`pnpm ui:check`).
+ * No agregues colores sueltos en las apps: si falta uno, agrégalo aquí y en tokens.ts.
+ */
+
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+:root {
+  /* ── Referencia: neutros (papel y tinta) ───────────────────────── */
+  --tr-papel: #f6f5f1;
+  --tr-superficie: #ffffff;
+  --tr-hundido: #eceae4;
+  --tr-borde: #d9d6ce;
+  --tr-borde-fuerte: #b8b4aa;
+  --tr-tinta-suave: #5a5e66;
+  --tr-tinta: #16181d;
+
+  /* ── Referencia: azul plano (marca y acción) ───────────────────── */
+  --tr-azul: #1d3fbf;
+  --tr-azul-hover: #17339b;
+  --tr-azul-suave: #e6ebfb;
+  --tr-azul-tinta: #122a80;
+
+  /* ── Semáforo de prioridad (solo prioridad, nunca decoración) ──── */
+  --rojo: #d92d20;
+  --rojo-suave: #fde8e6;
+  --rojo-tinta: #a3170d;
+  --amarillo: #f5b700;
+  --amarillo-suave: #fff4d1;
+  --amarillo-tinta: #7a5a00;
+  --verde: #1e9e57;
+  --verde-suave: #e3f5ea;
+  --verde-tinta: #116236;
+
+  /* ── Capas del plano ───────────────────────────────────────────── */
+  --capa-arquitectura: #1d3fbf;
+  --capa-estructura: #4b5160;
+  --capa-electrica: #7c4ddb;
+  --capa-sanitaria: #0b8aa0;
+  --capa-clima: #b4489b;
+  --capa-recinto: #e4e9f7;
+  --capa-cuadricula: #d3dae6;
+
+  /* ── Semánticos con nombres de shadcn/ui ───────────────────────── */
+  --background: var(--tr-papel);
+  --foreground: var(--tr-tinta);
+  --card: var(--tr-superficie);
+  --card-foreground: var(--tr-tinta);
+  --popover: var(--tr-superficie);
+  --popover-foreground: var(--tr-tinta);
+  --primary: var(--tr-azul);
+  --primary-hover: var(--tr-azul-hover);
+  --primary-foreground: #ffffff;
+  --primary-soft: var(--tr-azul-suave);
+  --primary-ink: var(--tr-azul-tinta);
+  --secondary: var(--tr-hundido);
+  --secondary-foreground: var(--tr-tinta);
+  --muted: var(--tr-hundido);
+  --muted-foreground: var(--tr-tinta-suave);
+  --accent: var(--tr-azul-suave);
+  --accent-foreground: var(--tr-azul-tinta);
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --border: var(--tr-borde);
+  --border-strong: var(--tr-borde-fuerte);
+  --input: var(--tr-borde-fuerte);
+  --ring: var(--tr-azul);
+  --radius: 0.375rem;
+
+  /* Gráficos (indicadores): primero el semáforo, luego neutros/marca */
+  --chart-1: var(--rojo);
+  --chart-2: var(--amarillo);
+  --chart-3: var(--verde);
+  --chart-4: var(--tr-azul);
+  --chart-5: var(--capa-estructura);
+
+  /* Sidebar de shadcn */
+  --sidebar: var(--tr-superficie);
+  --sidebar-foreground: var(--tr-tinta);
+  --sidebar-primary: var(--tr-azul);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--tr-azul-suave);
+  --sidebar-accent-foreground: var(--tr-azul-tinta);
+  --sidebar-border: var(--tr-borde);
+  --sidebar-ring: var(--tr-azul);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-ink: var(--primary-ink);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-rojo: var(--rojo);
+  --color-rojo-suave: var(--rojo-suave);
+  --color-rojo-tinta: var(--rojo-tinta);
+  --color-amarillo: var(--amarillo);
+  --color-amarillo-suave: var(--amarillo-suave);
+  --color-amarillo-tinta: var(--amarillo-tinta);
+  --color-verde: var(--verde);
+  --color-verde-suave: var(--verde-suave);
+  --color-verde-tinta: var(--verde-tinta);
+
+  --color-capa-arquitectura: var(--capa-arquitectura);
+  --color-capa-estructura: var(--capa-estructura);
+  --color-capa-electrica: var(--capa-electrica);
+  --color-capa-sanitaria: var(--capa-sanitaria);
+  --color-capa-clima: var(--capa-clima);
+  --color-capa-recinto: var(--capa-recinto);
+  --color-capa-cuadricula: var(--capa-cuadricula);
+
+  --font-sans: "Archivo Variable", "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 6px);
+
+  --shadow-flotante: 0 1px 2px rgb(22 24 29 / 0.06), 0 8px 24px -6px rgb(22 24 29 / 0.18);
+
+  --ease-obra: cubic-bezier(0.2, 0, 0, 1);
+  --animate-pulso-rojo: pulso-rojo 1.6s var(--ease-obra) infinite;
+
+  @keyframes pulso-rojo {
+    0% { box-shadow: 0 0 0 0 rgb(217 45 32 / 0.45); }
+    70% { box-shadow: 0 0 0 10px rgb(217 45 32 / 0); }
+    100% { box-shadow: 0 0 0 0 rgb(217 45 32 / 0); }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "ss01", "tnum" 0;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display text-balance;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Títulos: Archivo condensado, como rótulo de plano */
+@utility font-display {
+  font-family: var(--font-sans);
+  font-stretch: 82%;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+/* Datos técnicos: zona, m², códigos de partida, horas, IDs */
+@utility dato {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+/* Rótulo pequeño en mayúsculas (encabezados de sección, ejes, etiquetas de capa) */
+@utility rotulo {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Fondo cuadriculado de plano para el lienzo 2D */
+@utility fondo-plano {
+  background-color: var(--tr-superficie);
+  background-image:
+    linear-gradient(var(--capa-cuadricula) 1px, transparent 1px),
+    linear-gradient(90deg, var(--capa-cuadricula) 1px, transparent 1px),
+    linear-gradient(color-mix(in srgb, var(--capa-cuadricula) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--capa-cuadricula) 45%, transparent) 1px, transparent 1px);
+  background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+}
+
+/* Propuesta del agente aún no aprobada: borde punteado, como lo proyectado en un plano */
+@utility borde-propuesta {
+  border-width: 1.5px;
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--tr-azul) 55%, transparent);
+}

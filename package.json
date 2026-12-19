@@ -1,0 +1,9 @@
+{
+  "name": "trenoma",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "ui": "pnpm --filter @trenoma/ui dev",
+    "ui:check": "pnpm --filter @trenoma/ui check"
+  }
+}
