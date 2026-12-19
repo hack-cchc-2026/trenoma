@@ -190,7 +190,7 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
     const lados = plantas[0]!.eje === "x" ? ["izquierda", "derecha"] : ["arriba", "abajo"];
     const como = plantas.every((p) => p.alineada !== "esquina") ? "por la escalera" : plantas.some((p) => p.alineada === "escalera") ? "por la escalera o por la esquina de los muros" : "por la esquina de los muros";
     avisos.push(
-      `El dibujo trae ${plantas.length} plantas ${plantas[0]!.eje === "x" ? "lado a lado" : "una debajo de otra"}: quedaron como ${pisos.map((n) => nombreNivel(n).toLowerCase()).join(", ").replace(/, ([^,]*)$/, " y $1")} (de ${lados[0]} a ${lados[1]}), alineadas ${como}. Si el orden no es ese, cambia los pisos en «Editar plano» o pasa el CAD sin separar plantas.`,
+      `El dibujo trae ${plantas.length} plantas ${plantas[0]!.eje === "x" ? "lado a lado" : "una debajo de otra"}: quedaron como ${pisos.map((n) => nombreNivel(n).toLowerCase()).join(", ").replace(/, ([^,]*)$/, " y $1")} (de ${lados[0]} a ${lados[1]}), alineadas ${como}. Si el orden no es ese, usa «Subir este piso» o «Bajar este piso» en «Editar plano», o pasa el CAD sin separar plantas.`,
     );
   }
 

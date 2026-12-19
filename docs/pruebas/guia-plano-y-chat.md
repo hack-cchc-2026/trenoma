@@ -52,6 +52,9 @@ Abre <http://localhost:3000> y entra como **Jefa de obra**. En modo de ejemplo n
 | 1.14 | **Volver al plano** | La Bodega y lo dibujado se ven en 2D y en 3D, cada cosa en su capa | |
 | 1.15 | Sal y entra como **Capataz**, abre `Plano` | No aparece «Editar plano». Si escribe `/plano/editar` a mano, lo devuelve a `/plano` | |
 | 1.16 | Repite 1.2 a 1.6 en el celular (o a 390 px en el navegador) | Se dibuja con el dedo y los botones se tocan bien | |
+| 1.17 | Piso 2: **Elegir**, toca `D-201-E Estar` → **Unir con otro recinto** → toca `D-201-B Baño` | Quedan como un solo `D-201-E` de unos 28 m², con el muro entre los dos incluido; el piso baja de 10 a 9 recintos | |
+| 1.18 | **Unir con otro recinto** y toca un recinto lejano (por ejemplo `D-203-B`) | No se une: «Solo se unen recintos que se tocan o que separa un muro» | |
+| 1.19 | En el piso 2, **Bajar este piso** | Lo del piso 2 pasa al piso 1 y al revés; queda elegido el piso 1. En el piso de más arriba, «Subir este piso» está apagado | |
 
 ### Burbuja de chat e historial
 
@@ -108,6 +111,8 @@ corepack pnpm --filter "@trenoma/web" check
 | 3.8 | Lo mismo, con piso 2 y cambiando AGUA POTABLE a «No usar» | El piso 2 se reemplaza y queda con 1 cañería | |
 | 3.9 | Sube `services/plano/ejemplos/departamento-ejemplo.dxf` y pásalo con «Borrar los otros pisos» marcado | Aviso «se dedujeron N recintos desde los muros». Queda un solo piso | |
 | 3.10 | `Plano` → **Editar plano**: corrige el nombre de un recinto deducido y **Guardar plano** | Se guarda y se ve en `Plano` | |
+| 3.10b | Sube el DWG del duplex (`duplex-house-with-balcony.dwg`, dos plantas lado a lado, sin capa de recintos) y pásalo con «Borrar los otros pisos» y la casilla de plantas marcada | «Listo: … en los pisos 1 y 2». Avisos: unidades corregidas a metros, «2 plantas lado a lado… alineadas por la escalera» y nombres por muebles | |
+| 3.10c | **Ver en plano**, piso 1 y piso 2, y en 3D | Una casa de ~17 × 16 m con dos pisos uno sobre otro. Piso 1: Estar comedor, Cocina, Baño, Dormitorios, Escalera y 3 Terrazas. Piso 2: Baños, Dormitorios, Estar y Escalera, en el mismo lugar que la de abajo | |
 | 3.11 | Desde el celular, reporta como **capataz** algo en un recinto del plano nuevo | El agente ubica el hallazgo en ese recinto | |
 
 ### Que no se pierda y que nadie más lo vea

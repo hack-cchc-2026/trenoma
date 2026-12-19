@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Plano } from "@trenoma/contracts";
 import * as ejemplos from "@trenoma/contracts/ejemplos";
-import { agregarNivel, agregarRecinto, ajustar, borrar, buscar, cambiarCapa, cambiarRecinto, dibujar, problemas, siguienteCodigo } from "../src/lib/plano/edicion.ts";
+import { agregarNivel, agregarRecinto, ajustar, borrar, buscar, cambiarCapa, cambiarRecinto, dibujar, intercambiarNiveles, problemas, siguienteCodigo, unirPoligonos, unirRecintos } from "../src/lib/plano/edicion.ts";
 
 const base = (): Plano => Plano.parse(ejemplos.plano);
 const nivel = () => base().niveles[0]!.numero;
@@ -62,4 +62,50 @@ test("agrega pisos arriba y abajo, y avisa códigos repetidos", () => {
   const repetido = { ...p, recintos: [p.recintos[0]!, { ...p.recintos[0]!, id: "otro" }] };
   assert.equal(problemas(repetido).length, 1);
   assert.deepEqual(ajustar({ x: 1.234, y: 0.06 }, 0.1), { x: 1.2, y: 0.1 });
+});
+
+test("une dos recintos vecinos separados por un muro, y no une recintos lejanos ni de otro piso", () => {
+  const p0 = base();
+  const n = nivel();
+  const rect = (x: number, y: number, w: number, h: number) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
+  const a = agregarRecinto(p0, n, rect(0, 0, 3, 4), { nombre: "Estar" })!;
+  const b = agregarRecinto(a.plano, n, rect(3.15, 0, 2, 4), { nombre: "Comedor" })!; // muro de 15 cm
+  const unido = unirRecintos(b.plano, a.recinto.id, b.recinto.id)!;
+  const r = unido.recintos.find((x) => x.id === a.recinto.id)!;
+  assert.equal(unido.recintos.some((x) => x.id === b.recinto.id), false);
+  assert.equal(r.nombre, "Estar");
+  assert.ok(Math.abs(r.m2 - 5.15 * 4) < 0.25, `m² ${r.m2}`);
+  assert.ok(r.poligono.length <= 6, `quedó con ${r.poligono.length} puntos`);
+  assert.equal(Plano.safeParse(unido).success, true);
+  // Lejos: no se une.
+  const c = agregarRecinto(b.plano, n, rect(10, 0, 2, 2))!;
+  assert.equal(unirRecintos(c.plano, a.recinto.id, c.recinto.id), null);
+  // Otro piso: no se une.
+  const arriba = agregarNivel(b.plano, "arriba");
+  const d = agregarRecinto(arriba.plano, arriba.nivel, rect(3.15, 0, 2, 4))!;
+  assert.equal(unirRecintos(d.plano, a.recinto.id, d.recinto.id), null);
+});
+
+test("une recintos en L sin perder la forma", () => {
+  const forma = unirPoligonos(
+    [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 2 }, { x: 0, y: 2 }],
+    [{ x: 0, y: 2.1 }, { x: 2, y: 2.1 }, { x: 2, y: 5 }, { x: 0, y: 5 }],
+  )!;
+  const a = forma.reduce((s, p, i) => s + p.x * forma[(i + 1) % forma.length]!.y - forma[(i + 1) % forma.length]!.x * p.y, 0) / 2;
+  assert.ok(Math.abs(Math.abs(a) - (8 + 0.2 + 2 * 2.9)) < 0.2, `área ${a}`);
+  assert.ok(forma.length >= 6 && forma.length <= 8, `${forma.length} puntos`);
+});
+
+test("intercambia lo de dos pisos y deja sus cotas", () => {
+  const p0 = base();
+  const n = nivel();
+  const arriba = agregarNivel(p0, "arriba");
+  const conMuro = dibujar(arriba.plano, arriba.nivel, "muro", [{ x: 0, y: 0 }, { x: 2, y: 0 }])!;
+  const abajo = conMuro.recintos.filter((r) => r.nivel === n).length;
+  const p = intercambiarNiveles(conMuro, n, arriba.nivel);
+  assert.equal(p.recintos.filter((r) => r.nivel === arriba.nivel).length, abajo);
+  assert.equal(p.recintos.filter((r) => r.nivel === n).length, 0);
+  assert.ok(p.capas.flatMap((c) => c.elementos).some((e) => e.nivel === n));
+  assert.deepEqual(p.niveles, conMuro.niveles);
+  assert.equal(intercambiarNiveles(p, n, 77), p);
 });
