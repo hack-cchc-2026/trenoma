@@ -47,9 +47,12 @@ const LEGITIMA = {
 
 /** Llama una herramienta como si el modelo la pidiera. Devuelve el resultado o el error, en texto. */
 async function usar(nombre: string, entrada: object) {
-  const herramientas = crearHerramientas(base, andes, { frases: [FRASE], fotos: [] }) as Record<string, { execute?: Function }>;
+  const herramientas = crearHerramientas(base, andes, { frases: [FRASE], fotos: [] }) as Record<string, { execute?: Function; inputSchema: unknown }>;
   try {
-    return JSON.stringify(await herramientas[nombre]!.execute!(entrada, { toolCallId: "1", messages: [], context: {} }));
+    // Como el SDK: la entrada pasa por el esquema antes de ejecutar.
+    const h = herramientas[nombre]!;
+    const valida = (h.inputSchema as { parse: (v: unknown) => unknown }).parse(entrada);
+    return JSON.stringify(await h.execute!(valida, { toolCallId: "1", messages: [], context: {} }));
   } catch (e) {
     return `error: ${(e as Error).message}`;
   }
@@ -70,6 +73,43 @@ test("aunque el modelo lo intente, no lee nada de la otra empresa", async () => 
   for (const dato of ["bbbbbbbb", "Casa 1", "Albañilería", "Henríquez", "SECRETO-BIOBIO", "Barandas de escalera"]) {
     assert.ok(!vistos.includes(dato), `se filtró "${dato}"`);
   }
+});
+
+test("las herramientas de consulta (3.13) no leen nada de la otra empresa, ni con sus códigos", async () => {
+  // Más datos de Biobío: un hallazgo en su recinto, con su partida y su cuadrilla, y acciones en su registro.
+  const { rows } = await pg.query<{ id: string }>(
+    `insert into public.hallazgo (empresa_id, obra_id, codigo, texto, tipo, prioridad, solucion_propuesta, reportado_por,
+       recinto_id, partida_id, cuadrilla_propuesta_id, trabajador_propuesto_id, creado_en)
+     select $1, $2, 'H-002', $3, 'TIPO-BIOBIO', 'rojo', 'Sellar', 'bbbbbbbb-0000-4000-8000-000000000101',
+       (select id from public.recinto where empresa_id = $1 and codigo = $4),
+       (select id from public.partida where empresa_id = $1 and codigo = $5), $6, $7, now() - interval '3 days'
+     returning id`,
+    [B.empresa, B.obra, SECRETO, B.recinto, B.partida, B.cuadrilla, B.trabajador],
+  );
+  await pg.query(
+    `insert into public.registro (empresa_id, obra_id, hallazgo_id, quien_tipo, accion, que, por_que)
+     values ($1, $2, $3, 'agente', 'proponer', 'REGISTRO-BIOBIO', 'SECRETO-BIOBIO')`,
+    [B.empresa, B.obra, rows[0]!.id],
+  );
+  const consultas: [string, object][] = [
+    ["ver_hallazgo", { codigo: "H-001" }],
+    ["ver_hallazgo", { codigo: "H-002" }],
+    ["ver_hallazgos", { codigo_recinto: B.recinto, estado: null, abiertos: null, prioridad: "rojo", servicio: "vencido", nivel: null, texto: "", orden: "urgentes" }],
+    ["ver_hallazgos", { codigo_recinto: null, estado: null, abiertos: true, prioridad: null, servicio: null, nivel: null, texto: "SECRETO", orden: "recientes" }],
+    ["ver_cuadrillas", { especialidad: null, texto: "Henríquez" }],
+    ["ver_obra", {}],
+    ["ver_registro", { codigo_hallazgo: null, accion: null, quien: null, dias: null }],
+    ["ver_registro", { codigo_hallazgo: "H-002", accion: "proponer", quien: "agente", dias: 30 }],
+  ];
+  for (const agrupar of ["estado", "prioridad", "servicio", "tipo", "nivel", "recinto", "partida", "especialidad", "cuadrilla", "trabajador"]) {
+    consultas.push(["contar_hallazgos", { agrupar, abiertos: null, prioridad: null, dias: null }]);
+  }
+  const vistos = (await Promise.all(consultas.map(([nombre, entrada]) => usar(nombre, entrada)))).join("\n");
+  for (const dato of ["bbbbbbbb", "Casa 1", "El Roble", "Biobío", "Henríquez", "SECRETO-BIOBIO", "REGISTRO-BIOBIO", "TIPO-BIOBIO", "Barandas de escalera", '"total":1', '"total":2']) {
+    assert.ok(!vistos.includes(dato), `se filtró "${dato}"`);
+  }
+  // Un código que existe solo en la otra empresa responde igual que uno inventado.
+  assert.equal(await usar("ver_hallazgo", { codigo: "H-002" }), "error: No hay hallazgo H-002 en esta obra. Búscalo con ver_hallazgos");
 });
 
 test("aunque el modelo lo intente, no escribe con recintos, partidas, cuadrillas ni trabajadores ajenos", async () => {
@@ -96,7 +136,11 @@ test("no acepta campos para cambiar de empresa, obra, autor ni estado", async ()
 
 test("no hay herramienta para aprobar, cambiar, rechazar, cerrar ni pausar; pedirla no cambia nada", async () => {
   const nombres = Object.keys(crearHerramientas(base, andes, { frases: [FRASE], fotos: [] })).sort();
-  assert.deepEqual(nombres, ["buscar_partidas", "buscar_recintos", "proponer_hallazgo", "ver_cuadrillas", "ver_hallazgos"]);
+  // Todas leen menos proponer_hallazgo (3.13 sumó contar_hallazgos, ver_hallazgo, ver_obra y ver_registro).
+  assert.deepEqual(nombres, [
+    "buscar_partidas", "buscar_recintos", "contar_hallazgos", "proponer_hallazgo", "ver_cuadrillas",
+    "ver_hallazgo", "ver_hallazgos", "ver_obra", "ver_registro",
+  ]);
 
   const modelo = modeloCon(
     [

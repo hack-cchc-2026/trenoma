@@ -33,7 +33,9 @@ const hallazgos = async () => (await pg.query<Record<string, unknown>>("select *
 async function usar(nombre: string, entrada: unknown, quien: Alcance, con: Base = base): Promise<string> {
   const herramienta = crearHerramientas(con, quien, { frases: [PROPUESTA.frase], fotos: [] })[nombre as "buscar_recintos"];
   try {
-    return JSON.stringify(await herramienta.execute!(entrada as never, { toolCallId: "1", messages: [], context: {} } as never));
+    // Como el SDK: la entrada pasa por el esquema antes de ejecutar.
+    const valida = (herramienta.inputSchema as unknown as { parse: (v: unknown) => unknown }).parse(entrada);
+    return JSON.stringify(await herramienta.execute!(valida as never, { toolCallId: "1", messages: [], context: {} } as never));
   } catch (e) {
     return `error: ${(e as Error).message}`;
   }
@@ -83,12 +85,17 @@ const LECTURAS = [
   ["buscar_partidas", { texto: "", especialidad: null }, "Protecciones colectivas", "Barandas de escalera"],
   ["ver_cuadrillas", { especialidad: null }, "J. Reyes", "F. Henríquez"],
   ["ver_hallazgos", { codigo_recinto: null, estado: null }, "Hallazgo de Andes", "Hallazgo de Biobío"],
+  ["ver_hallazgo", { codigo: "H-001" }, "Hallazgo de Andes", "Hallazgo de Biobío"],
+  ["contar_hallazgos", { agrupar: "tipo" }, "TIPO-ANDES", "TIPO-BIOBIO"],
+  ["ver_registro", {}, "REGISTRO-ANDES", "REGISTRO-BIOBIO"],
+  ["ver_obra", {}, "Edificio Los Aromos", "Condominio El Roble"],
 ] as const;
 
 for (const [candado, con] of [["con las reglas de la base", base], ["solo con el filtro de las herramientas", sinRls]] as const) {
   test(`cada empresa lee solo lo suyo, ${candado}`, async () => {
     for (const [q, texto] of [[andes, "Hallazgo de Andes"], [biobio, "Hallazgo de Biobío"]] as const) {
-      await pg.query("insert into public.hallazgo (empresa_id, obra_id, texto, tipo, prioridad, solucion_propuesta, reportado_por) values ($1, $2, $3, 'Otro', 'verde', 'x', $4)", [q.token.empresa_id, q.obra_id, texto, q.token.sub]);
+      await pg.query("insert into public.hallazgo (empresa_id, obra_id, texto, tipo, prioridad, solucion_propuesta, reportado_por) values ($1, $2, $3, $5, 'verde', 'x', $4)", [q.token.empresa_id, q.obra_id, texto, q.token.sub, q === andes ? "TIPO-ANDES" : "TIPO-BIOBIO"]);
+      await pg.query("insert into public.registro (empresa_id, obra_id, quien_tipo, accion, que) values ($1, $2, 'agente', 'proponer', $3)", [q.token.empresa_id, q.obra_id, q === andes ? "REGISTRO-ANDES" : "REGISTRO-BIOBIO"]);
     }
     for (const [nombre, entrada, deAndes, deBiobio] of LECTURAS) {
       const a = await usar(nombre, entrada, andes, con);

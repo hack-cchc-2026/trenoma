@@ -1,4 +1,4 @@
-import { EstadoHallazgo, Especialidad, Prioridad, type Hallazgo } from "@trenoma/contracts";
+import { AccionRegistro, EstadoHallazgo, Especialidad, Prioridad, type Hallazgo } from "@trenoma/contracts";
 import { tool, type ModelMessage } from "ai";
 import { z } from "zod";
 import type { Alcance, Base, Consultar } from "./base.ts";
@@ -9,11 +9,63 @@ import { revisarPrioridad } from "./prioridad.ts";
 import { NOMBRES_TIPOS } from "./tipos.ts";
 
 const MAX_FILAS = 50;
+/** El registro es largo: basta lo último para responder. */
+const MAX_REGISTRO = 20;
+/** Textos de terreno recortados, para no llenar la conversación de un modelo chico. */
+const MAX_TEXTO = 160;
 /** Tope de hallazgos por mensaje: un texto malicioso no puede llenar el tablero. */
 const MAX_PROPUESTAS = 3;
 
 /** Los modelos chicos mandan números como texto. Aquí "3" es 3, y lo que no es un número se rechaza. */
 const Entero = z.preprocess((v) => (typeof v === "string" && /^\s*-?\d+\s*$/.test(v) ? Number(v) : v), z.int());
+
+/** Los modelos chicos mandan "true" o "sí" como texto. */
+const Booleano = z.preprocess((v) => {
+  if (typeof v !== "string") return v;
+  const t = v.trim().toLowerCase();
+  return ["true", "si", "sí"].includes(t) ? true : ["false", "no"].includes(t) ? false : v;
+}, z.boolean());
+
+/** Con null, vacío u omitido queda el valor por defecto. */
+const conDefecto = <T extends z.ZodType>(esquema: T, defecto: z.output<T>) =>
+  z.preprocess((v) => (v === null || (typeof v === "string" && ["", "null"].includes(v.trim())) ? undefined : v), esquema.default(defecto as never));
+
+/** Nivel de servicio de `hallazgo_contrato` (0006). */
+const Servicio = z.enum(["a_tiempo", "por_vencer", "vencido", "cumplido", "atrasado"]);
+
+/** Hallazgos que siguen pendientes: falta decidir o falta cerrar. */
+const ABIERTOS = "h.estado in ('propuesto', 'aprobado', 'modificado')";
+
+/**
+ * Lo que puede agrupar `contar_hallazgos`. El modelo elige la llave; el SQL es fijo y está aquí,
+ * nunca lo escribe el modelo.
+ */
+const GRUPOS = {
+  estado: "h.estado::text",
+  prioridad: "h.prioridad::text",
+  servicio: "coalesce(v.servicio, 'rechazado')",
+  tipo: "h.tipo",
+  nivel: "case when r.id is null then 'Sin recinto' else 'Piso ' || r.nivel end",
+  recinto: "coalesce(r.codigo || ' · ' || r.nombre, 'Sin recinto')",
+  partida: "coalesce(p.codigo || ' · ' || p.nombre, 'Sin partida')",
+  especialidad: "coalesce(p.especialidad::text, 'Sin partida')",
+  cuadrilla: "coalesce(c.nombre, 'Sin cuadrilla')",
+  trabajador: "coalesce(t.nombre, 'Sin trabajador')",
+} as const;
+
+/**
+ * Hallazgos con su recinto, partida y a quién le toca: la asignación de la jefa si aprobó o cambió,
+ * si no la que propuso el agente. Mismo criterio que la carga de `ver_cuadrillas`.
+ */
+const HALLAZGOS_CON_DATOS = `
+  from public.hallazgo_contrato v
+  join public.hallazgo h on h.id = v.id and h.empresa_id = v.empresa_id
+  left join public.recinto r on r.id = h.recinto_id and r.empresa_id = h.empresa_id
+  left join public.partida p on p.id = h.partida_id and p.empresa_id = h.empresa_id
+  left join public.cuadrilla c on c.id = coalesce(h.cuadrilla_id, h.cuadrilla_propuesta_id) and c.empresa_id = h.empresa_id
+  left join public.trabajador t on t.empresa_id = h.empresa_id
+    and t.id = case when h.cuadrilla_id is not null then h.trabajador_id else h.trabajador_propuesto_id end
+  where v.empresa_id = $1 and v.obra_id = $2`;
 
 /** Un dato que puede no saberse. Omitirlo, dejarlo vacío o escribir "null" es lo mismo que null. */
 const opcional = <T extends z.ZodType>(esquema: T) =>
@@ -27,6 +79,8 @@ const opcional = <T extends z.ZodType>(esquema: T) =>
  * - Toda consulta filtra por `empresa_id = $1 and obra_id = $2`, además de las reglas RLS de la base.
  * - Lo que el modelo puede no saber va con `opcional`, para aceptar a los que omiten esas llaves.
  * - Ninguna aprueba, cambia, cierra ni borra. Eso lo decide una persona en la app.
+ * - Las que solo consultan usan `leer`: la transacción queda de solo lectura y la base rechaza cualquier escritura.
+ * - Si agrupan u ordenan por algo que elige el modelo, el SQL sale de una lista fija como `GRUPOS`.
  * - Las fallas se lanzan como error: si se devuelven, la app las muestra como un paso terminado.
  *
  * @param alProponer recibe cada hallazgo guardado, para mostrarlo en el chat
@@ -51,17 +105,24 @@ export function crearHerramientas(
     }
   }
 
+  /** Para las herramientas que solo consultan: la base rechaza cualquier escritura en esa transacción. */
+  const leer = <T>(hacer: (consultar: Consultar) => Promise<T>): Promise<T> =>
+    correr(async (consultar) => {
+      await consultar("set transaction read only");
+      return hacer(consultar);
+    });
+
   return {
     buscar_recintos: tool({
-      description: "Busca recintos del plano de esta obra por código o nombre, para ubicar lo que se reporta.",
+      description: "Busca recintos del plano de esta obra por código, nombre o piso, con sus m². Sirve para ubicar lo que se reporta y para decir qué recintos tiene un piso.",
       inputSchema: z.strictObject({
         texto: z.string().default("").describe('Palabras del código o nombre, como "304 baño". Vacío trae todos.'),
         nivel: opcional(Entero).describe("Número de piso, o null si no se sabe"),
       }),
       execute: ({ texto, nivel }) =>
-        correr(async (consultar) => {
-          const filas = await consultar<{ codigo: string; nombre: string; nivel: number }>(
-            `select codigo, nombre, nivel from public.recinto
+        leer(async (consultar) => {
+          const filas = await consultar<{ codigo: string; nombre: string; nivel: number; m2: number }>(
+            `select codigo, nombre, nivel, m2::float8 as m2 from public.recinto
              where empresa_id = $1 and obra_id = $2 and ($3::int is null or nivel = $3::int) order by nivel, codigo`,
             [...ids, nivel],
           );
@@ -76,7 +137,7 @@ export function crearHerramientas(
         especialidad: opcional(Especialidad).describe("null para todas"),
       }),
       execute: ({ texto, especialidad }) =>
-        correr(async (consultar) => {
+        leer(async (consultar) => {
           const filas = await consultar<{ codigo: string; nombre: string; especialidad: string }>(
             `select codigo, nombre, especialidad from public.partida
              where empresa_id = $1 and obra_id = $2 and ($3::text is null or especialidad::text = $3) order by codigo`,
@@ -94,13 +155,14 @@ export function crearHerramientas(
 
     ver_cuadrillas: tool({
       description:
-        "Lista las cuadrillas de esta obra con sus trabajadores, si están disponibles y cuántos hallazgos abiertos tienen. Primero van los disponibles con menos trabajo.",
+        "Lista las cuadrillas de esta obra con sus trabajadores, si están disponibles y cuántos hallazgos abiertos tienen. Primero van los disponibles con menos trabajo. Sirve para asignar y para ver la carga o en qué cuadrilla está alguien.",
       inputSchema: z.strictObject({
         especialidad: opcional(Especialidad).describe("La de la partida, o null para todas"),
+        texto: z.string().default("").describe("Nombre de la cuadrilla o de un trabajador. Vacío trae todas."),
       }),
-      execute: ({ especialidad }) =>
-        correr(async (consultar) => {
-          const filas = await consultar(
+      execute: ({ especialidad, texto }) =>
+        leer(async (consultar) => {
+          const filas = await consultar<{ nombre: string; trabajadores: { nombre: string }[] }>(
             `select c.id, c.nombre, c.especialidad,
                     coalesce(json_agg(json_build_object('id', t.id, 'nombre', t.nombre, 'disponible', t.disponible, 'abiertos', a.n)
                                       order by t.disponible desc, a.n, t.nombre)
@@ -117,28 +179,198 @@ export function crearHerramientas(
              group by c.id order by c.nombre`,
             [...ids, especialidad],
           );
-          return recortar("cuadrillas", filas);
+          return recortar("cuadrillas", filas.filter((c) => calza(texto, [c.nombre, ...c.trabajadores.map((t) => t.nombre)].join(" "))));
         }),
     }),
 
     ver_hallazgos: tool({
-      description: "Lista los últimos hallazgos de esta obra, para no repetir uno que ya está reportado.",
+      description:
+        "Lista hallazgos de esta obra con su estado, prioridad, plazo y a quién le tocan. Sirve para no repetir uno ya reportado y para responder qué está pendiente, vencido o asignado a alguien.",
       inputSchema: z.strictObject({
         codigo_recinto: opcional(z.string()).describe("null para toda la obra"),
         estado: opcional(EstadoHallazgo).describe("null para todos"),
+        abiertos: opcional(Booleano).describe("true: solo los que faltan decidir o cerrar. null para todos"),
+        prioridad: opcional(Prioridad).describe("null para todas"),
+        servicio: opcional(Servicio).describe("vencido, por_vencer o a_tiempo para los abiertos; cumplido o atrasado para los cerrados. null para todos"),
+        nivel: opcional(Entero).describe("Número de piso, o null para todos"),
+        texto: z.string().default("").describe("Palabras del problema, tipo, cuadrilla o trabajador. Vacío trae todos."),
+        orden: conDefecto(z.enum(["recientes", "urgentes"]), "recientes").describe("recientes: lo último primero. urgentes: abiertos primero, rojos primero y más antiguos primero"),
       }),
-      execute: ({ codigo_recinto, estado }) =>
-        correr(async (consultar) => {
-          const filas = await consultar(
-            `select h.codigo, h.texto, h.tipo, h.estado, h.prioridad, h.creado_en, r.codigo as codigo_recinto
-             from public.hallazgo h
-             left join public.recinto r on r.id = h.recinto_id and r.empresa_id = h.empresa_id
-             where h.empresa_id = $1 and h.obra_id = $2
+      execute: ({ codigo_recinto, estado, abiertos, prioridad, servicio, nivel, texto, orden }) =>
+        leer(async (consultar) => {
+          const filas = await consultar<Record<string, unknown> & { texto: string }>(
+            `select h.codigo, h.tipo, h.estado, h.prioridad, v.servicio, v.vence_en, h.creado_en,
+                    r.codigo as codigo_recinto, r.nivel, left(h.texto, ${MAX_TEXTO}) as texto,
+                    c.nombre as cuadrilla, t.nombre as trabajador
+             ${HALLAZGOS_CON_DATOS}
                and ($3::text is null or r.codigo = $3) and ($4::text is null or h.estado::text = $4)
-             order by h.creado_en desc limit ${MAX_FILAS + 1}`,
-            [...ids, codigo_recinto, estado],
+               and ($5::boolean is null or (${ABIERTOS}) = $5) and ($6::text is null or h.prioridad::text = $6)
+               and ($7::text is null or v.servicio = $7) and ($8::int is null or r.nivel = $8::int)
+             order by ${orden === "urgentes" ? "v.orden" : "h.creado_en desc"} limit 500`,
+            [...ids, codigo_recinto, estado, abiertos, prioridad, servicio, nivel],
           );
-          return recortar("hallazgos", filas);
+          const calzan = filas.filter((h) => calza(texto, [h.codigo, h.tipo, h.texto, h.codigo_recinto, h.cuadrilla, h.trabajador].join(" ")));
+          return recortar("hallazgos", calzan);
+        }),
+    }),
+
+    ver_hallazgo: tool({
+      description:
+        "Muestra un hallazgo por su código, como H-003: qué es, dónde, solución, a quién se asignó, quién decidió, plazo y su historial en el registro.",
+      inputSchema: z.strictObject({
+        codigo: z.string().min(1).describe('Código del hallazgo, como "H-003"'),
+      }),
+      execute: ({ codigo }) =>
+        leer(async (consultar) => {
+          const buscado = codigoHallazgo(codigo);
+          const [fila] = await consultar<{ id: string; dato: Hallazgo; vence_en: string; servicio: string | null; motivo_decision: string | null }>(
+            `select v.id, v.dato, v.vence_en, v.servicio, h.motivo_decision
+             from public.hallazgo_contrato v
+             join public.hallazgo h on h.id = v.id and h.empresa_id = v.empresa_id
+             where v.empresa_id = $1 and v.obra_id = $2 and h.codigo = $3`,
+            [...ids, buscado],
+          );
+          if (!fila) throw new ErrorHerramienta(`No hay hallazgo ${buscado} en esta obra. Búscalo con ver_hallazgos`);
+          const historial = await consultar<FilaRegistro>(
+            `select v.cuando, v.accion, v.dato -> 'quien' as quien, v.dato ->> 'que' as que, v.dato ->> 'por_que' as por_que
+             from public.registro_contrato v
+             where v.empresa_id = $1 and v.obra_id = $2 and v.hallazgo_id = $3
+             order by v.cuando, v.id limit ${MAX_REGISTRO}`,
+            [...ids, fila.id],
+          );
+          const h = fila.dato;
+          const asignacion = (a: Hallazgo["asignacion"]) => a && { cuadrilla: a.cuadrilla.nombre, trabajador: a.trabajador?.nombre ?? null };
+          return {
+            codigo: h.codigo,
+            tipo: h.tipo,
+            estado: h.estado,
+            prioridad: h.prioridad,
+            servicio: fila.servicio,
+            vence_en: fila.vence_en,
+            texto: h.texto,
+            con_foto: h.foto_url !== null,
+            zona: h.zona && { codigo: h.zona.codigo, nombre: h.zona.nombre, nivel: h.zona.nivel },
+            partida: h.partida && { codigo: h.partida.codigo, nombre: h.partida.nombre },
+            solucion: h.solucion_propuesta,
+            asignacion_propuesta: asignacion(h.asignacion_propuesta),
+            asignacion: asignacion(h.asignacion),
+            reportado_por: h.reportado_por.nombre,
+            creado_en: h.creado_en,
+            decidido_por: h.aprobado_por?.nombre ?? null,
+            decidido_en: h.aprobado_en,
+            motivo_decision: fila.motivo_decision,
+            cerrado_en: h.cerrado_en,
+            historial: historial.map(lineaRegistro),
+          };
+        }),
+    }),
+
+    contar_hallazgos: tool({
+      description:
+        "Cuenta los hallazgos de esta obra agrupados por estado, prioridad, servicio (plazo), tipo, piso, recinto, partida, especialidad, cuadrilla o trabajador, con cuántos son rojos, amarillos, verdes y vencidos. Sirve para resúmenes y para ver la carga de cada cuadrilla o trabajador.",
+      inputSchema: z.strictObject({
+        agrupar: conDefecto(z.enum(Object.keys(GRUPOS) as [keyof typeof GRUPOS, ...(keyof typeof GRUPOS)[]]), "estado").describe("Por qué agrupar"),
+        abiertos: opcional(Booleano).describe("true: solo los que faltan decidir o cerrar. null para todos"),
+        prioridad: opcional(Prioridad).describe("null para todas"),
+        dias: opcional(Entero.pipe(z.int().min(1).max(365))).describe("Solo los reportados en los últimos N días, o null para todos"),
+      }),
+      execute: ({ agrupar, abiertos, prioridad, dias }) =>
+        leer(async (consultar) => {
+          const grupos = await consultar<{ grupo: string; total: number }>(
+            `select ${GRUPOS[agrupar]} as grupo, count(*)::int as total,
+                    count(*) filter (where h.prioridad = 'rojo')::int as rojo,
+                    count(*) filter (where h.prioridad = 'amarillo')::int as amarillo,
+                    count(*) filter (where h.prioridad = 'verde')::int as verde,
+                    count(*) filter (where v.servicio = 'vencido')::int as vencidos
+             ${HALLAZGOS_CON_DATOS}
+               and ($3::boolean is null or (${ABIERTOS}) = $3) and ($4::text is null or h.prioridad::text = $4)
+               and ($5::int is null or h.creado_en >= now() - make_interval(days => $5::int))
+             group by 1 order by total desc, grupo`,
+            [...ids, abiertos, prioridad, dias],
+          );
+          return { agrupado_por: agrupar, total: grupos.reduce((n, g) => n + g.total, 0), ...recortar("grupos", grupos) };
+        }),
+    }),
+
+    ver_registro: tool({
+      description:
+        "Muestra el registro de acciones de esta obra, lo más nuevo primero: quién propuso, aprobó, cambió, rechazó o cerró qué hallazgo, cuándo y por qué, y las pausas del agente.",
+      inputSchema: z.strictObject({
+        codigo_hallazgo: opcional(z.string()).describe('Como "H-003", o null para toda la obra'),
+        accion: opcional(AccionRegistro).describe("null para todas"),
+        quien: opcional(z.enum(["agente", "persona"])).describe("agente: lo que hizo el agente. persona: lo que decidió la gente. null para todos"),
+        dias: opcional(Entero.pipe(z.int().min(1).max(365))).describe("Solo los últimos N días, o null"),
+      }),
+      execute: ({ codigo_hallazgo, accion, quien, dias }) =>
+        leer(async (consultar) => {
+          const filas = await consultar<FilaRegistro & { codigo: string | null }>(
+            `select v.cuando, v.accion, v.dato -> 'quien' as quien, v.dato ->> 'que' as que, v.dato ->> 'por_que' as por_que, h.codigo
+             from public.registro_contrato v
+             left join public.hallazgo h on h.id = v.hallazgo_id and h.empresa_id = v.empresa_id
+             where v.empresa_id = $1 and v.obra_id = $2
+               and ($3::text is null or h.codigo = $3) and ($4::text is null or v.accion::text = $4)
+               and ($5::text is null or v.dato -> 'quien' ->> 'tipo' = $5)
+               and ($6::int is null or v.cuando >= now() - make_interval(days => $6::int))
+             order by v.cuando desc, v.id limit ${MAX_REGISTRO + 1}`,
+            [...ids, codigo_hallazgo === null ? null : codigoHallazgo(codigo_hallazgo), accion, quien, dias],
+          );
+          const acciones = filas.slice(0, MAX_REGISTRO).map((f) => ({ ...lineaRegistro(f), hallazgo: f.codigo }));
+          return { acciones, ...(filas.length > MAX_REGISTRO && { aviso: "Hay más acciones. Afina con hallazgo, acción, quién o días." }) };
+        }),
+    }),
+
+    ver_obra: tool({
+      description:
+        "Resumen de esta obra: nombre, empresa, fecha y hora actual, pisos con recintos y m², partidas por especialidad, cuadrillas y trabajadores disponibles, y hallazgos por aprobar, en curso, vencidos y por prioridad.",
+      inputSchema: z.strictObject({}),
+      execute: () =>
+        leer(async (consultar) => {
+          const [obra] = await consultar<{ obra: string; empresa: string; ahora: string }>(
+            `select o.nombre as obra, e.nombre as empresa, to_char(now(), 'YYYY-MM-DD HH24:MI') as ahora
+             from public.obra o join public.empresa e on e.id = o.empresa_id
+             where o.empresa_id = $1 and o.id = $2`,
+            ids,
+          );
+          if (!obra) throw new ErrorHerramienta("No se encontró la obra");
+          const pisos = await consultar(
+            `select nivel, count(*)::int as recintos, sum(m2)::float8 as m2 from public.recinto
+             where empresa_id = $1 and obra_id = $2 group by nivel order by nivel`,
+            ids,
+          );
+          const partidas = await consultar<{ especialidad: string; n: number }>(
+            `select especialidad::text, count(*)::int as n from public.partida
+             where empresa_id = $1 and obra_id = $2 group by 1 order by 1`,
+            ids,
+          );
+          const [equipo] = await consultar(
+            `select count(distinct c.id)::int as cuadrillas, count(t.id)::int as trabajadores,
+                    count(t.id) filter (where t.disponible)::int as disponibles
+             from public.cuadrilla c left join public.trabajador t on t.cuadrilla_id = c.id and t.empresa_id = c.empresa_id
+             where c.empresa_id = $1 and c.obra_id = $2`,
+            ids,
+          );
+          const [hallazgos] = await consultar(
+            `select count(*)::int as total,
+                    count(*) filter (where h.estado = 'propuesto')::int as por_aprobar,
+                    count(*) filter (where h.estado in ('aprobado', 'modificado'))::int as en_curso,
+                    count(*) filter (where h.estado = 'cerrado')::int as cerrados,
+                    count(*) filter (where h.estado = 'rechazado')::int as rechazados,
+                    count(*) filter (where ${ABIERTOS} and h.prioridad = 'rojo')::int as abiertos_rojo,
+                    count(*) filter (where ${ABIERTOS} and h.prioridad = 'amarillo')::int as abiertos_amarillo,
+                    count(*) filter (where ${ABIERTOS} and h.prioridad = 'verde')::int as abiertos_verde,
+                    count(*) filter (where v.servicio = 'vencido')::int as vencidos,
+                    count(*) filter (where v.servicio = 'por_vencer')::int as por_vencer
+             from public.hallazgo_contrato v join public.hallazgo h on h.id = v.id and h.empresa_id = v.empresa_id
+             where v.empresa_id = $1 and v.obra_id = $2`,
+            ids,
+          );
+          return {
+            ...obra,
+            pisos,
+            partidas: Object.fromEntries(partidas.map((p) => [p.especialidad, p.n])),
+            equipo,
+            hallazgos,
+          };
         }),
     }),
 
@@ -328,6 +560,29 @@ function textoOriginal(frase: string, frases: string[]): string {
   const literal = frase.trim();
   return literal && frases.some((f) => f.includes(literal)) ? literal : (frases.at(-1) ?? "");
 }
+
+/** "h-3", "3" o "H 003" son H-003, como los numera la base (0004). Lo demás se busca tal cual. */
+function codigoHallazgo(codigo: string): string {
+  const numero = /^\s*h?\s*-?\s*(\d{1,6})\s*$/i.exec(codigo)?.[1];
+  return numero ? `H-${numero.padStart(3, "0")}` : codigo.trim().toUpperCase();
+}
+
+interface FilaRegistro {
+  cuando: string;
+  accion: string;
+  quien: { tipo: "agente" } | { tipo: "persona"; nombre: string; rol: string };
+  que: string;
+  por_que: string | null;
+}
+
+/** Una acción del registro, corta y con quién la hizo en palabras. */
+const lineaRegistro = ({ cuando, accion, quien, que, por_que }: FilaRegistro) => ({
+  cuando,
+  quien: quien.tipo === "agente" ? "agente" : `${quien.nombre} (${quien.rol})`,
+  accion,
+  que: que.slice(0, MAX_TEXTO * 2),
+  por_que: por_que?.slice(0, MAX_TEXTO * 2) ?? null,
+});
 
 function recortar<T>(nombre: string, filas: T[]) {
   return { [nombre]: filas.slice(0, MAX_FILAS), ...(filas.length > MAX_FILAS && { aviso: "Hay más resultados. Afina la búsqueda." }) };

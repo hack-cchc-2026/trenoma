@@ -127,13 +127,28 @@ Sin `--ollama` usan `MODELO_IA` por Gateway; con `--ollama`, Ollama local (`OLLA
 
 ## Herramientas
 
+Todas leen, menos `proponer_hallazgo`. Las que leen corren en una transacción de solo lectura (`set transaction read only`): aunque una consulta intentara escribir, la base la rechaza.
+
+**Para reportar:**
+
 | Herramienta | Qué hace |
 |---|---|
-| `buscar_recintos` | Ubica por código, nombre o piso |
+| `buscar_recintos` | Ubica por código, nombre o piso, con los m² de cada recinto |
 | `buscar_partidas` | Encuentra la partida |
-| `ver_cuadrillas` | Cuadrillas con sus trabajadores, quién está disponible y cuántos hallazgos abiertos tiene |
-| `ver_hallazgos` | Últimos hallazgos, para no repetir |
+| `ver_cuadrillas` | Cuadrillas con sus trabajadores, quién está disponible y cuántos hallazgos abiertos tiene. Filtra por especialidad o por el nombre de la cuadrilla o de un trabajador |
+| `ver_hallazgos` | Hallazgos, para no repetir. También filtra por abiertos, estado, prioridad, nivel de servicio (vencido, por vencer…), piso y texto, y ordena por recientes o urgentes |
 | `proponer_hallazgo` | Guarda una propuesta. Es la única que escribe |
+
+**Para responder preguntas de la obra (3.13):**
+
+| Herramienta | Preguntas que responde |
+|---|---|
+| `ver_hallazgo` | "¿Qué pasó con el H-003?", "¿quién lo aprobó?", "¿por qué se rechazó?": detalle, asignación propuesta y final, plazo, motivo e historial del registro. Acepta "h-3" o "3" |
+| `contar_hallazgos` | "¿Cuántos rojos abiertos hay?", "¿qué piso tiene más problemas?", "¿quién tiene más trabajo?": cuenta por estado, prioridad, servicio, tipo, piso, recinto, partida, especialidad, cuadrilla o trabajador, con rojos, amarillos, verdes y vencidos de cada grupo |
+| `ver_registro` | "¿Qué aprobó la jefa hoy?", "¿qué hizo el agente esta semana?": últimas 20 acciones, filtrables por hallazgo, acción, agente o persona y días |
+| `ver_obra` | "¿Cómo va la obra?", "¿qué día es?": obra, empresa, fecha y hora, pisos con recintos y m², partidas por especialidad, cuadrillas y gente disponible, y hallazgos por aprobar, en curso, vencidos y por prioridad |
+
+Las preguntas no guardan nada: las instrucciones le dicen al modelo qué herramienta usar para cada tipo de pregunta y que no llame a `proponer_hallazgo`. Lo que elige el modelo para agrupar u ordenar sale de una lista fija en el código (`GRUPOS`); nunca escribe SQL. Los resultados van recortados (50 filas, 20 acciones, textos de terreno a 160 letras) para no llenar el contexto de un modelo chico.
 
 ## Cómo se aísla cada empresa
 
@@ -145,10 +160,11 @@ Frente a instrucciones escondidas en un mensaje o una foto, lo que protege es qu
 
 ## Agregar una herramienta
 
-Va en `src/herramientas.ts`. Sigue las reglas del comentario de `crearHerramientas` y agrégala a `LECTURAS` en `test/agente.test.ts`.
+Va en `src/herramientas.ts`. Sigue las reglas del comentario de `crearHerramientas` (si solo consulta, usa `leer`), agrégala a `LECTURAS` en `test/agente.test.ts` y a la lista de nombres y la prueba de aislamiento de `test/seguridad.test.ts`. Las pruebas de las consultas están en `test/consultas.test.ts`.
 
 ## Pendiente
 
 - Correr `evaluar` con el modelo elegido y con fotos.
+- Probar las preguntas de la obra (3.13) con `qwen3-vl:8b`: que elija bien la herramienta y no proponga hallazgos cuando solo preguntan.
 - Probar el chat completo con el Supabase real: token, base y foto.
 - `POST /api/hallazgos` del contrato, para reportar sin chat. Hoy ninguna pantalla lo usa; sirve para WhatsApp (3.4).
