@@ -92,7 +92,31 @@ export interface TrabajadorFila {
   fecha_ingreso: string | null;
   /** Solo la ven quienes editan la plantilla. */
   credencial?: CredencialFila | null;
+  /** Su última llegada de hoy. Solo la ven los roles que ven el trabajo del agente (RLS de 0010). */
+  hoy?: AsistenciaHoy | null;
 }
+
+export interface AsistenciaHoy {
+  entrada: string;
+  salida: string | null;
+}
+
+const horaChile = (iso: string) => new Date(iso).toLocaleTimeString("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const diaChile = (fecha: Date) => fecha.toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
+
+/** De cada persona, su última llegada, solo si fue hoy. `filas` puede traer días anteriores y venir en cualquier orden. */
+export function asistenciaDeHoy(filas: (AsistenciaHoy & { trabajador_id: string })[], ahora: Date): Map<string, AsistenciaHoy> {
+  const hoy = new Map<string, AsistenciaHoy>();
+  for (const { trabajador_id, entrada, salida } of filas) {
+    const previa = hoy.get(trabajador_id);
+    if (diaChile(new Date(entrada)) !== diaChile(ahora) || (previa && Date.parse(previa.entrada) >= Date.parse(entrada))) continue;
+    hoy.set(trabajador_id, { entrada, salida });
+  }
+  return hoy;
+}
+
+export const asistenciaLegible = (a: AsistenciaHoy): string => (a.salida ? `Se fue a las ${horaChile(a.salida)}` : `En la obra desde las ${horaChile(a.entrada)}`);
+export const cuantosEnObra = (p: Plantilla): number => p.cuadrillas.flatMap((c) => c.trabajadores).filter((t) => t.hoy && !t.hoy.salida).length;
 
 export interface CuadrillaVista extends CuadrillaFila {
   trabajadores: TrabajadorFila[];

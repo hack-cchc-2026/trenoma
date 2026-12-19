@@ -2,11 +2,14 @@
 
 import { Especialidad } from "@trenoma/contracts";
 import { Badge, Button, buttonVariants, Card, cn, Field, Input, ROL } from "@trenoma/ui";
-import { FileText, IdCard, Pencil, Plus, Search, UserPlus, Users } from "lucide-react";
+import { FileText, HardHat, IdCard, Pencil, Plus, Search, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import type { ObraSesion } from "@/lib/obra";
 import {
+  asistenciaLegible,
+  cuantosEnObra,
   ESPECIALIDAD,
   filtrarEquipo,
   filtrarPlantilla,
@@ -53,6 +56,9 @@ function Aviso({ resultado }: { resultado: Resultado | null }) {
   );
 }
 
+/** Las llegadas se marcan desde la app y por WhatsApp: con la pantalla a la vista se traen solas. */
+const REFRESCO_MS = 10_000;
+
 const cuenta = (n: number, uno: string, varios: string) => (n === 1 ? `1 ${uno}` : `${n} ${varios}`);
 
 interface Props {
@@ -67,11 +73,19 @@ interface Props {
 }
 
 export function PantallaPlantilla({ plantilla, equipo, administra, obra, puedeEditar, ejemplo }: Props) {
+  const router = useRouter();
+  useEffect(() => {
+    const reloj = setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, REFRESCO_MS);
+    return () => clearInterval(reloj);
+  }, [router]);
   const [texto, setTexto] = useState("");
   const [soloDisponibles, setSoloDisponibles] = useState(false);
   const visibles = useMemo(() => filtrarPlantilla(plantilla, texto, soloDisponibles), [plantilla, texto, soloDisponibles]);
   const delEquipo = useMemo(() => filtrarEquipo(equipo.personas, texto, soloDisponibles, ROL), [equipo, texto, soloDisponibles]);
   const { cuadrillas, total, disponibles, error } = plantilla;
+  const enObra = cuantosEnObra(plantilla);
   const filtrando = texto.trim() !== "" || soloDisponibles;
 
   return (
@@ -79,7 +93,7 @@ export function PantallaPlantilla({ plantilla, equipo, administra, obra, puedeEd
       <div className="flex flex-col gap-1">
         <h2 className="text-2xl">Plantilla de {obra.nombre}</h2>
         <p>
-          {cuenta(total, "trabajador", "trabajadores")} · {cuenta(disponibles, "disponible", "disponibles")} ·{" "}
+          {cuenta(total, "trabajador", "trabajadores")} · {cuenta(disponibles, "disponible", "disponibles")} · {enObra} en la obra ahora ·{" "}
           {cuenta(cuadrillas.length, "cuadrilla", "cuadrillas")} · {cuenta(equipo.personas.length, "persona en el equipo", "personas en el equipo")}. El agente
           propone solo a trabajadores disponibles.
         </p>
@@ -421,6 +435,12 @@ function FilaTrabajador({ trabajador, cuadrillas, obraId, puedeEditar }: FilaPro
         <span className="flex min-w-0 flex-col">
           <span className="text-base font-semibold">{trabajador.nombre}</span>
           {datos.length > 0 && <span className="text-sm text-muted-foreground">{datos.join(" · ")}</span>}
+          {trabajador.hoy && (
+            <span className="flex items-center gap-1.5 text-sm">
+              {!trabajador.hoy.salida && <HardHat className="size-4 shrink-0" aria-hidden />}
+              {asistenciaLegible(trabajador.hoy)}
+            </span>
+          )}
         </span>
         <Badge variant={trabajador.disponible ? "marca" : "contorno"}>{trabajador.disponible ? "Disponible" : "No disponible"}</Badge>
         <span className="ml-auto flex flex-wrap gap-1">

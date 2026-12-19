@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { estadoCredencial, pedirAnular, pedirCredencial, qrActivacion } from "../src/lib/plantilla/credencial.ts";
-import { armarPlantilla, EntradaCuadrilla, EntradaTrabajador, explicarErrorPlantilla, filtrarEquipo, filtrarPlantilla, formatearRut, formatearTelefono } from "../src/lib/plantilla/reglas.ts";
+import { armarPlantilla, asistenciaDeHoy, asistenciaLegible, cuantosEnObra, EntradaCuadrilla, EntradaTrabajador, explicarErrorPlantilla, filtrarEquipo, filtrarPlantilla, formatearRut, formatearTelefono } from "../src/lib/plantilla/reglas.ts";
 
 const cuadrillas = [
   { id: "c2", nombre: "Cuadrilla Sanitaria 1", especialidad: "sanitaria" as const },
@@ -151,4 +151,22 @@ test("crea y anula la credencial en el agente sin mandar la empresa", async () =
     ["POST", "http://agente.test/api/credencial", '{"trabajador_id":"t 1"}'],
     ["DELETE", "http://agente.test/api/credencial/t%201", undefined],
   ]);
+});
+
+test("la asistencia de hoy es la última llegada del día en Chile", () => {
+  // En la base vienen en UTC: las 02:30 del 20 son las 23:30 del 19 en Chile.
+  const ahora = new Date("2026-12-20T02:30:00Z");
+  const hoy = asistenciaDeHoy(
+    [
+      { trabajador_id: "t1", entrada: "2026-12-19T11:02:00Z", salida: "2026-12-19T15:00:00Z" },
+      { trabajador_id: "t1", entrada: "2026-12-19T16:05:00Z", salida: null },
+      { trabajador_id: "t2", entrada: "2026-12-19T11:10:00Z", salida: "2026-12-19T20:30:00Z" },
+      { trabajador_id: "t3", entrada: "2026-12-19T02:00:00Z", salida: null },
+    ],
+    ahora,
+  );
+  assert.deepEqual([...hoy.keys()], ["t1", "t2"], "t3 llegó ayer");
+  assert.equal(asistenciaLegible(hoy.get("t1")!), "En la obra desde las 13:05");
+  assert.equal(asistenciaLegible(hoy.get("t2")!), "Se fue a las 17:30");
+  assert.equal(cuantosEnObra(armarPlantilla(cuadrillas, trabajadores.map((t) => ({ ...t, hoy: hoy.get(t.id) ?? null })))), 1);
 });

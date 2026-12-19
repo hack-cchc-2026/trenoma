@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { SIN_AGENTE, urlAgente } from "@/lib/chat/agente";
 import { fechaChile } from "@/lib/chat/ejemplo";
 import { jwtSesion } from "@/lib/chat/sesion-api";
+import { vistaEjemplo } from "@/lib/agente/ejemplo";
 import { modoEjemplo } from "@/lib/entorno";
 import { ErrorRegistro } from "@/lib/registro/api";
 import { crearSupabase } from "@/lib/supabase";
@@ -13,6 +14,7 @@ import { memoriaPlantilla } from "./memoria";
 import { ROLES_VEN_TODO } from "@/lib/archivos/reglas";
 import {
   armarPlantilla,
+  asistenciaDeHoy,
   EDITAN_PLANTILLA,
   explicarErrorPlantilla,
   type CuadrillaFila,
@@ -52,7 +54,9 @@ async function leerPlantilla(token: Token, obraId: string): Promise<Plantilla> {
   if (modoEjemplo()) {
     const cuadrillas = memoriaPlantilla.cuadrillas.filter((c) => c.empresa_id === token.empresa_id && c.obra_id === obraId);
     const ids = new Set(cuadrillas.map((c) => c.id));
-    return armarPlantilla(cuadrillas, memoriaPlantilla.trabajadores.filter((t) => t.empresa_id === token.empresa_id && ids.has(t.cuadrilla_id)));
+    const llegadas = new Map(vistaEjemplo().personas.map((p) => [p.trabajador.id, p.llego_en]));
+    const suyos = memoriaPlantilla.trabajadores.filter((t) => t.empresa_id === token.empresa_id && ids.has(t.cuadrilla_id));
+    return armarPlantilla(cuadrillas, suyos.map((t) => ({ ...t, hoy: llegadas.get(t.id) ? { entrada: llegadas.get(t.id)!, salida: null } : null })));
   }
   try {
     const supabase = await crearSupabase();
@@ -64,6 +68,18 @@ async function leerPlantilla(token: Token, obraId: string): Promise<Plantilla> {
       : { data: [], error: null };
     if (trabajadores.error) throw new Error(trabajadores.error.message);
     const filas = (trabajadores.data ?? []) as TrabajadorFila[];
+    if (filas.length) {
+      // Desde hace 25 horas alcanza para todo el día de hoy; cuál es hoy lo decide `asistenciaDeHoy`, con la hora de Chile.
+      const ahora = new Date();
+      const { data, error } = await supabase
+        .from("asistencia")
+        .select("trabajador_id,entrada,salida")
+        .in("trabajador_id", filas.map((t) => t.id))
+        .gte("entrada", new Date(ahora.getTime() - 25 * 3_600_000).toISOString());
+      if (error) console.error("[plantilla] no se pudo leer la asistencia:", error.message);
+      const hoy = asistenciaDeHoy(data ?? [], ahora);
+      for (const t of filas) t.hoy = hoy.get(t.id) ?? null;
+    }
     if (EDITAN_PLANTILLA.includes(token.rol) && filas.length) {
       // Si no se puede leer, la plantilla se muestra igual: solo no se sabe cómo va cada credencial.
       const { data, error } = await supabase.from("credencial").select("trabajador_id,activada_en,codigo_vence").in("trabajador_id", filas.map((t) => t.id));
