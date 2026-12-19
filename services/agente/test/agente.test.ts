@@ -265,9 +265,50 @@ test("cruza la partida con la cuadrilla y exige a alguien disponible", async () 
   }
   // Sin partida no hay con qué cruzar, y sin gente disponible va solo la cuadrilla.
   await pg.query("update public.trabajador set disponible = false where cuadrilla_id = $1", [electrica.cuadrilla_id]);
-  const sola = await usar("proponer_hallazgo", { ...PROPUESTA, ...electrica, codigo_partida: null }, andes);
+  await chatear(base, modeloCon([{ herramienta: "buscar_partidas", entrada: {} }], proponer({ ...electrica, codigo_partida: null }), "listo"), andes, [dice("Enchufe")]);
   await pg.query("update public.trabajador set disponible = true where cuadrilla_id = $1", [electrica.cuadrilla_id]);
-  assert.match(sola, /"trabajador":null/);
+  const [sola] = await hallazgos();
+  assert.deepEqual([sola!.cuadrilla_propuesta_id, sola!.trabajador_propuesto_id], [electrica.cuadrilla_id, null]);
+});
+
+test("entiende a los modelos chicos: números como texto y datos omitidos o vacíos", async () => {
+  const { frase, tipo, prioridad, solucion, codigo_recinto, codigo_partida, cuadrilla_id, trabajador_id } = PROPUESTA;
+  const modelo = modeloCon(
+    [
+      { herramienta: "buscar_recintos", entrada: { texto: "304 baño", nivel: "3" } },
+      { herramienta: "buscar_recintos", entrada: { texto: "304 estar", nivel: "" } },
+      { herramienta: "buscar_partidas", entrada: { texto: "impermeabilizacion" } },
+      { herramienta: "ver_cuadrillas", entrada: { especialidad: "null" } },
+    ],
+    [{ herramienta: "proponer_hallazgo", entrada: { frase, tipo, prioridad, solucion, codigo_recinto, codigo_partida, cuadrilla_id, trabajador_id, foto: "" } }],
+    "listo",
+  );
+  const r = await chatear(base, modelo, andes, [dice(frase)]);
+  assert.doesNotMatch(r.texto, /error/);
+  const visto = JSON.stringify(modelo.doStreamCalls[1]!.prompt);
+  for (const dato of ["D-304-B", "3.2.1", "Cuadrilla Eléctrica"]) assert.ok(visto.includes(dato), dato);
+  assert.equal((await hallazgos()).length, 1);
+});
+
+test("si el modelo llama mal a una herramienta recibe el detalle, y la persona un aviso simple", async () => {
+  const modelo = modeloCon([{ herramienta: "buscar_recintos", entrada: { texto: "304", nivel: "tercero" } }], "listo");
+  const r = await chatear(base, modelo, andes, [dice("Filtración")]);
+  assert.match(JSON.stringify(modelo.doStreamCalls[1]!.prompt), /nivel.*expected number/s);
+  assert.match(r.texto, /va a intentar de nuevo/);
+  assert.doesNotMatch(r.texto, /expected number/);
+});
+
+test("no guarda sin zona ni partida hasta haber visto qué hay en la obra", async () => {
+  const buscar = [
+    { herramienta: "buscar_recintos", entrada: { texto: "" } },
+    { herramienta: "buscar_partidas", entrada: { texto: "" } },
+  ];
+  const apurada = proponer({ codigo_recinto: null, codigo_partida: null });
+  const modelo = modeloCon([...buscar, ...apurada], apurada, "listo");
+  await chatear(base, modelo, andes, [dice("Filtración")]);
+  assert.match(JSON.stringify(modelo.doStreamCalls[1]!.prompt), /Usa primero buscar_recintos y buscar_partidas/);
+  // Después de ver los resultados, sí puede decir que no sabe.
+  assert.deepEqual((await hallazgos()).map((h) => [h.recinto_id, h.partida_id]), [[null, null]]);
 });
 
 test("ofrece primero al trabajador disponible con menos hallazgos abiertos", async () => {

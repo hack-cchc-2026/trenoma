@@ -66,6 +66,10 @@ La foto la sube la app al bucket privado `fotos`. El agente guarda su ruta en `f
 
 La cuadrilla tiene que ser de la especialidad de la partida, y el trabajador, de esa cuadrilla y estar disponible. `ver_cuadrillas` muestra primero a quien tiene menos hallazgos abiertos. Si hay una cuadrilla que sirve o gente disponible, el agente no puede dejarlas vacías. Lo revisa el código antes de guardar, no el modelo.
 
+## Modelos chicos
+
+Las herramientas aceptan números como texto y datos opcionales omitidos. El agente no puede guardar un hallazgo sin zona o sin partida si antes no vio el resultado de buscarlas. Si el modelo llama mal a una herramienta, recibe el detalle para corregirse.
+
 ## Medir si clasifica bien
 
 ```sh

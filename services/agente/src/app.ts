@@ -1,6 +1,6 @@
 import { API, type ErrorApi, type Hallazgo, type Rol, type Token } from "@trenoma/contracts";
 import { ErrorSesion } from "@trenoma/login";
-import { createUIMessageStream, createUIMessageStreamResponse, toUIMessageStream, type LanguageModel, type UIMessage } from "ai";
+import { createUIMessageStream, createUIMessageStreamResponse, InvalidToolInputError, NoSuchToolError, toUIMessageStream, type LanguageModel, type UIMessage } from "ai";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { prepararAgente } from "./agente.ts";
@@ -64,6 +64,11 @@ export function crearApp({ autorizar, base, modelo }: OpcionesApp) {
     });
     const onError = (e: unknown) => {
       if (e instanceof ErrorHerramienta) return e.message;
+      // El SDK le manda el detalle al modelo, que puede corregirse. No es una falla del servicio.
+      if (InvalidToolInputError.isInstance(e) || NoSuchToolError.isInstance(e)) {
+        console.warn(`El modelo llamó mal a ${e.toolName}`);
+        return "El agente usó mal una herramienta y va a intentar de nuevo";
+      }
       console.error(e);
       return "El agente tuvo una falla. Intenta de nuevo";
     };

@@ -1,5 +1,5 @@
 import { EstadoHallazgo, Especialidad, Prioridad, type Hallazgo } from "@trenoma/contracts";
-import { tool } from "ai";
+import { tool, type ModelMessage } from "ai";
 import { z } from "zod";
 import type { Alcance, Base, Consultar } from "./base.ts";
 import { ErrorHerramienta } from "./errores.ts";
@@ -11,12 +11,20 @@ const MAX_FILAS = 50;
 /** Tope de hallazgos por mensaje: un texto malicioso no puede llenar el tablero. */
 const MAX_PROPUESTAS = 3;
 
+/** Los modelos chicos mandan números como texto. Aquí "3" es 3, y lo que no es un número se rechaza. */
+const Entero = z.preprocess((v) => (typeof v === "string" && /^\s*-?\d+\s*$/.test(v) ? Number(v) : v), z.int());
+
+/** Un dato que puede no saberse. Omitirlo, dejarlo vacío o escribir "null" es lo mismo que null. */
+const opcional = <T extends z.ZodType>(esquema: T) =>
+  z.preprocess((v) => (typeof v === "string" && ["", "null"].includes(v.trim()) ? null : v), esquema.nullable()).default(null);
+
 /**
  * Herramientas del agente para una obra y un usuario.
  *
  * Reglas para agregar una:
  * - La entrada es `z.strictObject` y nunca pide empresa, obra ni usuario: salen de `alcance`.
  * - Toda consulta filtra por `empresa_id = $1 and obra_id = $2`, además de las reglas RLS de la base.
+ * - Lo que el modelo puede no saber va con `opcional`, para aceptar a los que omiten esas llaves.
  * - Ninguna aprueba, cambia, cierra ni borra. Eso lo decide una persona en la app.
  * - Las fallas se lanzan como error: si se devuelven, la app las muestra como un paso terminado.
  *
@@ -46,8 +54,8 @@ export function crearHerramientas(
     buscar_recintos: tool({
       description: "Busca recintos del plano de esta obra por código o nombre, para ubicar lo que se reporta.",
       inputSchema: z.strictObject({
-        texto: z.string().describe('Palabras del código o nombre, como "304 baño". Vacío trae todos.'),
-        nivel: z.int().nullable().describe("Número de piso, o null si no se sabe"),
+        texto: z.string().default("").describe('Palabras del código o nombre, como "304 baño". Vacío trae todos.'),
+        nivel: opcional(Entero).describe("Número de piso, o null si no se sabe"),
       }),
       execute: ({ texto, nivel }) =>
         correr(async (consultar) => {
@@ -63,8 +71,8 @@ export function crearHerramientas(
     buscar_partidas: tool({
       description: "Busca partidas del presupuesto de esta obra, para saber a cuál corresponde el trabajo.",
       inputSchema: z.strictObject({
-        texto: z.string().describe("Palabras del código o el nombre. Vacío trae todas."),
-        especialidad: Especialidad.nullable().describe("null para todas"),
+        texto: z.string().default("").describe("Palabras del código o el nombre. Vacío trae todas."),
+        especialidad: opcional(Especialidad).describe("null para todas"),
       }),
       execute: ({ texto, especialidad }) =>
         correr(async (consultar) => {
@@ -81,7 +89,7 @@ export function crearHerramientas(
       description:
         "Lista las cuadrillas de esta obra con sus trabajadores, si están disponibles y cuántos hallazgos abiertos tienen. Primero van los disponibles con menos trabajo.",
       inputSchema: z.strictObject({
-        especialidad: Especialidad.nullable().describe("La de la partida, o null para todas"),
+        especialidad: opcional(Especialidad).describe("La de la partida, o null para todas"),
       }),
       execute: ({ especialidad }) =>
         correr(async (consultar) => {
@@ -109,8 +117,8 @@ export function crearHerramientas(
     ver_hallazgos: tool({
       description: "Lista los últimos hallazgos de esta obra, para no repetir uno que ya está reportado.",
       inputSchema: z.strictObject({
-        codigo_recinto: z.string().nullable().describe("null para toda la obra"),
-        estado: EstadoHallazgo.nullable().describe("null para todos"),
+        codigo_recinto: opcional(z.string()).describe("null para toda la obra"),
+        estado: opcional(EstadoHallazgo).describe("null para todos"),
       }),
       execute: ({ codigo_recinto, estado }) =>
         correr(async (consultar) => {
@@ -131,17 +139,24 @@ export function crearHerramientas(
       description:
         "Guarda el hallazgo como propuesta para que la jefa de obra lo apruebe, cambie o rechace. Úsala una vez por problema, con códigos e ids que hayan devuelto las otras herramientas.",
       inputSchema: z.strictObject({
-        frase: z.string().describe("Copia textual de lo que escribió la persona sobre este problema. Vacío si solo hay foto."),
-        foto: z.int().min(1).nullable().describe("Número de la foto que muestra este problema, o null si no hay"),
+        frase: z.string().default("").describe("Copia textual de lo que escribió la persona sobre este problema. Vacío si solo hay foto."),
+        foto: opcional(Entero).describe("Número de la foto que muestra este problema, o null si no hay"),
         tipo: z.enum(NOMBRES_TIPOS),
-        codigo_recinto: z.string().nullable().describe("null si no se pudo ubicar en el plano"),
-        codigo_partida: z.string().nullable().describe("null si ninguna corresponde"),
+        codigo_recinto: opcional(z.string()).describe("null si no se pudo ubicar en el plano"),
+        codigo_partida: opcional(z.string()).describe("null si ninguna corresponde"),
         prioridad: Prioridad.describe("rojo: hoy, hay riesgo para personas. amarillo: esta semana. verde: leve"),
         solucion: z.string().min(1).max(1000).describe("Qué hacer, en una o dos frases"),
-        cuadrilla_id: z.string().nullable().describe("De la misma especialidad que la partida. null solo si no hay ninguna"),
-        trabajador_id: z.string().nullable().describe("De esa cuadrilla y disponible. null solo si no hay nadie"),
+        cuadrilla_id: opcional(z.string()).describe("De la misma especialidad que la partida. null solo si no hay ninguna"),
+        trabajador_id: opcional(z.string()).describe("De esa cuadrilla y disponible. null solo si no hay nadie"),
       }),
-      execute: async (p) => {
+      execute: async (p, { messages }) => {
+        // Dejar la zona o la partida en null vale después de buscarlas, no en vez de buscarlas.
+        const falta = [
+          p.codigo_recinto === null && !vioResultado(messages, "buscar_recintos") && "buscar_recintos",
+          p.codigo_partida === null && !vioResultado(messages, "buscar_partidas") && "buscar_partidas",
+        ].filter(Boolean);
+        if (falta.length) throw new ErrorHerramienta(`Usa primero ${falta.join(" y ")}, espera el resultado y después guarda el hallazgo`);
+
         if (propuestas >= MAX_PROPUESTAS) throw new ErrorHerramienta(`Máximo ${MAX_PROPUESTAS} hallazgos por mensaje`);
         propuestas++; // Antes de esperar a la base, porque el modelo puede llamar varias veces a la vez.
         const hallazgo = await correr(async (consultar) => {
@@ -246,6 +261,17 @@ export function crearHerramientas(
     return ruta?.startsWith(carpeta) && /^[\w-]+\.(jpg|png|webp)$/.test(ruta.slice(carpeta.length)) ? ruta : null;
   }
 }
+
+/**
+ * El modelo ya recibió lo que devolvió esa herramienta. No basta con que haya terminado: si la llamó
+ * junto con la propuesta, escribió la propuesta sin ver el resultado.
+ */
+const vioResultado = (mensajes: ModelMessage[], herramienta: string): boolean =>
+  mensajes.some(
+    (m) =>
+      m.role === "tool" &&
+      m.content.some((c) => c.type === "tool-result" && c.toolName === herramienta && !c.output.type.startsWith("error")),
+  );
 
 const normalizar = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
 

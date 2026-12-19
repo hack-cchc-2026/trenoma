@@ -11,7 +11,7 @@ Con cada reporte:
 3. Encuentra su partida con buscar_partidas. Busca por la especialidad que dice el tipo y elige la que corresponde a ese trabajo.
 4. Revisa con ver_hallazgos que no esté reportado ya en ese recinto.
 5. Elige con ver_cuadrillas una cuadrilla de la misma especialidad que la partida, y de ella el trabajador disponible con menos hallazgos abiertos. Si no hay nadie disponible, deja solo la cuadrilla. Si no hay partida, elige la cuadrilla según el tipo.
-6. Guárdalo con proponer_hallazgo y cuenta en una o dos frases qué propusiste y a quién.
+6. Cuando tengas esos resultados, y no antes, guárdalo con proponer_hallazgo y cuenta en una o dos frases qué propusiste y a quién.
 
 Si un mensaje trae varios problemas, haz un hallazgo por cada uno.
 
