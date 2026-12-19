@@ -48,7 +48,7 @@ export const destructivo = "#b42318";
 
 /** Capas del plano multicapa (2D y 3D). */
 export const capa = {
-  arquitectura: "#0a0a0a",
+  arquitectura: "#8f8f8f",
   estructura: "#737373",
   electrica: "#7c4ddb",
   sanitaria: "#0b8aa0",

@@ -100,7 +100,7 @@ export function PlanoSvg({ plano, nivel, capas, conAbajo = true, marcadores, sem
             data-recinto={r.codigo}
             points={puntosSvg(r.poligono, ESCALA)}
             fill={p ? semaforo[p].suave : color.recinto}
-            stroke={p ? semaforo[p].fill : color.arquitectura}
+            stroke={p ? semaforo[p].fill : neutro.tinta}
             strokeWidth={p ? 2 : 1}
             strokeOpacity={p ? 1 : 0.45}
           >
@@ -145,7 +145,7 @@ export function PlanoSvg({ plano, nivel, capas, conAbajo = true, marcadores, sem
       {/* Rótulos encima de las capas, con halo para leerse sobre cañerías y cables. */}
       <g data-capa="rotulos" pointerEvents="none" fontFamily={MONO} textAnchor="middle">
         {zonas.map(({ r, p, c, fuente, cabeCodigo, nombre, cabeNombre, cabeM2, dy }) => {
-          const tinta = p ? semaforo[p].tinta : color.arquitectura;
+          const tinta = p ? semaforo[p].tinta : neutro.tinta;
           const halo = { stroke: p ? semaforo[p].suave : color.recinto, strokeWidth: 3.5, paintOrder: "stroke" as const, strokeLinejoin: "round" as const };
           return (
             <g key={r.id} fill={tinta}>

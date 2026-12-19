@@ -119,7 +119,7 @@ Si un componente de shadcn/ui hace falta (Dialog, Sheet, Tabs, Select, Toast…)
 
 ## 4. Plano 2D y 3D
 
-- **Lienzo 2D:** SVG sobre `fondo-plano`. Recintos con relleno `capa.recinto` y trazo `capa.arquitectura` 1.5 px; nombre del recinto en `JetBrains Mono` 11 px color `capa.arquitectura`.
+- **Lienzo 2D:** SVG sobre `fondo-plano`. Recintos con relleno `capa.recinto` y trazo `neutro.tinta` 1.5 px; nombre del recinto en `JetBrains Mono` 11 px color `neutro.tinta`. Muros interiores (`capa.arquitectura`) en gris claro y exteriores (`capa.estructura`) en gris más oscuro y más gruesos.
 - **Instalaciones:** sanitaria trazo discontinuo `6 4`, eléctrica punteado `2 4`, clima continuo. Cada una con su color de capa.
 - **Hallazgos en el plano:** misma forma del semáforo (octágono / triángulo / círculo) dentro de un círculo blanco con borde del color. Nunca un pin genérico.
 - **Controles:** `PanelFlotante` arriba a la izquierda con `VistaSelector` + `CapaToggle`; leyenda del semáforo y escala abajo a la derecha.

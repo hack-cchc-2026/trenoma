@@ -350,8 +350,8 @@ function PlanoDemo() {
         {capas.arquitectura &&
           recintos.map((r) => (
             <g key={r.id}>
-              <rect x={r.x} y={r.y} width={r.w} height={r.h} fill={capa.recinto} stroke={capa.arquitectura} strokeWidth={1.5} />
-              <text x={r.x + 8} y={r.y + 18} fontSize={11} fontFamily="JetBrains Mono Variable" fill={capa.arquitectura}>
+              <rect x={r.x} y={r.y} width={r.w} height={r.h} fill={capa.recinto} stroke={neutro.tinta} strokeWidth={1.5} />
+              <text x={r.x + 8} y={r.y + 18} fontSize={11} fontFamily="JetBrains Mono Variable" fill={neutro.tinta}>
                 {r.id}
               </text>
             </g>
