@@ -1,0 +1,119 @@
+# Demo final · 5 minutos
+
+Unos 5 minutos de presentación y 3 de preguntas. Pocas láminas y el resto, demo en vivo. Este documento reemplaza el orden de [guion-demo.md](guion-demo.md), que sigue sirviendo para el detalle de cada pantalla, el plan B y las preguntas.
+
+Todo lo que se muestra es ficticio: empresa, obra, personas, RUT y celulares.
+
+## La idea en una frase
+
+> **Lo que el capataz ve, la jefa de obra lo resuelve hoy.**
+
+Lo que tiene que quedar: el agente **trabaja solo y en ciclos** (mira la obra, decide, avisa, insiste y reasigna), pero **la jefa de obra tiene el control**: fija cuánto decide solo, aprueba lo rojo y todo queda registrado.
+
+## Palabras clave
+
+Para las láminas y para decirlas en voz alta. Cada una se puede ver en pantalla o encontrar en el repo.
+
+| Palabra | Dónde se ve |
+|---|---|
+| **De una foto a un trabajo asignado** | Reportar → tarjeta → WhatsApp del trabajador |
+| **Agente autónomo e iterativo** | Despierta solo cada minuto y con cada novedad: `services/agente/src/vivo/motor.ts` |
+| **Elige a la persona del día** | Solo entre quienes marcaron llegada, de la especialidad, con menos carga. Explica por qué |
+| **La jefa decide cuánto decide el agente** | «Solo propone», «Pregunta todo» o «Según el color» en Reportar |
+| **Nunca aprueba un rojo** | Lo impide el código y lo impide la base de datos |
+| **Registro que no se borra** | Pantalla Registro |
+| **Cada empresa ve solo lo suyo** | RLS por empresa, probado en la base real |
+| **Parte con una planilla, sin BIM** | Proyectos: planilla de recintos, IFC o CAD |
+
+## Láminas
+
+Unas 3 o 4. Poco texto, una cifra grande por lámina.
+
+### 1 · El problema (20 s)
+
+- Cifra grande: **15,9 %** de desviación de plazo promedio.
+- Debajo, chico: *Índice de Productividad Laboral de la Construcción 2025, CChC y CDT. 74 proyectos de 25 empresas. Productividad promedio de 0,26 m² por persona-día.*
+- Una línea: *El mismo estudio encontró problemas en la calidad y disponibilidad de los datos de obra.*
+- Quién y qué hace hoy: *El capataz ve el problema y avisa como puede: WhatsApp, de palabra, papel. A la jefa le llega tarde, sin ubicación y sin prioridad.*
+
+No decir que MODUAR baja el 15,9 %: no lo medimos. Sí se puede decir que ataca una de sus causas, los avisos que llegan tarde y desordenados.
+
+### 2 · Qué hace MODUAR (20 s)
+
+- La frase: **Lo que el capataz ve, la jefa de obra lo resuelve hoy.**
+- El flujo de una tarea, en una fila de 5 pasos (no un diagrama de cajas):
+  `Foto y frase` → `El agente ubica, prioriza y elige a quien está en la obra` → `La jefa aprueba o el agente asigna solo, según el color` → `El trabajador recibe el encargo por WhatsApp` → `Todo queda en el registro`
+- Dos columnas pequeñas: **Hace solo** (ubicar, clasificar, priorizar, elegir persona, avisar, insistir, reasignar) · **Necesita a la jefa** (aprobar lo rojo, cerrar un trabajo, pausar).
+
+→ **Demo en vivo** (3 min 15 s).
+
+### 3 · El agente por dentro (30 s, después de la demo)
+
+- El ciclo, dibujado como círculo: **despierta → mira la obra → decide → avisa → espera → insiste o reasigna**.
+- Tres límites, cada uno con su "lo fija el código, no el modelo": los riesgos de caída y eléctricos son siempre rojos · nunca aprueba un rojo ni cierra un trabajo · la empresa sale de la sesión, no del mensaje.
+- Una línea de cómo se construyó: *Modelo con visión y herramientas (Gemini 3.5 Flash Lite), Postgres con reglas por empresa, WhatsApp por la API oficial. 500 pruebas automáticas.*
+
+### 4 · Hoy y el siguiente paso (15 s, opcional)
+
+- **Hoy:** funciona con una planilla de recintos (o IFC o CAD), la web y WhatsApp, en una obra ficticia.
+- **Siguiente paso:** una obra real en marcha y medir cuánto baja el tiempo entre el aviso y el trabajo asignado.
+- Contexto, si cabe: *Adopción BIM regular en Chile: 46 % en 2025.* Por eso partimos sin BIM. (Confirmar la fuente exacta antes de ponerla.)
+- Equipo: Basti, Eliezer, Miguel.
+
+## Guion
+
+| Tiempo | Pantalla | Quién | Qué pasa |
+|---|---|---|---|
+| 0:00 a 0:40 | Láminas 1 y 2 | Narra | El problema y la frase |
+| 0:40 a 1:00 | Celular, Reportar | Capataz | Foto de la baranda y «Falta la baranda en el pasillo P-201, al lado de la escalera. Está pasando gente.» |
+| 1:00 a 1:35 | Celular | Narra | Se ven las herramientas del agente y la tarjeta: rojo, P-201, obra gruesa, **J. Reyes**. «Eligió a J. Reyes porque está en la obra y es de obra gruesa. H. Paredes no ha llegado.» |
+| 1:35 a 2:00 | Notebook, Plano | Jefa | El hallazgo en su recinto, 2D y 3D, y la lista del día |
+| 2:00 a 2:40 | Celular de la jefa (WhatsApp) | Jefa | Llega el mensaje del agente: «Propongo a J. Reyes… Ya le pedí lo primero: cerrar el paso. Responde OK H-003». La jefa responde **OK H-003** |
+| 2:40 a 3:10 | Celular de J. Reyes (WhatsApp) | Trabajador | Le llega el encargo. Responde **1** (voy). En el notebook, el panel junto al chat se actualiza solo |
+| 3:10 a 3:40 | Notebook | Narra | «No le avisamos a nadie: el agente despierta solo, revisa la obra y avisa. Si J. Reyes no responde en 5 minutos, le insiste; si sigue sin responder, busca a otra persona y le avisa a la jefa.» |
+| 3:40 a 3:55 | Notebook, Registro | Narra | Todo queda escrito: quién, qué, cuándo y por qué. Botón de pausa |
+| 3:55 a 4:40 | Láminas 3 y 4 | Narra | El agente por dentro, límites y siguiente paso |
+| 4:40 a 5:00 | Plano | Narra | Cierre con la frase |
+
+Si WhatsApp no está disponible, de 2:00 a 3:10 se muestra lo mismo en el notebook: en `Aprobar` la jefa aprueba el rojo, y en el panel junto al chat de `Reportar` se ven el encargo de J. Reyes y el estado de cada mensaje. Narra dice «esto mismo le llega por WhatsApp» solo si está probado ese día.
+
+## Roles (sugerencia)
+
+| Rol | Quién | Por qué | Equipo |
+|---|---|---|---|
+| **Narra** | Eliezer | Lleva el tiempo y responde las preguntas de seguridad y separación entre empresas | Clicker o teclado de las láminas |
+| **Jefa de obra** | Miguel | Conoce el agente, la autonomía y Aprobar; responde las preguntas del agente | Notebook proyectado y su celular con WhatsApp |
+| **Capataz y trabajador** | Basti | Hace el reporte y muestra el plano en 3D; responde las preguntas del plano | Celular proyectado (espejo) y un segundo celular como J. Reyes |
+
+Cada uno ensaya su parte y la de otro, por si alguien falta.
+
+## Preparar la demo
+
+La base de la demo se crea **la misma mañana** con [`datos/demo/demo-limpia.sql`](../datos/demo/demo-limpia.sql). Para ensayar esta noche, se corre otra vez con otro nombre: cada vez crea una empresa nueva y limpia.
+
+1. **Crear la empresa.** En Supabase → SQL Editor, pegar `datos/demo/demo-limpia.sql`. En la última línea poner el nombre (por ejemplo `'Constructora Los Andes'`) y el celular de quien hará de J. Reyes (`'+56 9 1234 5678'`). Correr y copiar el resultado.
+2. **Cuentas.** Abrir `https://moduar.sktrive.cl` + el enlace de la jefa (Carla Muñoz) en el notebook y crear la cuenta. Lo mismo con el del capataz (Pedro Soto) en el celular.
+3. **Plano.** Con la sesión de Carla, en **Proyectos**, abrir Edificio Los Aromos y subir [`datos/planilla-los-aromos.csv`](../datos/planilla-los-aromos.csv). Revisar en Plano que se vean los 2 pisos.
+4. **Modelo de IA.** Con la sesión de Carla, en **Ajustes → Modelo de IA**: proveedor compatible con OpenAI o Gateway, modelo `gemini-3.5-flash-lite`, la llave, **Probar conexión** y **Guardar**. El modelo es de cada empresa: hay que hacerlo en cada empresa nueva.
+5. **WhatsApp de la jefa.** En **Ajustes → WhatsApp**, Carla registra su celular.
+6. **Número de Kapso.** En Coolify, `KAPSO_NUMEROS` con la línea que dio el paso 1 y redesplegar el puente. Quien hará de J. Reyes y Carla le escriben «hola» al número para abrir la ventana de 24 horas.
+7. **Autonomía.** En **Reportar**, «Cuánto decide solo» en **Según el color**. Para la baranda (roja), el agente pide proteger la zona y le pregunta a la jefa por la reparación.
+8. **Medir.** Un reporte de prueba en otro recinto libre (el baño del D-204), con reloj: de Enviar a la tarjeta, y de la tarjeta al WhatsApp de la jefa. Anotar los tiempos.
+
+**Diez minutos antes:** celulares cargados y sin notificaciones, sesiones abiertas (Pedro en Reportar, Carla en Plano), P-201 sin hallazgos abiertos, agente activo y Probar conexión una vez.
+
+## Video de respaldo
+
+La idea es no usarlo, pero grabarlo da tranquilidad y sirve si el jurado revisa el repo después.
+
+- **Qué grabar:** el mismo recorrido de la demo, de corrido, en una empresa de ensayo: reporte, tarjeta, plano, WhatsApp de la jefa y del trabajador, registro. Entre 60 y 90 segundos.
+- **Cómo:** pantalla del notebook con OBS (o `wf-recorder` en Linux) y el celular en espejo con `scrcpy`, los dos en la misma escena. Sin voz; textos cortos sobreimpresos («El agente eligió a J. Reyes: está en la obra»).
+- **Cuándo:** esta noche, después del segundo ensayo, cuando todo haya salido bien una vez.
+- **Dónde:** guardado en el notebook y en un pendrive, no solo en la nube. Opcional: subirlo sin listar y enlazarlo desde el README.
+
+## Qué no decir
+
+- Que MODUAR baja la desviación de plazo o cuánto ahorra: no está medido.
+- Que funciona en una obra real o con datos reales: todo es ficticio.
+- Que el agente aprueba o cierra trabajos: nunca lo hace.
+- Que WhatsApp funciona, si ese día no se probó con el número de la demo.

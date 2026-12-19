@@ -136,7 +136,7 @@ node docs/pruebas/foto-al-plano.ts   # foto → agente → hallazgo en el plano,
 - La confirmación de correo de Supabase está apagada durante el hackathon.
 - El servicio de plano guarda los planos en una carpeta del servidor, no en la base. El plano generado es una propuesta que debe validar un profesional.
 - Nginx atiende por HTTP; en el servidor el HTTPS lo pone Coolify.
-- **Licencias:** el lector de DWG de `services/plano` usa LibreDWG en WebAssembly (`@mlightcad/libredwg-web`), con licencia **GPL-3.0**. El repo todavía no tiene archivo de licencia; el equipo debe decidirla antes de publicar o reutilizar el código, considerando esa dependencia.
+- **Licencia:** el repo es **GPL-3.0** ([LICENSE](LICENSE)), porque el lector de DWG de `services/plano` usa LibreDWG en WebAssembly (`@mlightcad/libredwg-web`), que es GPL-3.0.
 
 Más detalle en [docs/arquitectura.md](docs/arquitectura.md#límites-de-hoy).
 
@@ -160,6 +160,15 @@ Más detalle en [docs/arquitectura.md](docs/arquitectura.md#límites-de-hoy).
 - **Servicios externos:** Supabase (Postgres, Auth y Storage), el proveedor de IA que elija cada empresa (en el sitio, Gemini u OpenRouter), Kapso y Baileys para WhatsApp, y un VPS propio con Coolify para el despliegue.
 - **Para construirlo:** cada integrante trabajó con un agente de código (Claude Code), coordinados por [AVANCE.md](AVANCE.md) y las reglas de [CLAUDE.md](CLAUDE.md). Los commits hechos por agentes quedan a su nombre en el historial.
 
+## Datos ficticios
+
+Todos los datos del repo y del sitio son inventados: empresas (marcadas «ficticia»), obras, personas, RUT, celulares, correos, hallazgos y fotos. Ninguno viene de una obra real.
+
+- Los RUT tienen dígito verificador válido para pasar la validación de la web, pero no corresponden a nadie.
+- Los celulares del seed son `+56 9 0000 00xx`, que no existen. En la demo, los únicos celulares reales son los del equipo, cargados a mano el mismo día y fuera del repo.
+- Las fotos de prueba no muestran caras, patentes ni nombres.
+- Las cifras de la presentación vienen de estudios públicos y se citan con su fuente; MODUAR no se ha medido en una obra real.
+
 ## Trabajo previo declarado
 
 Llegamos sin código. Antes del evento solo definimos la idea y el plan de trabajo por etapas. Todo el código del repo se escribió durante la hackathon. Los datos de obras, empresas y personas son ficticios.
@@ -172,5 +181,6 @@ Llegamos sin código. Antes del evento solo definimos la idea y el plan de traba
 
 ## Demo
 
-- Guion de 3 minutos, plan B y preguntas del jurado: [docs/guion-demo.md](docs/guion-demo.md).
-- Video de respaldo y diapositivas: pendientes (tareas 3.9 y 4.1 en [AVANCE.md](AVANCE.md)).
+- Demo final de 5 minutos (láminas, guion, roles, preparación y video): [docs/demo-final.md](docs/demo-final.md).
+- Detalle de cada pantalla, plan B y preguntas del jurado: [docs/guion-demo.md](docs/guion-demo.md).
+- Base limpia para cada ensayo y para la demo: [`datos/demo/demo-limpia.sql`](datos/demo/demo-limpia.sql).

@@ -11,6 +11,7 @@ Datos de partida, siempre ficticios: 2 empresas con un proyecto y una obra (cons
 | `casa-fzk.sql` | Proyecto y obra Casa FZK con partidas, cuadrillas y recintos. Va aparte del seed, se carga después: `psql "$DATABASE_URL" -f datos/casa-fzk.sql` |
 | `demo/obra-en-marcha.sql` | Una obra en marcha: 16 hallazgos de Los Aromos en todos los estados, con sus decisiones y registro, y 2 de El Roble. Aparte del seed |
 | `demo/refrescar-fechas.sql` | Corre las fechas de la obra en marcha a "ahora" (H-014 de hace 35 min, H-010 por vencer). Se corre la mañana de la demo |
+| `demo/demo-limpia.sql` | Crea una empresa ficticia nueva y limpia para un ensayo o la demo: Los Aromos con su gente, asistencia de hoy, 2 hallazgos cerrados e invitaciones para la jefa y el capataz. Cada vez crea otra. Pasos en `docs/demo-final.md` |
 
 - **Los Aromos** usa las mismas personas, recintos y partidas que `@trenoma/contracts/ejemplos`.
 - **El Roble** sirve para probar el aislamiento: repite a propósito el código de partida `3.2.1` y la "Cuadrilla Terminaciones". Si el agente los mezcla, se nota.
