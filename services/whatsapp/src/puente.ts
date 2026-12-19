@@ -33,6 +33,10 @@ export interface OpcionesPuente {
   pedir?: Pedir;
   /** Espera para juntar la foto y la frase que llegan en mensajes separados. */
   esperaMs?: number;
+  /** Cada cuánto se repite "escribiendo…" mientras piensa el agente (WhatsApp lo apaga solo a los ~25 s). */
+  latidoMs?: number;
+  /** Si el agente pasa de este rato, se avisa una vez que se está revisando. */
+  avisoMs?: number;
   ahora?: () => number;
 }
 
@@ -61,6 +65,7 @@ export const TEXTOS = {
   pausa: "El agente está en pausa en esta obra. Avísale directo a la jefa de obra.",
   sinPermiso: "Tu usuario no puede reportar con el agente. Habla con la jefa de obra.",
   falla: "El agente no pudo responder ahora. Intenta de nuevo en un rato.",
+  revisando: "Lo estoy revisando. Te respondo en un rato, no hace falta que lo mandes de nuevo.",
 } as const;
 
 // Como en la app: color, forma y palabra (octágono, triángulo, círculo).
@@ -151,6 +156,8 @@ interface Estado {
 export function crearPuente(opciones: OpcionesPuente) {
   const { buscar, supabase, enviar } = opciones;
   const esperaMs = opciones.esperaMs ?? 2500;
+  const latidoMs = opciones.latidoMs ?? 20_000;
+  const avisoMs = opciones.avisoMs ?? 12_000;
   const ahora = opciones.ahora ?? Date.now;
   const estados = new Map<string, Estado>();
   const avisados = new Map<string, number>();
@@ -247,8 +254,18 @@ export function crearPuente(opciones: OpcionesPuente) {
     };
     const historial = podar([...estado.mensajes, mensaje]);
 
-    await opciones.escribiendo?.(telefono, true).catch(() => {});
-    const r = await hablarConAgente({ url: opciones.agenteUrl, jwt: sesion.jwt, obra_id, mensajes: historial, pedir: opciones.pedir });
+    // Hasta 2 minutos pensando: "escribiendo…" se repite y, si demora, un aviso corto para que no reenvíe.
+    const escribir = () => opciones.escribiendo?.(telefono, true).catch(() => {});
+    await escribir();
+    const latido = setInterval(escribir, latidoMs);
+    const aviso = setTimeout(() => void responder(telefono, TEXTOS.revisando), avisoMs);
+    let r: RespuestaAgente;
+    try {
+      r = await hablarConAgente({ url: opciones.agenteUrl, jwt: sesion.jwt, obra_id, mensajes: historial, pedir: opciones.pedir });
+    } finally {
+      clearInterval(latido);
+      clearTimeout(aviso);
+    }
     await opciones.escribiendo?.(telefono, false).catch(() => {});
 
     if (!r.ok) {

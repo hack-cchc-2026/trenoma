@@ -333,3 +333,29 @@ test("si el agente se demora y nadie escribe más, avisa una vez y retoma lo dic
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(enviados.length, 3);
 });
+
+test("si el agente demora, repite escribiendo y avisa una sola vez que lo está revisando", async () => {
+  const escribiendo: boolean[] = [];
+  const enviados: string[] = [];
+  const puente = crearPuente({
+    empresa_id: andes.token.empresa_id,
+    buscar,
+    supabase: supabaseFalso().supabase,
+    agenteUrl: "http://agente",
+    esperaMs: 5,
+    latidoMs: 20,
+    avisoMs: 30,
+    enviar: async (_t, texto) => void enviados.push(texto),
+    escribiendo: async (_t, activo) => void escribiendo.push(activo),
+    pedir: async () => {
+      await new Promise((r) => setTimeout(r, 110));
+      return new Response(`data: ${JSON.stringify({ type: "text-delta", id: "1", delta: "Listo" })}\n\ndata: ${JSON.stringify({ type: "text-end", id: "1" })}\n\ndata: [DONE]\n\n`, {
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    },
+  });
+  await puente.recibir({ telefono: PEDRO, texto: "Pasillo principal", foto: null, otro: null });
+  await puente.terminar();
+  assert.ok(escribiendo.filter(Boolean).length >= 3, `escribiendo se repite (${escribiendo.length})`);
+  assert.deepEqual(enviados, [TEXTOS.revisando, "Listo"]);
+});
