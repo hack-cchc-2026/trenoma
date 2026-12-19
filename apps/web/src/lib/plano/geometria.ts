@@ -5,7 +5,7 @@
 import type { CapaPlanoId, ElementoPlano, Hallazgo, Nivel, Plano, Prioridad, Punto, Recinto } from "@trenoma/contracts";
 
 /** Orden en que se dibujan las capas: lo de abajo primero. */
-export const ORDEN_CAPAS: CapaPlanoId[] = ["arquitectura", "estructura", "sanitaria", "clima", "electrica"];
+export const ORDEN_CAPAS: CapaPlanoId[] = ["arquitectura", "estructura", "sanitaria", "gas", "clima", "electrica"];
 
 /** Estados que siguen abiertos y se ven en el plano. Rechazado y cerrado no se dibujan. */
 export const ESTADOS_ABIERTOS: ReadonlySet<Hallazgo["estado"]> = new Set(["propuesto", "aprobado", "modificado"]);
@@ -94,7 +94,7 @@ export function elementosDelNivel(plano: Plano, capa: CapaPlanoId, nivel: number
 }
 
 export function contarElementos(plano: Plano, nivel: number): Record<CapaPlanoId, number> {
-  const cuenta = { arquitectura: 0, estructura: 0, electrica: 0, sanitaria: 0, clima: 0 };
+  const cuenta = { arquitectura: 0, estructura: 0, electrica: 0, sanitaria: 0, clima: 0, gas: 0 };
   for (const c of plano.capas) cuenta[c.id] += c.elementos.filter((e) => e.nivel === nivel).length;
   return cuenta;
 }

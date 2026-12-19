@@ -368,7 +368,7 @@ async function main() {
     revisar(otra instanceof ErrorPlano && otra.codigo === "no_existe", "la otra empresa no ve la casa", String(otra));
 
     paso("5. Cada hallazgo en su piso del plano, en 2D y 3D");
-    const capas = { arquitectura: true, estructura: true, electrica: true, sanitaria: true, clima: true, hallazgos: true };
+    const capas = { arquitectura: true, estructura: true, electrica: true, sanitaria: true, clima: true, gas: true, hallazgos: true };
     for (const h of [filtracionCambiada, cableAprobado]) {
       const nivel = h.zona!.nivel;
       const { marcadores } = hallazgosDelNivel(elPlano, hallazgos, nivel);

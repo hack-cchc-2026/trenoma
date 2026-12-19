@@ -2,6 +2,7 @@ export * from "./comun.ts";
 export * from "./obra.ts";
 export * from "./plano.ts";
 export * from "./cad.ts";
+export * from "./instalaciones.ts";
 export * from "./hallazgo.ts";
 export * from "./registro.ts";
 export * from "./token.ts";

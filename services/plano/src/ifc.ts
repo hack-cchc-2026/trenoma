@@ -12,7 +12,7 @@
  * leer no detiene la lectura: queda en `avisos`.
  */
 import { inflateRawSync } from "node:zlib";
-import type { CapaPlanoId } from "@trenoma/contracts";
+import { esEspecialidad, TIPO_GENERICO, tipoInstalacion, type CapaPlanoId, type FormaInstalacion } from "@trenoma/contracts";
 import * as W from "web-ifc";
 import { deducirRecintos } from "./recintos-muros.ts";
 
@@ -46,6 +46,8 @@ export interface EspacioModelo {
 
 export interface ElementoModelo {
   capa: CapaPlanoId;
+  /** 3.25 · Qué es, en instalaciones: «Luminaria», «WC», «Agua fría»… (ver `tipoDeIfc`). */
+  tipo?: string;
   piso: number;
   forma: "poligono" | "linea";
   puntos: P2[];
@@ -304,14 +306,91 @@ const tipos = (...nombres: string[]) => nombres.map((n) => (W as unknown as Reco
 const MUROS = tipos("IFCWALL", "IFCWALLSTANDARDCASE", "IFCWALLELEMENTEDCASE", "IFCCURTAINWALL");
 const PILARES = tipos("IFCCOLUMN", "IFCCOLUMNSTANDARDCASE");
 const POR_CAPA: [CapaPlanoId, number[]][] = [
-  ["sanitaria", tipos("IFCPIPESEGMENT", "IFCPIPEFITTING", "IFCSANITARYTERMINAL", "IFCWASTETERMINAL", "IFCFIRESUPPRESSIONTERMINAL", "IFCTANK", "IFCPUMP")],
-  ["clima", tipos("IFCDUCTSEGMENT", "IFCDUCTFITTING", "IFCAIRTERMINAL", "IFCSPACEHEATER", "IFCUNITARYEQUIPMENT", "IFCFAN", "IFCBOILER", "IFCCHILLER")],
-  ["electrica", tipos("IFCCABLESEGMENT", "IFCCABLECARRIERSEGMENT", "IFCCABLEFITTING", "IFCCABLECARRIERFITTING", "IFCLIGHTFIXTURE", "IFCOUTLET", "IFCSWITCHINGDEVICE", "IFCELECTRICDISTRIBUTIONBOARD", "IFCELECTRICAPPLIANCE", "IFCPROTECTIVEDEVICE", "IFCELECTRICDISTRIBUTIONPOINT", "IFCJUNCTIONBOX")],
+  ["gas", tipos("IFCBURNER")],
+  ["sanitaria", tipos("IFCPIPESEGMENT", "IFCPIPEFITTING", "IFCSANITARYTERMINAL", "IFCWASTETERMINAL", "IFCFIRESUPPRESSIONTERMINAL", "IFCTANK", "IFCPUMP", "IFCVALVE", "IFCFLOWMETER", "IFCINTERCEPTOR", "IFCSTACKTERMINAL")],
+  ["clima", tipos("IFCDUCTSEGMENT", "IFCDUCTFITTING", "IFCAIRTERMINAL", "IFCSPACEHEATER", "IFCUNITARYEQUIPMENT", "IFCFAN", "IFCBOILER", "IFCCHILLER", "IFCDAMPER", "IFCCOIL", "IFCAIRTOAIRHEATRECOVERY", "IFCCOOLINGTOWER", "IFCCONDENSER", "IFCEVAPORATIVECOOLER", "IFCHUMIDIFIER", "IFCCOMPRESSOR", "IFCDUCTSILENCER")],
+  ["electrica", tipos("IFCCABLESEGMENT", "IFCCABLECARRIERSEGMENT", "IFCCABLEFITTING", "IFCCABLECARRIERFITTING", "IFCLIGHTFIXTURE", "IFCLAMP", "IFCOUTLET", "IFCSWITCHINGDEVICE", "IFCELECTRICDISTRIBUTIONBOARD", "IFCELECTRICAPPLIANCE", "IFCPROTECTIVEDEVICE", "IFCELECTRICDISTRIBUTIONPOINT", "IFCJUNCTIONBOX", "IFCTRANSFORMER", "IFCELECTRICGENERATOR", "IFCELECTRICMOTOR", "IFCSOLARDEVICE", "IFCAUDIOVISUALAPPLIANCE", "IFCCOMMUNICATIONSAPPLIANCE", "IFCALARM")],
 ];
+
+/**
+ * 3.25 · Tipo fijo por clase IFC, cuando la clase ya lo dice todo. Las demás (cañerías, ductos, artefactos
+ * sanitarios, clases genéricas de IFC 2x3) se miran por su sistema, su PredefinedType y su nombre.
+ */
+const TIPO_CLASE: Record<string, string> = {
+  IFCLIGHTFIXTURE: "Luminaria",
+  IFCLAMP: "Luminaria",
+  IFCOUTLET: "Enchufe",
+  IFCSWITCHINGDEVICE: "Interruptor",
+  IFCELECTRICDISTRIBUTIONBOARD: "Tablero eléctrico",
+  IFCELECTRICDISTRIBUTIONPOINT: "Tablero eléctrico",
+  IFCPROTECTIVEDEVICE: "Tablero eléctrico",
+  IFCJUNCTIONBOX: "Caja de derivación",
+  IFCCABLECARRIERSEGMENT: "Canalización",
+  IFCCABLECARRIERFITTING: "Canalización",
+  IFCAUDIOVISUALAPPLIANCE: "Punto de corrientes débiles",
+  IFCCOMMUNICATIONSAPPLIANCE: "Punto de corrientes débiles",
+  IFCALARM: "Punto de corrientes débiles",
+  IFCWASTETERMINAL: "Pileta o sumidero",
+  IFCFIRESUPPRESSIONTERMINAL: "Red contra incendio",
+  IFCVALVE: "Llave de paso",
+  IFCFLOWMETER: "Medidor de agua",
+  IFCAIRTERMINAL: "Rejilla o difusor",
+  IFCSPACEHEATER: "Calefactor",
+  IFCBOILER: "Calefactor",
+  IFCUNITARYEQUIPMENT: "Equipo de aire acondicionado",
+  IFCCHILLER: "Equipo de aire acondicionado",
+  IFCCONDENSER: "Equipo de aire acondicionado",
+  IFCFAN: "Ventilador",
+  IFCBURNER: "Artefacto a gas",
+};
+/** 3.25 · Clases que en un sistema de gas tienen otro nombre. */
+const TIPO_GAS: Record<string, string> = {
+  IFCVALVE: "Llave de gas",
+  IFCFLOWMETER: "Medidor de gas",
+  IFCBURNER: "Artefacto a gas",
+  IFCTANK: "Cilindro o estanque de gas",
+};
+/** PredefinedType de artefactos sanitarios (IfcSanitaryTerminal). */
+const ARTEFACTO: Record<string, string> = {
+  TOILETPAN: "WC",
+  CISTERN: "WC",
+  WCSEAT: "WC",
+  WASHHANDBASIN: "Lavamanos",
+  SINK: "Lavaplatos",
+  SHOWER: "Ducha",
+  BATH: "Tina",
+  BIDET: "Bidé",
+  URINAL: "Urinario",
+};
+/** PredefinedType de sistemas IFC4 (IfcDistributionSystem) en palabras que entiende `tipoInstalacion`. */
+const SISTEMA: Record<string, string> = {
+  DOMESTICCOLDWATER: "agua fria",
+  DOMESTICHOTWATER: "agua caliente",
+  SEWAGE: "alcantarillado",
+  WASTEWATER: "alcantarillado",
+  DRAINAGE: "alcantarillado",
+  RAINWATER: "aguas lluvia",
+  STORMWATER: "aguas lluvia",
+  GAS: "gas",
+  FUEL: "gas",
+  FIREPROTECTION: "incendio",
+  EXHAUST: "extraccion",
+  KITCHENEXHAUST: "extraccion",
+  VENTILATION: "ducto",
+  AIRCONDITIONING: "aire acondicionado",
+  HEATING: "calefaccion",
+  LIGHTING: "alumbrado",
+  DATA: "datos",
+  COMMUNICATION: "datos",
+  TELEPHONE: "datos",
+  TV: "datos",
+  SECURITY: "alarma",
+};
 /** IFC 2x3 usa clases genéricas: se clasifican por el nombre del elemento o de su tipo. */
 const GENERICOS = tipos("IFCFLOWSEGMENT", "IFCFLOWFITTING", "IFCFLOWTERMINAL", "IFCFLOWCONTROLLER", "IFCDISTRIBUTIONFLOWELEMENT");
 const SEGMENTOS = new Set(tipos("IFCPIPESEGMENT", "IFCDUCTSEGMENT", "IFCCABLESEGMENT", "IFCCABLECARRIERSEGMENT", "IFCFLOWSEGMENT"));
 const PALABRAS: [CapaPlanoId, RegExp][] = [
+  ["gas", /(^|[^a-z])(gas|glp|lpg)([^a-z]|$)|erdgas|propan/i],
   ["electrica", /cable|kabel|elec|elek|luz|light|lamp|leucht|enchuf|outlet|steck|tablero|switch|protective|junction|lumin/i],
   ["clima", /duct|ducto|luft|air|aire|hvac|clima|vent|calef|heiz|heat|fan|coil|boiler|chiller|unitary|damper/i],
   ["sanitaria", /pipe|rohr|agua|water|wasser|sanit|desag|tuber|wc|lavam|abwasser|drain|valve|tank|pump|toilet|faucet|sink/i],
@@ -371,6 +450,29 @@ function factorArea(a: W.IfcAPI, modelo: number): number | null {
     if (valor(u.UnitType) === "AREAUNIT" && String(valor(u.Name) ?? "").toUpperCase().includes("FOOT")) return 0.092903;
   }
   return null;
+}
+
+/**
+ * 3.25 · Sistema al que pertenece cada elemento (IfcRelAssignsToGroup → IfcSystem o IfcDistributionSystem):
+ * su nombre («Agua fría», «Domestic Cold Water 1») y su PredefinedType en palabras («agua fria»).
+ */
+function sistemasDeElementos(a: W.IfcAPI, modelo: number): Map<number, string> {
+  const r = new Map<number, string>();
+  for (const id of delTipo(a, modelo, W.IFCRELASSIGNSTOGROUP)) {
+    try {
+      const rel = a.GetLine(modelo, id);
+      const g = Number(valor(rel.RelatingGroup));
+      if (!/SYSTEM|CIRCUIT/i.test(a.GetNameFromTypeCode(a.GetLineType(modelo, g)))) continue;
+      const grupo = a.GetLine(modelo, g) as Record<string, unknown>;
+      const predef = String(valor(grupo.PredefinedType) ?? "").toUpperCase();
+      const texto = [SISTEMA[predef], cadena(grupo.Name), cadena(grupo.LongName), cadena(grupo.ObjectType)].filter(Boolean).join(" ");
+      if (!texto) continue;
+      for (const obj of ids(rel.RelatedObjects)) r.set(obj, r.has(obj) ? `${r.get(obj)} ${texto}` : texto);
+    } catch {
+      // Un grupo roto no impide leer el resto.
+    }
+  }
+  return r;
 }
 
 /** Nombre de la clase del tipo de cada elemento (IfcRelDefinesByType), p. ej. "IFCLIGHTFIXTURETYPE". */
@@ -660,6 +762,29 @@ export async function leerIfc(entrada: Uint8Array, opciones: OpcionesLectura = {
     let fallidos = 0;
     let genericosSinCapa = 0;
     const procesados = new Set<number>();
+    // 3.25 · Tipo de cada instalación: por su clase, su sistema (agua fría, extracción…), su PredefinedType o su nombre.
+    const sistemas = sistemasDeElementos(a, modelo);
+    const tipoDeIfc = (id: number, l: Record<string, unknown>, capa: CapaPlanoId, forma: FormaInstalacion): string | undefined => {
+      if (!esEspecialidad(capa)) return undefined;
+      const clase = a.GetNameFromTypeCode(a.GetLineType(modelo, id)).toUpperCase();
+      const predef = String(valor(l.PredefinedType) ?? "").toUpperCase();
+      const nombres = [sistemas.get(id), cadena(l.Name), cadena(l.ObjectType), tipoDe.get(id)?.replace(/^IFC\w+TYPE\s*/i, ""), cadena(l.Description)];
+      if (capa === "gas") {
+        if (forma === "equipo" && TIPO_GAS[clase]) return TIPO_GAS[clase];
+        // Un trozo de cañería o una unión es red, aunque haya quedado como polígono.
+        const f: FormaInstalacion = /SEGMENT|FITTING/.test(clase) ? "linea" : forma;
+        return tipoInstalacion(nombres, f, "gas")?.tipo ?? TIPO_GENERICO.gas[f];
+      }
+      if (forma === "equipo") {
+        if (TIPO_CLASE[clase]) return TIPO_CLASE[clase];
+        if (clase === "IFCSANITARYTERMINAL") return ARTEFACTO[predef] ?? tipoInstalacion(nombres, "equipo", "sanitaria")?.tipo ?? "Artefacto sanitario";
+        // Un trozo de cañería o ducto que no quedó como línea sigue siendo red.
+        const red = /SEGMENT|FITTING|DAMPER/.test(clase) ? tipoInstalacion(nombres, "linea", capa)?.tipo : undefined;
+        return red ?? tipoInstalacion(nombres, "equipo", capa)?.tipo ?? TIPO_GENERICO[capa].equipo;
+      }
+      if (TIPO_CLASE[clase]) return TIPO_CLASE[clase];
+      return tipoInstalacion(nombres, "linea", capa)?.tipo ?? TIPO_GENERICO[capa].linea;
+    };
     // Solo se dibuja en pisos con recintos; lo de un piso sin recintos (p. ej. un modelo de
     // especialidad con pisos propios) va al piso con recintos que le corresponde por altura.
     const utiles = pisos.filter((p) => espacios.some((e) => e.piso === p.id));
@@ -678,7 +803,7 @@ export async function leerIfc(entrada: Uint8Array, opciones: OpcionesLectura = {
         const lineal = segmento ? eje(puntosDe(tri)) : null;
         if (lineal) {
           const capa = capaDe(lineal, l);
-          if (capa) elementos.push({ capa, piso, forma: "linea", puntos: lineal, zMin, zMax });
+          if (capa) elementos.push({ capa, piso, forma: "linea", puntos: lineal, zMin, zMax, tipo: tipoDeIfc(id, l, capa, "linea") });
           return;
         }
         const polis = segmento ? [envolvente(puntosDe(tri))] : contornos(tri);
@@ -686,7 +811,7 @@ export async function leerIfc(entrada: Uint8Array, opciones: OpcionesLectura = {
         for (const pol of lista) {
           if (pol.length < 3 || areaPoligono(pol) < 0.003) continue;
           const capa = capaDe(pol, l);
-          if (capa) elementos.push({ capa, piso, forma: "poligono", puntos: pol, zMin, zMax });
+          if (capa) elementos.push({ capa, piso, forma: "poligono", puntos: pol, zMin, zMax, tipo: tipoDeIfc(id, l, capa, "equipo") });
         }
       } catch {
         fallidos++;
@@ -703,14 +828,18 @@ export async function leerIfc(entrada: Uint8Array, opciones: OpcionesLectura = {
           false,
         );
     for (const t of PILARES) for (const id of delTipo(a, modelo, t)) agregar(id, () => "estructura", false);
-    for (const [capa, ts] of POR_CAPA) for (const t of ts) for (const id of delTipo(a, modelo, t)) agregar(id, () => capa, SEGMENTOS.has(t));
+    // 3.25 · Una cañería, válvula o medidor de un sistema de gas (o con «gas» en el nombre) va a la capa gas.
+    const deGas = (id: number, l: Record<string, unknown>) =>
+      /(^|[^a-z])(gas|glp|lpg|fuel)([^a-z]|$)|gas natural|erdgas|propan/i.test([sistemas.get(id), cadena(l.Name), cadena(l.ObjectType), tipoDe.get(id)].filter(Boolean).join(" "));
+    for (const [capa, ts] of POR_CAPA)
+      for (const t of ts) for (const id of delTipo(a, modelo, t)) agregar(id, (_pol, l) => (capa === "sanitaria" && deGas(id, l) ? "gas" : capa), SEGMENTOS.has(t));
     for (const t of GENERICOS)
       for (const id of delTipo(a, modelo, t))
         agregar(
           id,
           (_pol, l) => {
             const clase = a.GetNameFromTypeCode(a.GetLineType(modelo, id));
-            const nombre = [clase, tipoDe.get(id), cadena(l.Name), cadena(l.ObjectType), cadena(l.Description)].filter(Boolean).join(" ");
+            const nombre = [sistemas.get(id), clase, tipoDe.get(id), cadena(l.Name), cadena(l.ObjectType), cadena(l.Description)].filter(Boolean).join(" ");
             const capa = PALABRAS.find(([, re]) => re.test(nombre))?.[0] ?? null;
             if (!capa) genericosSinCapa++;
             return capa;

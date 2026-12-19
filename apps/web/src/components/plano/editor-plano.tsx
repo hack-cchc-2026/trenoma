@@ -3,7 +3,7 @@
 import type { CapaPlanoId, Plano, Punto } from "@trenoma/contracts";
 import { Badge, Button, cn, Field, Input } from "@trenoma/ui";
 import { capa as color, neutro } from "@trenoma/ui/tokens";
-import { Check, Magnet, Maximize, Minus, MousePointer2, Plus, Save, Trash2, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Combine, Magnet, Maximize, Minus, MousePointer2, Plus, Save, Trash2, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as EventoPuntero } from "react";
 import {
   agregarNivel,
@@ -15,7 +15,9 @@ import {
   cambiarRecinto,
   dibujar,
   HERRAMIENTAS,
+  intercambiarNiveles,
   problemas,
+  unirRecintos,
   type Herramienta,
 } from "@/lib/plano/edicion";
 import { formatoM2, nivelesOrdenados, ORDEN_CAPAS } from "@/lib/plano/geometria";
@@ -26,9 +28,10 @@ const NOMBRE_CAPA: Record<CapaPlanoId, string> = {
   electrica: "Eléctrica",
   sanitaria: "Sanitaria",
   clima: "Clima",
+  gas: "Gas",
 };
-const ANCHO_LINEA: Record<CapaPlanoId, number> = { arquitectura: 0.05, estructura: 0.05, sanitaria: 0.07, electrica: 0.05, clima: 0.09 };
-const GUIONES: Partial<Record<CapaPlanoId, string>> = { sanitaria: "0.25 0.15", electrica: "0.08 0.15" };
+const ANCHO_LINEA: Record<CapaPlanoId, number> = { arquitectura: 0.05, estructura: 0.05, sanitaria: 0.07, electrica: 0.05, clima: 0.09, gas: 0.06 };
+const GUIONES: Partial<Record<CapaPlanoId, string>> = { sanitaria: "0.25 0.15", electrica: "0.08 0.15", gas: "0.3 0.08 0.06 0.08" };
 
 interface Vista {
   x: number;
@@ -58,6 +61,11 @@ export function EditorPlano({ plano: inicial, onGuardar, aviso, className }: Edi
   const [puntos, setPuntos] = useState<Punto[]>([]);
   const [cursor, setCursor] = useState<Punto | null>(null);
   const [seleccion, setSeleccion] = useState<string | null>(null);
+  /** Recinto al que se le va a unir el próximo que se toque. */
+  const [uniendo, setUniendo] = useState<string | null>(null);
+  useEffect(() => {
+    if (!seleccion) setUniendo(null);
+  }, [seleccion]);
   const [iman, setIman] = useState(true);
   const [estado, setEstado] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -116,6 +124,7 @@ export function EditorPlano({ plano: inicial, onGuardar, aviso, className }: Edi
       if (e.key === "Escape") {
         setPuntos([]);
         setHerramienta(null);
+        setUniendo(null);
       } else if (e.key === "Enter") terminar();
       else if ((e.key === "Delete" || e.key === "Backspace") && seleccion) {
         if (cambiar(borrar(plano, seleccion), "El plano necesita al menos un recinto.")) setSeleccion(null);
@@ -192,6 +201,7 @@ export function EditorPlano({ plano: inicial, onGuardar, aviso, className }: Edi
     setHerramienta(h);
     setPuntos([]);
     setSeleccion(null);
+    setUniendo(null);
   };
 
   const guardar = async () => {
@@ -292,10 +302,16 @@ export function EditorPlano({ plano: inicial, onGuardar, aviso, className }: Edi
                   fill={color.recinto}
                   stroke={seleccion === r.id ? neutro.tinta : neutro.tintaSuave}
                   strokeWidth={seleccion === r.id ? 0.08 : 0.03}
+                  strokeDasharray={uniendo && r.id !== uniendo ? "0.15 0.1" : undefined}
                   className={herramienta ? undefined : "cursor-pointer"}
                   onPointerDown={(e) => {
                     if (herramienta) return;
                     e.stopPropagation();
+                    if (uniendo) {
+                      if (r.id !== uniendo && cambiar(unirRecintos(plano, uniendo, r.id), "Solo se unen recintos que se tocan o que separa un muro.")) setSeleccion(uniendo);
+                      setUniendo(null);
+                      return;
+                    }
                     setSeleccion(r.id);
                   }}
                 />
@@ -402,6 +418,26 @@ export function EditorPlano({ plano: inicial, onGuardar, aviso, className }: Edi
               <Plus aria-hidden /> Subterráneo
             </Button>
           </div>
+          {niveles.length > 1 && (
+            <div className="flex flex-wrap gap-1">
+              {(["arriba", "abajo"] as const).map((hacia) => {
+                const i = niveles.findIndex((n) => n.numero === nivel);
+                const otro = niveles[hacia === "arriba" ? i - 1 : i + 1]; // niveles va de arriba hacia abajo
+                return (
+                  <Button
+                    key={hacia}
+                    size="sm"
+                    variant="ghost"
+                    disabled={!otro}
+                    title={otro ? `Cambia todo lo de este piso con lo de ${otro.nombre}` : undefined}
+                    onClick={() => otro && cambiar(intercambiarNiveles(plano, nivel, otro.numero)) && (setNivel(otro.numero), setSeleccion(null))}
+                  >
+                    {hacia === "arriba" ? <ArrowUp aria-hidden /> : <ArrowDown aria-hidden />} {hacia === "arriba" ? "Subir este piso" : "Bajar este piso"}
+                  </Button>
+                );
+              })}
+            </div>
+          )}
           <p className="text-sm text-muted-foreground">
             {recintos.length} recintos · {capas.reduce((n, c) => n + c.elementos.length, 0)} elementos en este piso
           </p>
@@ -443,6 +479,19 @@ export function EditorPlano({ plano: inicial, onGuardar, aviso, className }: Edi
               </label>
             </div>
           )}
+          {elegido?.tipo === "recinto" &&
+            (uniendo === elegido.recinto.id ? (
+              <div className="flex flex-col gap-2 rounded-md border border-dashed border-border p-2">
+                <p className="text-sm">Toca el recinto vecino que quieres unir a {elegido.recinto.codigo}. Queda con este código y nombre, y el muro entre los dos pasa a ser parte del recinto.</p>
+                <Button variant="ghost" size="sm" onClick={() => setUniendo(null)}>
+                  <X aria-hidden /> Cancelar
+                </Button>
+              </div>
+            ) : (
+              <Button variant="secondary" onClick={() => setUniendo(elegido.recinto.id)}>
+                <Combine aria-hidden /> Unir con otro recinto
+              </Button>
+            ))}
           {elegido && (
             <Button variant="secondary" onClick={() => cambiar(borrar(plano, seleccion!), "El plano necesita al menos un recinto.") && setSeleccion(null)}>
               <Trash2 aria-hidden /> Borrar

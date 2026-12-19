@@ -30,8 +30,8 @@ export async function borrarPlanoCad(obraId: string, id: string): Promise<{ erro
 export async function pasarPlanoCad(
   obraId: string,
   id: string,
-  opciones: { nivel: number; altura: number; reemplazar: boolean; capas: Record<string, DestinoCapaCad>; escala?: number },
-): Promise<{ error: string } | { ok: true; avisos: string[]; recintos: number; elementos: number }> {
+  opciones: { nivel: number; altura: number; reemplazar: boolean; separar_plantas: boolean; capas: Record<string, DestinoCapaCad>; escala?: number },
+): Promise<{ error: string } | { ok: true; avisos: string[]; recintos: number; elementos: number; pisos: number[] }> {
   const token = await obtenerSesion();
   if (!token || !API.planoDesdeCad.roles.includes(token.rol)) return { error: "Solo la jefa de obra y oficina técnica pasan planos CAD al plano." };
   const base = process.env.PLANO_URL;
@@ -42,10 +42,12 @@ export async function pasarPlanoCad(
   try {
     const r = await pasarCadAPlano({ token: jwt, base, id, entrada: { obra_id: obraId, ...opciones } });
     revalidatePath("/plano");
+    const pisos = r.pisos.length ? r.pisos : [opciones.nivel];
     return {
       ok: true,
       avisos: r.avisos,
-      recintos: r.plano.recintos.filter((x) => x.nivel === opciones.nivel).length,
+      pisos,
+      recintos: r.plano.recintos.filter((x) => pisos.includes(x.nivel)).length,
       elementos: r.capas.filter((c) => c.destino !== "recintos" && c.destino !== "omitir").reduce((n, c) => n + c.elementos, 0),
     };
   } catch (e) {

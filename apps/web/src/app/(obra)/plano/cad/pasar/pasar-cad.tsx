@@ -1,6 +1,6 @@
 "use client";
 
-import { destinoCapaCad, type DestinoCapaCad, type DibujoCad } from "@trenoma/contracts";
+import { destinosCapasCad, type DestinoCapaCad, type DibujoCad } from "@trenoma/contracts";
 import { Button, buttonVariants, Card, Field, Input } from "@trenoma/ui";
 import { capa as color } from "@trenoma/ui/tokens";
 import { ArrowRight, PencilRuler } from "lucide-react";
@@ -15,6 +15,7 @@ const DESTINOS: { id: DestinoCapaCad; etiqueta: string }[] = [
   { id: "sanitaria", etiqueta: "Sanitaria (cañerías)" },
   { id: "electrica", etiqueta: "Eléctrica (canales)" },
   { id: "clima", etiqueta: "Clima (ductos)" },
+  { id: "gas", etiqueta: "Gas (cañerías y artefactos)" },
   { id: "recintos", etiqueta: "Recintos (piezas cerradas)" },
   { id: "omitir", etiqueta: "No usar" },
 ];
@@ -24,10 +25,11 @@ type Resultado = Awaited<ReturnType<typeof pasarPlanoCad>>;
 
 /** 3.23 · Elegir a qué capa del plano va cada capa del CAD, el piso, y pasarlo. */
 export function PasarCad({ dibujo, obraId, puede }: { dibujo: DibujoCad; obraId: string; puede: boolean }) {
-  const [capas, setCapas] = useState<Record<string, DestinoCapaCad>>(() => Object.fromEntries(dibujo.capas.map((c) => [c.nombre, destinoCapaCad(c.nombre)])));
+  const [capas, setCapas] = useState<Record<string, DestinoCapaCad>>(() => destinosCapasCad(dibujo.capas.map((c) => c.nombre)));
   const [nivel, setNivel] = useState("1");
   const [altura, setAltura] = useState("2,4");
   const [reemplazar, setReemplazar] = useState(false);
+  const [separar, setSeparar] = useState(true);
   const [escala, setEscala] = useState("auto");
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const [pasando, iniciar] = useTransition();
@@ -40,7 +42,7 @@ export function PasarCad({ dibujo, obraId, puede }: { dibujo: DibujoCad; obraId:
         setResultado({ error: "Revisa el piso (1 = planta baja, -1 = subterráneo) y la altura en metros." });
         return;
       }
-      setResultado(await pasarPlanoCad(obraId, dibujo.id, { nivel: n, altura: h, reemplazar, capas, ...(escala !== "auto" ? { escala: Number(escala) } : {}) }));
+      setResultado(await pasarPlanoCad(obraId, dibujo.id, { nivel: n, altura: h, reemplazar, separar_plantas: separar, capas, ...(escala !== "auto" ? { escala: Number(escala) } : {}) }));
     });
 
   const conteo = (nombre: string) => dibujo.capas.find((c) => c.nombre === nombre)?.trazos.length ?? 0;
@@ -87,24 +89,27 @@ export function PasarCad({ dibujo, obraId, puede }: { dibujo: DibujoCad; obraId:
         </Card>
         <Card className="flex flex-col gap-3 p-3">
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Piso" ayuda="1 = planta baja">
+            <Field label="Piso" ayuda={separar ? "1 = planta baja; con varias plantas, el de la primera" : "1 = planta baja"}>
               {(p) => <Input {...p} inputMode="numeric" value={nivel} onChange={(e) => setNivel(e.target.value)} className="dato" />}
             </Field>
             <Field label="Altura (m)" ayuda="Piso a cielo">
               {(p) => <Input {...p} inputMode="decimal" value={altura} onChange={(e) => setAltura(e.target.value)} className="dato" />}
             </Field>
           </div>
-          {!dibujo.en_metros && (
-            <label className="flex flex-col gap-1 text-sm font-semibold">
-              Unidades del dibujo
-              <select className="min-h-11 rounded-md border border-border bg-background px-3 text-base font-normal" value={escala} onChange={(e) => setEscala(e.target.value)}>
-                <option value="auto">Adivinar por el tamaño</option>
-                <option value="0.001">Milímetros</option>
-                <option value="0.01">Centímetros</option>
-                <option value="1">Metros</option>
-              </select>
-            </label>
-          )}
+          <label className="flex flex-col gap-1 text-sm font-semibold">
+            Unidades del dibujo
+            <select className="min-h-11 rounded-md border border-border bg-background px-3 text-base font-normal" value={escala} onChange={(e) => setEscala(e.target.value)}>
+              <option value="auto">{dibujo.en_metros ? `Lo que dice el archivo (${dibujo.unidades}), si calza` : "Adivinar por el tamaño"}</option>
+              <option value="1">Metros</option>
+              <option value="0.01">Centímetros</option>
+              <option value="0.001">Milímetros</option>
+            </select>
+            <span className="font-normal text-muted-foreground">Algunos archivos dicen mm y están dibujados en metros: si el plano queda chico o gigante, elige la unidad aquí.</span>
+          </label>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" className="size-5" checked={separar} onChange={(e) => setSeparar(e.target.checked)} />
+            Si el dibujo trae varias plantas lado a lado, pasar cada una a su piso (la de la izquierda abajo)
+          </label>
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input type="checkbox" className="size-5" checked={reemplazar} onChange={(e) => setReemplazar(e.target.checked)} />
             Borrar los otros pisos del plano (si no, este piso se agrega o reemplaza al mismo número)
@@ -118,7 +123,8 @@ export function PasarCad({ dibujo, obraId, puede }: { dibujo: DibujoCad; obraId:
             {resultado && "ok" in resultado && (
               <div className="flex flex-col gap-2 text-sm">
                 <p className="font-semibold">
-                  Listo: {resultado.recintos} recintos y {resultado.elementos} muros e instalaciones en el piso {nivel}.
+                  Listo: {resultado.recintos} recintos y {resultado.elementos} muros e instalaciones{" "}
+                  {resultado.pisos.length > 1 ? `en los pisos ${resultado.pisos.join(", ").replace(/, (\d+)$/, " y $1")}` : `en el piso ${resultado.pisos[0] ?? nivel}`}.
                 </p>
                 {resultado.avisos.map((a) => (
                   <p key={a}>{a}</p>

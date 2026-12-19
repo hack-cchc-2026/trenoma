@@ -39,12 +39,14 @@ import {
   type FiltroSemaforo,
 } from "../../lib/plano/semaforo.ts";
 import { ultimoNivel } from "../../lib/plano/escena3d.ts";
+import { hayInstalaciones, instalacionesDelNivel, ubicacionesDelNivel } from "../../lib/plano/instalaciones.ts";
+import { InstalacionesRecinto } from "./instalaciones-recinto.tsx";
 import { PlanoSvg } from "./plano-svg.tsx";
 
 export type CapasVisor = Record<CapaPlanoId | "hallazgos", boolean>;
 
-const CAPAS: CapaVisible[] = ["arquitectura", "estructura", "electrica", "sanitaria", "clima", "hallazgos"];
-const TODAS: CapasVisor = { arquitectura: true, estructura: true, electrica: true, sanitaria: true, clima: true, hallazgos: true };
+const CAPAS: CapaVisible[] = ["arquitectura", "estructura", "electrica", "sanitaria", "gas", "clima", "hallazgos"];
+const TODAS: CapasVisor = { arquitectura: true, estructura: true, electrica: true, sanitaria: true, clima: true, gas: true, hallazgos: true };
 
 /** Lo que el visor comparte con la vista 3D, para que las dos muestren lo mismo. */
 export interface EstadoVisor {
@@ -60,6 +62,11 @@ export interface EstadoVisor {
   hallazgos: Hallazgo[];
   seleccionado: string | null;
   onSeleccionar: (id: string | null) => void;
+  /** 3.25 · Recinto elegido para ver sus instalaciones (null si ninguno). */
+  recintoElegido?: string | null;
+  onElegirRecinto?: (id: string | null) => void;
+  /** 3.25 · Recintos donde está cada instalación del piso. */
+  ubicaciones?: Map<string, string[]>;
 }
 
 export interface VisorPlanoProps {
@@ -116,11 +123,13 @@ export function VisorPlano({
   const [filtro, setFiltro] = useState<FiltroSemaforo>({ ...TODAS_PRIORIDADES });
   const [conAbajo, setConAbajo] = useState(true);
   const [conTecho, setConTecho] = useState(true);
+  const [recintoElegido, setRecintoElegido] = useState<string | null>(null);
 
   // Otro plano: vuelve al piso inicial y suelta la selección.
   useEffect(() => {
     setNivel(nivelInicial(plano, hallazgos));
     setSeleccionado(null);
+    setRecintoElegido(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plano.id]);
 
@@ -137,6 +146,7 @@ export function VisorPlano({
     setCapas((c) => (c.hallazgos ? c : { ...c, hallazgos: true }));
     setFiltro((f) => (f[h.prioridad] ? f : { ...f, [h.prioridad]: true }));
     setSeleccionado(h.id);
+    setRecintoElegido(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pedido]);
 
@@ -158,17 +168,40 @@ export function VisorPlano({
   // El techo solo existe en 3D y sobre el último piso con recintos.
   const hayTecho = vista === "3d" && !!vista3d && ultimoNivel(plano) === nivel;
   const elegido = hallazgos.find((h) => h.id === seleccionado) ?? null;
+  // 3.25 · Instalaciones del piso: dónde está cada una y qué hay en cada recinto.
+  const ubicaciones = useMemo(() => ubicacionesDelNivel(plano, nivel), [plano, nivel]);
+  const porRecinto = useMemo(() => instalacionesDelNivel(plano, nivel), [plano, nivel]);
+  const conInstalaciones = useMemo(() => hayInstalaciones(plano, nivel), [plano, nivel]);
+  const recinto = recintoElegido ? plano.recintos.find((r) => r.id === recintoElegido && r.nivel === nivel) ?? null : null;
 
   const seleccionar = (id: string | null) => {
     setSeleccionado(id);
+    if (id) setRecintoElegido(null);
     onSeleccionarHallazgo?.(hallazgos.find((h) => h.id === id) ?? null);
+  };
+  const elegirRecinto = (id: string | null) => {
+    setRecintoElegido(id);
+    if (id && seleccionado) seleccionar(null);
   };
   const alternarColor = (p: Prioridad) => {
     const prendido = !filtro[p];
     setFiltro({ ...filtro, [p]: prendido });
     if (!prendido && elegido?.prioridad === p) seleccionar(null);
   };
-  const estado: EstadoVisor = { plano, nivel, capas, conAbajo, conTecho, marco, hallazgos: visibles, seleccionado, onSeleccionar: seleccionar };
+  const estado: EstadoVisor = {
+    plano,
+    nivel,
+    capas,
+    conAbajo,
+    conTecho,
+    marco,
+    hallazgos: visibles,
+    seleccionado,
+    onSeleccionar: seleccionar,
+    recintoElegido: recinto?.id ?? null,
+    onElegirRecinto: elegirRecinto,
+    ubicaciones,
+  };
   const servicio = elegido && elegido.estado !== "cerrado" && elegido.estado !== "rechazado" ? nivelDeServicio(elegido) : null;
 
   return (
@@ -187,6 +220,9 @@ export function VisorPlano({
           onSeleccionar={seleccionar}
           escala={escala}
           marco={marco}
+          recintoElegido={recinto?.id ?? null}
+          onElegirRecinto={elegirRecinto}
+          ubicaciones={ubicaciones}
           className="absolute inset-0 m-auto h-full w-full px-3 pt-36 pb-28 sm:pt-6 sm:pr-6 sm:pb-28 sm:pl-72"
         />
       )}
@@ -209,6 +245,7 @@ export function VisorPlano({
                 onClick={() => {
                   setNivel(n.numero);
                   seleccionar(null);
+                  setRecintoElegido(null);
                 }}
                 className={cn(
                   "flex min-h-11 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors",
@@ -279,6 +316,9 @@ export function VisorPlano({
               {conTecho ? <Eye className="size-4 shrink-0 opacity-70" aria-hidden /> : <EyeOff className="size-4 shrink-0 opacity-70" aria-hidden />}
             </button>
           )}
+          {conInstalaciones && !recinto && (
+            <p className="px-2.5 pt-1 text-xs text-muted-foreground">Toca un recinto o una instalación para ver qué hay en él</p>
+          )}
           {sinUbicar.length > 0 && (
             <p className="px-2.5 pt-1 text-xs text-muted-foreground">
               {sinUbicar.length === 1 ? "1 hallazgo sin ubicar" : `${sinUbicar.length} hallazgos sin ubicar`} en el plano
@@ -328,6 +368,14 @@ export function VisorPlano({
           {elegido.texto && <p className="mt-1 text-sm text-muted-foreground">“{elegido.texto}”</p>}
           {detalle?.(elegido)}
         </PanelFlotante>
+      ) : recinto ? (
+        <InstalacionesRecinto
+          recinto={recinto}
+          instalaciones={porRecinto.get(recinto.id) ?? []}
+          visibles={{ electrica: capas.electrica, sanitaria: capas.sanitaria, clima: capas.clima, gas: capas.gas }}
+          onCerrar={() => setRecintoElegido(null)}
+          className="absolute right-3 bottom-3 left-3 max-h-[45%] overflow-y-auto sm:left-auto sm:max-h-[calc(100%-1.5rem)] sm:w-80"
+        />
       ) : (
         <PanelFlotante className="absolute right-3 bottom-3 left-3 p-1.5 sm:left-auto">
           <div className="flex items-center justify-between gap-2 px-1.5 pb-1">

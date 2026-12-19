@@ -32,12 +32,26 @@ import type { EstadoVisor } from "./visor-plano.tsx";
 /** Un toque que mueve el dedo más que esto es un giro de cámara, no una selección. */
 const ARRASTRE_PX = 6;
 
-export function Plano3D({ plano, nivel, capas, conAbajo, conTecho, marco, hallazgos, seleccionado, onSeleccionar }: EstadoVisor) {
+export function Plano3D({
+  plano,
+  nivel,
+  capas,
+  conAbajo,
+  conTecho,
+  marco,
+  hallazgos,
+  seleccionado,
+  onSeleccionar,
+  recintoElegido = null,
+  onElegirRecinto,
+  ubicaciones,
+}: EstadoVisor) {
   const { marcadores } = useMemo(() => hallazgosDelNivel(plano, hallazgos, nivel), [plano, hallazgos, nivel]);
   const semaforoZonas = useMemo(() => semaforoPorRecinto(marcadores), [marcadores]);
   const escena = useMemo(
-    () => escenaDelNivel(plano, nivel, capas, marcadores, semaforoZonas, conAbajo, conTecho),
-    [plano, nivel, capas, marcadores, semaforoZonas, conAbajo, conTecho],
+    () =>
+      escenaDelNivel(plano, nivel, capas, marcadores, semaforoZonas, conAbajo, conTecho, recintoElegido && ubicaciones ? { recinto: recintoElegido, ubicaciones } : null),
+    [plano, nivel, capas, marcadores, semaforoZonas, conAbajo, conTecho, recintoElegido, ubicaciones],
   );
   // Con pisos abajo, la losa del piso elegido se ve a través: así se ven las piezas de abajo.
   const opacidadLosa = escena.abajo.length > 0 ? 0.55 : 1;
@@ -76,7 +90,9 @@ export function Plano3D({ plano, nivel, capas, conAbajo, conTecho, marco, hallaz
         camera={{ position: camara.posicion, fov: 45, near: 0.1, far: camara.distanciaMax * 3 }}
         style={{ touchAction: "none" }}
         onPointerMissed={(ev) => {
-          if (!fueArrastre(ev)) onSeleccionar(null);
+          if (fueArrastre(ev)) return;
+          onSeleccionar(null);
+          onElegirRecinto?.(null);
         }}
         fallback={
           <p className="absolute inset-0 m-auto h-fit max-w-xs p-4 text-center text-sm text-muted-foreground">
@@ -111,7 +127,28 @@ export function Plano3D({ plano, nivel, capas, conAbajo, conTecho, marco, hallaz
 
         {escena.zonas.map((z) => (
           <group key={z.recinto.id}>
-            <Prisma contorno={z.recinto.poligono} centro={centro} base={0} altura={GROSOR_LOSA} color={z.colorLosa} opacidad={opacidadLosa} bordes={0.35} />
+            <Prisma
+              contorno={z.recinto.poligono}
+              centro={centro}
+              base={0}
+              altura={GROSOR_LOSA}
+              color={z.colorLosa}
+              opacidad={opacidadLosa}
+              bordes={z.elegido ? 1 : 0.35}
+              onClick={
+                onElegirRecinto
+                  ? (ev) => {
+                      ev.stopPropagation();
+                      if (fueArrastre(ev.nativeEvent)) return;
+                      onSeleccionar(null);
+                      onElegirRecinto(recintoElegido === z.recinto.id ? null : z.recinto.id);
+                    }
+                  : undefined
+              }
+            />
+            {z.elegido && (
+              <Prisma contorno={z.recinto.poligono} centro={centro} base={GROSOR_LOSA} altura={escena.alturaNivel - GROSOR_LOSA} color={azul.azul} opacidad={0.06} bordes={0.8} />
+            )}
             <Rotulo recinto={z.recinto} centro={centro} />
             {z.volumen && (
               <Prisma
@@ -226,6 +263,7 @@ function Prisma({
   color: tinta,
   opacidad = 1,
   bordes: opacidadBordes = 0,
+  onClick,
 }: {
   contorno: Punto[];
   centro: Punto;
@@ -234,12 +272,14 @@ function Prisma({
   color: string;
   opacidad?: number;
   bordes?: number;
+  /** 3.25 · Tocar la losa elige el recinto. */
+  onClick?: (ev: ThreeEvent<MouseEvent>) => void;
 }) {
   const { geometria, bordes } = usePrisma(contorno, centro, altura);
   const translucido = opacidad < 1;
   return (
     <group rotation-x={-Math.PI / 2} position-y={base}>
-      <mesh geometry={geometria}>
+      <mesh geometry={geometria} onClick={onClick}>
         <meshStandardMaterial color={tinta} transparent={translucido} opacity={opacidad} depthWrite={!translucido} roughness={0.9} />
       </mesh>
       {opacidadBordes > 0 && (
@@ -310,9 +350,10 @@ function Cañeria({ linea, centro }: { linea: Linea; centro: Punto }) {
     return new THREE.TubeGeometry(ruta, Math.max(8, puntos.length * 6), RADIO_LINEA, 8, false);
   }, [linea, centro]);
   useEffect(() => () => geometria.dispose(), [geometria]);
+  const opacidad = linea.opacidad ?? 1;
   return (
     <mesh geometry={geometria}>
-      <meshStandardMaterial color={linea.color} roughness={0.6} />
+      <meshStandardMaterial color={linea.color} roughness={0.6} transparent={opacidad < 1} opacity={opacidad} depthWrite={opacidad >= 1} />
     </mesh>
   );
 }

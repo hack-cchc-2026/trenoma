@@ -1,0 +1,1609 @@
+{
+ "id": "pla-depto-instalaciones",
+ "empresa_id": "emp-andes",
+ "obra_id": "obr-aromos",
+ "ancho": 12,
+ "largo": 8,
+ "niveles": [
+  {
+   "numero": 1,
+   "nombre": "Piso 1",
+   "cota": 0,
+   "altura": 2.4
+  }
+ ],
+ "recintos": [
+  {
+   "id": "rec-r-101",
+   "codigo": "R-101",
+   "nombre": "Dormitorio",
+   "nivel": 1,
+   "m2": 21,
+   "poligono": [
+    {
+     "x": 0,
+     "y": 3
+    },
+    {
+     "x": 7,
+     "y": 3
+    },
+    {
+     "x": 7,
+     "y": 0
+    },
+    {
+     "x": 0,
+     "y": 0
+    }
+   ]
+  },
+  {
+   "id": "rec-r-102",
+   "codigo": "R-102",
+   "nombre": "Baño",
+   "nivel": 1,
+   "m2": 12,
+   "poligono": [
+    {
+     "x": 7,
+     "y": 4
+    },
+    {
+     "x": 10,
+     "y": 4
+    },
+    {
+     "x": 10,
+     "y": 0
+    },
+    {
+     "x": 7,
+     "y": 0
+    }
+   ]
+  },
+  {
+   "id": "rec-r-103",
+   "codigo": "R-103",
+   "nombre": "Logia",
+   "nivel": 1,
+   "m2": 8,
+   "poligono": [
+    {
+     "x": 10,
+     "y": 4
+    },
+    {
+     "x": 12,
+     "y": 4
+    },
+    {
+     "x": 12,
+     "y": 0
+    },
+    {
+     "x": 10,
+     "y": 0
+    }
+   ]
+  },
+  {
+   "id": "rec-r-104",
+   "codigo": "R-104",
+   "nombre": "Estar comedor",
+   "nivel": 1,
+   "m2": 35,
+   "poligono": [
+    {
+     "x": 0,
+     "y": 8
+    },
+    {
+     "x": 7,
+     "y": 8
+    },
+    {
+     "x": 7,
+     "y": 3
+    },
+    {
+     "x": 0,
+     "y": 3
+    }
+   ]
+  },
+  {
+   "id": "rec-r-105",
+   "codigo": "R-105",
+   "nombre": "Cocina",
+   "nivel": 1,
+   "m2": 20,
+   "poligono": [
+    {
+     "x": 7,
+     "y": 8
+    },
+    {
+     "x": 12,
+     "y": 8
+    },
+    {
+     "x": 12,
+     "y": 4
+    },
+    {
+     "x": 7,
+     "y": 4
+    }
+   ]
+  }
+ ],
+ "capas": [
+  {
+   "id": "arquitectura",
+   "elementos": [
+    {
+     "id": "arquitectura-1",
+     "nivel": 1,
+     "base": 0,
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 0,
+       "y": 8.03
+      },
+      {
+       "x": 12,
+       "y": 8.03
+      },
+      {
+       "x": 12,
+       "y": 7.97
+      },
+      {
+       "x": 0,
+       "y": 7.97
+      }
+     ],
+     "altura": 2.4
+    },
+    {
+     "id": "arquitectura-2",
+     "nivel": 1,
+     "base": 0,
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 11.97,
+       "y": 0
+      },
+      {
+       "x": 11.97,
+       "y": 8
+      },
+      {
+       "x": 12.03,
+       "y": 8
+      },
+      {
+       "x": 12.03,
+       "y": 0
+      }
+     ],
+     "altura": 2.4
+    },
+    {
+     "id": "arquitectura-3",
+     "nivel": 1,
+     "base": 0,
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 0,
+       "y": 0.03
+      },
+      {
+       "x": 12,
+       "y": 0.03
+      },
+      {
+       "x": 12,
+       "y": -0.03
+      },
+      {
+       "x": 0,
+       "y": -0.03
+      }
+     ],
+     "altura": 2.4
+    },
+    {
+     "id": "arquitectura-4",
+     "nivel": 1,
+     "base": 0,
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": -0.03,
+       "y": 0
+      },
+      {
+       "x": -0.03,
+       "y": 8
+      },
+      {
+       "x": 0.03,
+       "y": 8
+      },
+      {
+       "x": 0.03,
+       "y": 0
+      }
+     ],
+     "altura": 2.4
+    },
+    {
+     "id": "arquitectura-5",
+     "nivel": 1,
+     "base": 0,
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 6.97,
+       "y": 0
+      },
+      {
+       "x": 6.97,
+       "y": 8
+      },
+      {
+       "x": 7.03,
+       "y": 8
+      },
+      {
+       "x": 7.03,
+       "y": 0
+      }
+     ],
+     "altura": 2.4
+    },
+    {
+     "id": "arquitectura-6",
+     "nivel": 1,
+     "base": 0,
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 0,
+       "y": 3.03
+      },
+      {
+       "x": 7,
+       "y": 3.03
+      },
+      {
+       "x": 7,
+       "y": 2.97
+      },
+      {
+       "x": 0,
+       "y": 2.97
+      }
+     ],
+     "altura": 2.4
+    },
+    {
+     "id": "arquitectura-7",
+     "nivel": 1,
+     "base": 0,
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 7,
+       "y": 4.03
+      },
+      {
+       "x": 12,
+       "y": 4.03
+      },
+      {
+       "x": 12,
+       "y": 3.97
+      },
+      {
+       "x": 7,
+       "y": 3.97
+      }
+     ],
+     "altura": 2.4
+    },
+    {
+     "id": "arquitectura-8",
+     "nivel": 1,
+     "base": 0,
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 9.97,
+       "y": 0
+      },
+      {
+       "x": 9.97,
+       "y": 4
+      },
+      {
+       "x": 10.03,
+       "y": 4
+      },
+      {
+       "x": 10.03,
+       "y": 0
+      }
+     ],
+     "altura": 2.4
+    }
+   ]
+  },
+  {
+   "id": "electrica",
+   "elementos": [
+    {
+     "id": "electrica-9",
+     "nivel": 1,
+     "base": 1.2,
+     "tipo": "Tablero eléctrico",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 11.4,
+       "y": 7.5
+      },
+      {
+       "x": 11.8,
+       "y": 7.5
+      },
+      {
+       "x": 11.8,
+       "y": 7.7
+      },
+      {
+       "x": 11.4,
+       "y": 7.7
+      }
+     ],
+     "altura": 0.6,
+     "recintos": [
+      "rec-r-105"
+     ]
+    },
+    {
+     "id": "electrica-10",
+     "nivel": 1,
+     "base": 2.3,
+     "tipo": "Luminaria",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 1.85,
+       "y": 5.35
+      },
+      {
+       "x": 2.15,
+       "y": 5.35
+      },
+      {
+       "x": 2.15,
+       "y": 5.65
+      },
+      {
+       "x": 1.85,
+       "y": 5.65
+      }
+     ],
+     "altura": 0.08,
+     "recintos": [
+      "rec-r-104"
+     ]
+    },
+    {
+     "id": "electrica-11",
+     "nivel": 1,
+     "base": 2.3,
+     "tipo": "Luminaria",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 4.85,
+       "y": 5.35
+      },
+      {
+       "x": 5.15,
+       "y": 5.35
+      },
+      {
+       "x": 5.15,
+       "y": 5.65
+      },
+      {
+       "x": 4.85,
+       "y": 5.65
+      }
+     ],
+     "altura": 0.08,
+     "recintos": [
+      "rec-r-104"
+     ]
+    },
+    {
+     "id": "electrica-12",
+     "nivel": 1,
+     "base": 2.3,
+     "tipo": "Luminaria",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 3.35,
+       "y": 1.35
+      },
+      {
+       "x": 3.65,
+       "y": 1.35
+      },
+      {
+       "x": 3.65,
+       "y": 1.65
+      },
+      {
+       "x": 3.35,
+       "y": 1.65
+      }
+     ],
+     "altura": 0.08,
+     "recintos": [
+      "rec-r-101"
+     ]
+    },
+    {
+     "id": "electrica-13",
+     "nivel": 1,
+     "base": 2.3,
+     "tipo": "Luminaria",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 9.35,
+       "y": 5.85
+      },
+      {
+       "x": 9.65,
+       "y": 5.85
+      },
+      {
+       "x": 9.65,
+       "y": 6.15
+      },
+      {
+       "x": 9.35,
+       "y": 6.15
+      }
+     ],
+     "altura": 0.08,
+     "recintos": [
+      "rec-r-105"
+     ]
+    },
+    {
+     "id": "electrica-14",
+     "nivel": 1,
+     "base": 2.3,
+     "tipo": "Luminaria",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 8.35,
+       "y": 1.85
+      },
+      {
+       "x": 8.65,
+       "y": 1.85
+      },
+      {
+       "x": 8.65,
+       "y": 2.15
+      },
+      {
+       "x": 8.35,
+       "y": 2.15
+      }
+     ],
+     "altura": 0.08,
+     "recintos": [
+      "rec-r-102"
+     ]
+    },
+    {
+     "id": "electrica-15",
+     "nivel": 1,
+     "base": 2.3,
+     "tipo": "Luminaria",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 10.85,
+       "y": 1.85
+      },
+      {
+       "x": 11.15,
+       "y": 1.85
+      },
+      {
+       "x": 11.15,
+       "y": 2.15
+      },
+      {
+       "x": 10.85,
+       "y": 2.15
+      }
+     ],
+     "altura": 0.08,
+     "recintos": [
+      "rec-r-103"
+     ]
+    },
+    {
+     "id": "electrica-16",
+     "nivel": 1,
+     "base": 1.1,
+     "tipo": "Interruptor",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 6.64,
+       "y": 7.46
+      },
+      {
+       "x": 6.84,
+       "y": 7.46
+      },
+      {
+       "x": 6.84,
+       "y": 7.66
+      },
+      {
+       "x": 6.64,
+       "y": 7.66
+      }
+     ],
+     "altura": 0.1,
+     "recintos": [
+      "rec-r-104"
+     ]
+    },
+    {
+     "id": "electrica-17",
+     "nivel": 1,
+     "base": 1.1,
+     "tipo": "Interruptor",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 6.64,
+       "y": 2.46
+      },
+      {
+       "x": 6.84,
+       "y": 2.46
+      },
+      {
+       "x": 6.84,
+       "y": 2.66
+      },
+      {
+       "x": 6.64,
+       "y": 2.66
+      }
+     ],
+     "altura": 0.1,
+     "recintos": [
+      "rec-r-101"
+     ]
+    },
+    {
+     "id": "electrica-18",
+     "nivel": 1,
+     "base": 1.1,
+     "tipo": "Interruptor",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 7.34,
+       "y": 4.26
+      },
+      {
+       "x": 7.54,
+       "y": 4.26
+      },
+      {
+       "x": 7.54,
+       "y": 4.46
+      },
+      {
+       "x": 7.34,
+       "y": 4.46
+      }
+     ],
+     "altura": 0.1,
+     "recintos": [
+      "rec-r-105"
+     ]
+    },
+    {
+     "id": "electrica-19",
+     "nivel": 1,
+     "base": 0.3,
+     "tipo": "Enchufe",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 0.2,
+       "y": 6.925
+      },
+      {
+       "x": 0.4,
+       "y": 6.925
+      },
+      {
+       "x": 0.4,
+       "y": 7.075
+      },
+      {
+       "x": 0.2,
+       "y": 7.075
+      }
+     ],
+     "altura": 0.1,
+     "recintos": [
+      "rec-r-104"
+     ]
+    },
+    {
+     "id": "electrica-20",
+     "nivel": 1,
+     "base": 0.3,
+     "tipo": "Enchufe",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 0.2,
+       "y": 3.925
+      },
+      {
+       "x": 0.4,
+       "y": 3.925
+      },
+      {
+       "x": 0.4,
+       "y": 4.075
+      },
+      {
+       "x": 0.2,
+       "y": 4.075
+      }
+     ],
+     "altura": 0.1,
+     "recintos": [
+      "rec-r-104"
+     ]
+    },
+    {
+     "id": "electrica-21",
+     "nivel": 1,
+     "base": 0.3,
+     "tipo": "Enchufe",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 2.9,
+       "y": 7.725
+      },
+      {
+       "x": 3.1,
+       "y": 7.725
+      },
+      {
+       "x": 3.1,
+       "y": 7.875
+      },
+      {
+       "x": 2.9,
+       "y": 7.875
+      }
+     ],
+     "altura": 0.1,
+     "recintos": [
+      "rec-r-104"
+     ]
+    },
+    {
+     "id": "electrica-22",
+     "nivel": 1,
+     "base": 0.3,
+     "tipo": "Enchufe",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 0.2,
+       "y": 1.425
+      },
+      {
+       "x": 0.4,
+       "y": 1.425
+      },
+      {
+       "x": 0.4,
+       "y": 1.575
+      },
+      {
+       "x": 0.2,
+       "y": 1.575
+      }
+     ],
+     "altura": 0.1,
+     "recintos": [
+      "rec-r-101"
+     ]
+    },
+    {
+     "id": "electrica-23",
+     "nivel": 1,
+     "base": 0.3,
+     "tipo": "Enchufe",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 6.6,
+       "y": 0.325
+      },
+      {
+       "x": 6.8,
+       "y": 0.325
+      },
+      {
+       "x": 6.8,
+       "y": 0.475
+      },
+      {
+       "x": 6.6,
+       "y": 0.475
+      }
+     ],
+     "altura": 0.1,
+     "recintos": [
+      "rec-r-101"
+     ]
+    },
+    {
+     "id": "electrica-24",
+     "nivel": 1,
+     "base": 0.3,
+     "tipo": "Enchufe",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 8.9,
+       "y": 7.725
+      },
+      {
+       "x": 9.1,
+       "y": 7.725
+      },
+      {
+       "x": 9.1,
+       "y": 7.875
+      },
+      {
+       "x": 8.9,
+       "y": 7.875
+      }
+     ],
+     "altura": 0.1,
+     "recintos": [
+      "rec-r-105"
+     ]
+    },
+    {
+     "id": "electrica-25",
+     "nivel": 1,
+     "base": 0.3,
+     "tipo": "Enchufe",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 11.6,
+       "y": 5.425
+      },
+      {
+       "x": 11.8,
+       "y": 5.425
+      },
+      {
+       "x": 11.8,
+       "y": 5.575
+      },
+      {
+       "x": 11.6,
+       "y": 5.575
+      }
+     ],
+     "altura": 0.1,
+     "recintos": [
+      "rec-r-105"
+     ]
+    },
+    {
+     "id": "electrica-26",
+     "nivel": 1,
+     "base": 0.3,
+     "tipo": "Enchufe",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 11.6,
+       "y": 2.925
+      },
+      {
+       "x": 11.8,
+       "y": 2.925
+      },
+      {
+       "x": 11.8,
+       "y": 3.075
+      },
+      {
+       "x": 11.6,
+       "y": 3.075
+      }
+     ],
+     "altura": 0.1,
+     "recintos": [
+      "rec-r-103"
+     ]
+    },
+    {
+     "id": "electrica-27",
+     "nivel": 1,
+     "base": 2.3,
+     "tipo": "Circuito de alumbrado",
+     "forma": "linea",
+     "puntos": [
+      {
+       "x": 11.6,
+       "y": 7.6
+      },
+      {
+       "x": 9.5,
+       "y": 6
+      },
+      {
+       "x": 5,
+       "y": 5.5
+      },
+      {
+       "x": 2,
+       "y": 5.5
+      }
+     ],
+     "recintos": [
+      "rec-r-105",
+      "rec-r-104"
+     ]
+    },
+    {
+     "id": "electrica-28",
+     "nivel": 1,
+     "base": 2.3,
+     "tipo": "Circuito de alumbrado",
+     "forma": "linea",
+     "puntos": [
+      {
+       "x": 5,
+       "y": 5.5
+      },
+      {
+       "x": 3.5,
+       "y": 1.5
+      }
+     ],
+     "recintos": [
+      "rec-r-104",
+      "rec-r-101"
+     ]
+    },
+    {
+     "id": "electrica-29",
+     "nivel": 1,
+     "base": 2.3,
+     "tipo": "Circuito de alumbrado",
+     "forma": "linea",
+     "puntos": [
+      {
+       "x": 9.5,
+       "y": 6
+      },
+      {
+       "x": 8.5,
+       "y": 2
+      },
+      {
+       "x": 11,
+       "y": 2
+      }
+     ],
+     "recintos": [
+      "rec-r-102",
+      "rec-r-105",
+      "rec-r-103"
+     ]
+    },
+    {
+     "id": "electrica-30",
+     "nivel": 1,
+     "base": 0.3,
+     "tipo": "Circuito de enchufes",
+     "forma": "linea",
+     "puntos": [
+      {
+       "x": 11.6,
+       "y": 7.6
+      },
+      {
+       "x": 11.7,
+       "y": 5.5
+      },
+      {
+       "x": 11.7,
+       "y": 3
+      }
+     ],
+     "recintos": [
+      "rec-r-105",
+      "rec-r-103"
+     ]
+    },
+    {
+     "id": "electrica-31",
+     "nivel": 1,
+     "base": 0.3,
+     "tipo": "Circuito de enchufes",
+     "forma": "linea",
+     "puntos": [
+      {
+       "x": 11.6,
+       "y": 7.6
+      },
+      {
+       "x": 9,
+       "y": 7.8
+      },
+      {
+       "x": 3,
+       "y": 7.8
+      },
+      {
+       "x": 0.3,
+       "y": 7
+      },
+      {
+       "x": 0.3,
+       "y": 4
+      },
+      {
+       "x": 0.3,
+       "y": 1.5
+      },
+      {
+       "x": 6.7,
+       "y": 0.4
+      }
+     ],
+     "recintos": [
+      "rec-r-104",
+      "rec-r-101",
+      "rec-r-105"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sanitaria",
+   "elementos": [
+    {
+     "id": "sanitaria-32",
+     "nivel": 1,
+     "base": 0,
+     "tipo": "Ducha",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 7.1,
+       "y": 3.1
+      },
+      {
+       "x": 7.9,
+       "y": 3.1
+      },
+      {
+       "x": 7.9,
+       "y": 3.9
+      },
+      {
+       "x": 7.1,
+       "y": 3.9
+      }
+     ],
+     "altura": 0.05,
+     "recintos": [
+      "rec-r-102"
+     ]
+    },
+    {
+     "id": "sanitaria-33",
+     "nivel": 1,
+     "base": 0.75,
+     "tipo": "Lavaplatos",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 9,
+       "y": 7.35
+      },
+      {
+       "x": 10,
+       "y": 7.35
+      },
+      {
+       "x": 10,
+       "y": 7.85
+      },
+      {
+       "x": 9,
+       "y": 7.85
+      }
+     ],
+     "altura": 0.15,
+     "recintos": [
+      "rec-r-105"
+     ]
+    },
+    {
+     "id": "sanitaria-34",
+     "nivel": 1,
+     "base": 0,
+     "tipo": "Lavadero",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 11.1,
+       "y": 0.3
+      },
+      {
+       "x": 11.7,
+       "y": 0.3
+      },
+      {
+       "x": 11.7,
+       "y": 0.9
+      },
+      {
+       "x": 11.1,
+       "y": 0.9
+      }
+     ],
+     "altura": 0.85,
+     "recintos": [
+      "rec-r-103"
+     ]
+    },
+    {
+     "id": "sanitaria-35",
+     "nivel": 1,
+     "base": 0,
+     "tipo": "WC",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 9.2,
+       "y": 0.15
+      },
+      {
+       "x": 9.6,
+       "y": 0.15
+      },
+      {
+       "x": 9.6,
+       "y": 0.83
+      },
+      {
+       "x": 9.2,
+       "y": 0.83
+      }
+     ],
+     "altura": 0.4,
+     "recintos": [
+      "rec-r-102"
+     ]
+    },
+    {
+     "id": "sanitaria-36",
+     "nivel": 1,
+     "base": 0.6,
+     "tipo": "Lavamanos",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 7.25,
+       "y": 0.3
+      },
+      {
+       "x": 7.75,
+       "y": 0.3
+      },
+      {
+       "x": 7.75,
+       "y": 0.7
+      },
+      {
+       "x": 7.25,
+       "y": 0.7
+      }
+     ],
+     "altura": 0.25,
+     "recintos": [
+      "rec-r-102"
+     ]
+    },
+    {
+     "id": "sanitaria-37",
+     "nivel": 1,
+     "base": 1.4,
+     "tipo": "Calefont o termo",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 11.4,
+       "y": 3.45
+      },
+      {
+       "x": 11.8,
+       "y": 3.45
+      },
+      {
+       "x": 11.8,
+       "y": 3.75
+      },
+      {
+       "x": 11.4,
+       "y": 3.75
+      }
+     ],
+     "altura": 0.6,
+     "recintos": [
+      "rec-r-103"
+     ]
+    },
+    {
+     "id": "sanitaria-38",
+     "nivel": 1,
+     "base": 0.3,
+     "tipo": "Agua fría",
+     "forma": "linea",
+     "puntos": [
+      {
+       "x": 11.9,
+       "y": 3.8
+      },
+      {
+       "x": 11.9,
+       "y": 7.4
+      },
+      {
+       "x": 9.5,
+       "y": 7.4
+      }
+     ],
+     "recintos": [
+      "rec-r-105",
+      "rec-r-103"
+     ]
+    },
+    {
+     "id": "sanitaria-39",
+     "nivel": 1,
+     "base": 0.3,
+     "tipo": "Agua fría",
+     "forma": "linea",
+     "puntos": [
+      {
+       "x": 11.9,
+       "y": 3.8
+      },
+      {
+       "x": 10.2,
+       "y": 3.8
+      },
+      {
+       "x": 10.2,
+       "y": 0.5
+      },
+      {
+       "x": 7.5,
+       "y": 0.5
+      }
+     ],
+     "recintos": [
+      "rec-r-103",
+      "rec-r-102"
+     ]
+    },
+    {
+     "id": "sanitaria-40",
+     "nivel": 1,
+     "base": 0.3,
+     "tipo": "Agua fría",
+     "forma": "linea",
+     "puntos": [
+      {
+       "x": 10.2,
+       "y": 1.8
+      },
+      {
+       "x": 7.2,
+       "y": 1.8
+      },
+      {
+       "x": 7.2,
+       "y": 3.5
+      }
+     ],
+     "recintos": [
+      "rec-r-102",
+      "rec-r-103"
+     ]
+    },
+    {
+     "id": "sanitaria-41",
+     "nivel": 1,
+     "base": 0.35,
+     "tipo": "Agua caliente",
+     "forma": "linea",
+     "puntos": [
+      {
+       "x": 11.6,
+       "y": 3.6
+      },
+      {
+       "x": 11.6,
+       "y": 7.2
+      },
+      {
+       "x": 9.7,
+       "y": 7.2
+      }
+     ],
+     "recintos": [
+      "rec-r-105",
+      "rec-r-103"
+     ]
+    },
+    {
+     "id": "sanitaria-42",
+     "nivel": 1,
+     "base": 0.35,
+     "tipo": "Agua caliente",
+     "forma": "linea",
+     "puntos": [
+      {
+       "x": 11.6,
+       "y": 3.6
+      },
+      {
+       "x": 10.4,
+       "y": 3.6
+      },
+      {
+       "x": 10.4,
+       "y": 0.7
+      },
+      {
+       "x": 7.7,
+       "y": 0.7
+      }
+     ],
+     "recintos": [
+      "rec-r-103",
+      "rec-r-102"
+     ]
+    },
+    {
+     "id": "sanitaria-43",
+     "nivel": 1,
+     "base": 0,
+     "tipo": "Alcantarillado",
+     "forma": "linea",
+     "puntos": [
+      {
+       "x": 9.4,
+       "y": 0.5
+      },
+      {
+       "x": 9.4,
+       "y": 3
+      },
+      {
+       "x": 7.5,
+       "y": 3
+      },
+      {
+       "x": 7.5,
+       "y": 3.5
+      }
+     ],
+     "recintos": [
+      "rec-r-102"
+     ]
+    },
+    {
+     "id": "sanitaria-44",
+     "nivel": 1,
+     "base": 0,
+     "tipo": "Alcantarillado",
+     "forma": "linea",
+     "puntos": [
+      {
+       "x": 9.4,
+       "y": 3
+      },
+      {
+       "x": 10,
+       "y": 3
+      }
+     ],
+     "recintos": [
+      "rec-r-102"
+     ]
+    },
+    {
+     "id": "sanitaria-45",
+     "nivel": 1,
+     "base": 0,
+     "tipo": "Alcantarillado",
+     "forma": "linea",
+     "puntos": [
+      {
+       "x": 11.4,
+       "y": 0.6
+      },
+      {
+       "x": 11.4,
+       "y": 2.5
+      },
+      {
+       "x": 10,
+       "y": 2.5
+      }
+     ],
+     "recintos": [
+      "rec-r-103"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clima",
+   "elementos": [
+    {
+     "id": "clima-46",
+     "nivel": 1,
+     "base": 2.05,
+     "tipo": "Equipo de aire acondicionado",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 3.05,
+       "y": 3.13
+      },
+      {
+       "x": 3.95,
+       "y": 3.13
+      },
+      {
+       "x": 3.95,
+       "y": 3.37
+      },
+      {
+       "x": 3.05,
+       "y": 3.37
+      }
+     ],
+     "altura": 0.3,
+     "recintos": [
+      "rec-r-104"
+     ]
+    },
+    {
+     "id": "clima-47",
+     "nivel": 1,
+     "base": 2.34,
+     "tipo": "Rejilla o difusor",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 8.35,
+       "y": 2.85
+      },
+      {
+       "x": 8.65,
+       "y": 2.85
+      },
+      {
+       "x": 8.65,
+       "y": 3.15
+      },
+      {
+       "x": 8.35,
+       "y": 3.15
+      }
+     ],
+     "altura": 0.04,
+     "recintos": [
+      "rec-r-102"
+     ]
+    },
+    {
+     "id": "clima-48",
+     "nivel": 1,
+     "base": 2.55,
+     "tipo": "Ducto de extracción",
+     "forma": "linea",
+     "puntos": [
+      {
+       "x": 8.5,
+       "y": 3
+      },
+      {
+       "x": 8.5,
+       "y": 3.9
+      }
+     ],
+     "recintos": [
+      "rec-r-102"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "gas",
+   "elementos": [
+    {
+     "id": "gas-49",
+     "nivel": 1,
+     "base": 0,
+     "tipo": "Cocina a gas",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 7.7,
+       "y": 7.3
+      },
+      {
+       "x": 8.3,
+       "y": 7.3
+      },
+      {
+       "x": 8.3,
+       "y": 7.9
+      },
+      {
+       "x": 7.7,
+       "y": 7.9
+      }
+     ],
+     "altura": 0.9,
+     "recintos": [
+      "rec-r-105"
+     ]
+    },
+    {
+     "id": "gas-50",
+     "nivel": 1,
+     "base": 0.8,
+     "tipo": "Medidor de gas",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 11.65,
+       "y": 0.2
+      },
+      {
+       "x": 11.95,
+       "y": 0.2
+      },
+      {
+       "x": 11.95,
+       "y": 0.4
+      },
+      {
+       "x": 11.65,
+       "y": 0.4
+      }
+     ],
+     "altura": 0.35,
+     "recintos": [
+      "rec-r-103"
+     ]
+    },
+    {
+     "id": "gas-51",
+     "nivel": 1,
+     "base": 0.5,
+     "tipo": "Llave de gas",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 8.525,
+       "y": 7.025
+      },
+      {
+       "x": 8.675,
+       "y": 7.025
+      },
+      {
+       "x": 8.675,
+       "y": 7.175
+      },
+      {
+       "x": 8.525,
+       "y": 7.175
+      }
+     ],
+     "altura": 0.1,
+     "recintos": [
+      "rec-r-105"
+     ]
+    },
+    {
+     "id": "gas-52",
+     "nivel": 1,
+     "base": 0.3,
+     "tipo": "Gas natural",
+     "forma": "linea",
+     "puntos": [
+      {
+       "x": 11.8,
+       "y": 0.4
+      },
+      {
+       "x": 10.7,
+       "y": 0.4
+      },
+      {
+       "x": 10.7,
+       "y": 7.1
+      },
+      {
+       "x": 8.3,
+       "y": 7.1
+      }
+     ],
+     "recintos": [
+      "rec-r-105",
+      "rec-r-103"
+     ]
+    }
+   ]
+  }
+ ],
+ "validado": false,
+ "creado_en": "2026-12-19T12:00:00.000Z"
+}

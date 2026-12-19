@@ -9,7 +9,7 @@ export const Punto = z.object({ x: z.number(), y: z.number() });
 export type Punto = z.infer<typeof Punto>;
 
 /** Capas que se prenden y apagan en el visor. Los recintos van aparte, en `Plano.recintos`. */
-export const CapaPlanoId = z.enum(["arquitectura", "estructura", "electrica", "sanitaria", "clima"]);
+export const CapaPlanoId = z.enum(["arquitectura", "estructura", "electrica", "sanitaria", "clima", "gas"]);
 export type CapaPlanoId = z.infer<typeof CapaPlanoId>;
 
 const baseElemento = {
@@ -17,6 +17,16 @@ const baseElemento = {
   nivel: z.int(),
   /** Altura desde el piso del nivel donde parte el elemento. */
   base: z.number().min(0),
+  /**
+   * 3.25 · Qué es, en las capas de instalaciones: "Luminaria", "Enchufe", "Agua fría", "WC", "Ducto"…
+   * (ver `instalaciones.ts`). Lo pone PLANO al leer un CAD o un IFC; sin él, el visor usa el nombre de la capa.
+   */
+  tipo: z.string().min(1).max(60).optional(),
+  /**
+   * 3.25 · Recintos (`Recinto.id`) donde está el elemento, primero el que tiene la mayor parte. Vacío si
+   * queda fuera de todos. Lo calcula `ubicarInstalaciones`; si no viene, se calcula con `recintosDeElemento`.
+   */
+  recintos: z.array(Id).optional(),
 };
 
 export const ElementoPlano = z.discriminatedUnion("forma", [

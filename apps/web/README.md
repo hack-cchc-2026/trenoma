@@ -185,6 +185,15 @@ Se calcula en la web sobre el `Hallazgo` del contrato (`GET /api/hallazgos`), co
 - Borrar: acción de servidor `plano/cad/acciones.ts`, con confirmación.
 - Modo de ejemplo: muestra el departamento ficticio de `src/ejemplos/dibujo-cad-ejemplo.json` (copia del de `services/plano/ejemplos`) y no deja subir.
 
+## Instalaciones por recinto, con gas (tarea 3.25)
+
+En `/plano`, tocar un recinto (o una cañería, un cable o un equipo) abre su ficha de instalaciones: qué equipos tiene de cada especialidad (luminarias, enchufes, WC, lavamanos, rejillas…) y cuántos metros de cada red lo recorren (agua fría, alcantarillado, circuito de alumbrado…). El recinto queda marcado y las instalaciones de otros recintos se ven tenues, en 2D y en 3D (ahí también se elige tocando la losa). Al pasar el mouse por una instalación se ve qué es y en qué recinto está. Los equipos chicos se dibujan llenos para distinguirlos de shafts y ductos.
+
+- Gas es una capa más («Gas», color ocre `capa.gas`): se prende y apaga como las otras, tiene herramienta «Cañería de gas» en el editor y destino «Gas» al pasar un CAD.
+- Usa `tipo` y `recintos` de cada elemento si PLANO los trae (CAD o IFC, ver el README de PLANO); si no (planos guardados antes), los calcula en el momento con las mismas reglas de `@trenoma/contracts` y usa el tipo de la capa («Cañería», «Circuito eléctrico», «Ducto»).
+- Código: `lib/plano/instalaciones.ts`, `components/plano/instalaciones-recinto.tsx`, cambios en `visor-plano.tsx` (`recintoElegido`), `plano-svg.tsx` y `escena3d.ts`/`plano-3d.tsx`. Pruebas en `test/instalaciones.test.ts`.
+- Modo de ejemplo: «Instalaciones» (`/plano?ejemplo=instalaciones`), un departamento leído por PLANO desde un DXF ficticio, con 2 hallazgos.
+
 ## Ajustes: modelo de IA (tarea 3.10)
 
 La sección del modelo de IA en `/ajustes` es solo de la jefa de obra. Muestra qué modelo usa el agente en su empresa (y si viene del `.env` o lo eligió alguien), y deja elegir:

@@ -7,6 +7,12 @@
  *   `datos/planilla-casa-fzk.csv`, con los dos hallazgos de `docs/pruebas/casa-dos-pisos.ts` y uno verde más en la galería.
  * - dosPisos: casa ficticia de 10 × 8 m con piezas en ambos pisos, generada por PLANO desde su modelo IFC
  *   (`services/plano/scripts/casa-dos-pisos.ts`). Se ve con techo en el 3D.
+ * - duplex: duplex de 2 pisos leído por PLANO desde un DWG real (dos plantas lado a lado, sin capa de recintos):
+ *   recintos deducidos de los muros, nombres por muebles, escalera y muros de línea doble. Sin hallazgos.
+ *   Se regenera con `planoDesdeCad` (services/plano/src/cad) si cambia el lector.
+ * - instalaciones (3.25): departamento ficticio leído por PLANO desde `services/plano/ejemplos/depto-instalaciones.dxf`,
+ *   con luminarias, enchufes, artefactos, redes de agua y alcantarillado, split y extracción, cada uno con su tipo
+ *   y su recinto. Se regenera con `node scripts/crear-depto-instalaciones.ts` en services/plano y se copia aquí.
  */
 import { Hallazgo, Plano } from "@trenoma/contracts";
 import { hallazgos, plano as planoAromos } from "@trenoma/contracts/ejemplos";
@@ -14,6 +20,8 @@ import conMedidas from "./plano-con-medidas.json" with { type: "json" };
 import casaFzk from "./plano-casa-fzk.json" with { type: "json" };
 import casaDosPisos from "./plano-casa-dos-pisos.json" with { type: "json" };
 import soloM2 from "./plano-solo-m2.json" with { type: "json" };
+import duplexDwg from "./plano-duplex-dwg.json" with { type: "json" };
+import deptoInstalaciones from "./plano-depto-instalaciones.json" with { type: "json" };
 import { marcoDe } from "../lib/plano/geometria.ts";
 
 const planoCasa = Plano.parse(casaFzk);
@@ -165,6 +173,47 @@ const hallazgosDosPisos = [
   },
 ].map((h) => Hallazgo.parse(h));
 
+const planoDepto = Plano.parse(deptoInstalaciones);
+const enDepto = (codigo: string, punto: { x: number; y: number }) => {
+  const r = planoDepto.recintos.find((x) => x.codigo === codigo)!;
+  return { recinto_id: r.id, codigo: r.codigo, nombre: r.nombre, nivel: r.nivel, punto };
+};
+const deDepto = { empresa_id: planoDepto.empresa_id, obra_id: planoDepto.obra_id };
+const hallazgosDepto = [
+  {
+    id: "hal-depto-002",
+    ...deDepto,
+    codigo: "H-002",
+    texto: "El enchufe de la cocina que está al lado de la logia se calienta y huele a quemado",
+    foto_url: null,
+    zona: enDepto("R-105", { x: 11.1, y: 5.5 }),
+    tipo: "Enchufe en mal estado",
+    partida: { id: "par-depto-411", codigo: "4.1.1", nombre: "Instalación eléctrica interior" },
+    prioridad: "rojo",
+    solucion_propuesta: "Cortar el circuito de enchufes en el tablero de la cocina y cambiar el enchufe hoy.",
+    asignacion_propuesta: { cuadrilla: { id: "cua-depto-ele", nombre: "Cuadrilla Eléctrica" }, trabajador: { id: "tra-depto-bravo", nombre: "C. Bravo" } },
+    ...sinDecidir,
+    reportado_por: pedro,
+    creado_en: "2026-12-19T10:40:00-03:00",
+  },
+  {
+    id: "hal-depto-001",
+    ...deDepto,
+    codigo: "H-001",
+    texto: "Gotea agua bajo el lavamanos del baño, la cañería de agua fría está suelta",
+    foto_url: null,
+    zona: enDepto("R-102", { x: 8, y: 1.1 }),
+    tipo: "Filtración",
+    partida: { id: "par-depto-321", codigo: "3.2.1", nombre: "Agua potable y alcantarillado" },
+    prioridad: "amarillo",
+    solucion_propuesta: "Cerrar la llave de paso del baño, apretar la unión de agua fría del lavamanos y revisar que no quede humedad.",
+    asignacion_propuesta: { cuadrilla: { id: "cua-depto-san", nombre: "Cuadrilla Sanitaria" }, trabajador: { id: "tra-depto-toro", nombre: "L. Toro" } },
+    ...sinDecidir,
+    reportado_por: pedro,
+    creado_en: "2026-12-19T10:05:00-03:00",
+  },
+].map((h) => Hallazgo.parse(h));
+
 export interface PlanoEjemplo {
   id: string;
   nombre: string;
@@ -179,6 +228,8 @@ export const planosEjemplo: PlanoEjemplo[] = [
   { id: "medidas", nombre: "Planilla con medidas · 2 pisos", corto: "Con medidas", plano: Plano.parse(conMedidas), hallazgos: [] },
   { id: "casa", nombre: "Casa FZK · casa real de 2 pisos con hallazgos", corto: "Casa FZK", plano: planoCasa, hallazgos: hallazgosCasa },
   { id: "dos-pisos", nombre: "Casa de 2 pisos · piezas en ambos pisos, con techo", corto: "Casa 2 pisos", plano: planoDosPisos, hallazgos: hallazgosDosPisos },
+  { id: "instalaciones", nombre: "Depto con instalaciones · desde un CAD, cada una en su recinto", corto: "Instalaciones", plano: planoDepto, hallazgos: hallazgosDepto },
+  { id: "duplex", nombre: "Duplex desde un DWG · 2 plantas, recintos deducidos", corto: "Duplex DWG", plano: Plano.parse(duplexDwg), hallazgos: [] },
   { id: "solo-m2", nombre: "Planilla solo con m² · subterráneo", corto: "Solo m²", plano: Plano.parse(soloM2), hallazgos: [] },
 ];
 

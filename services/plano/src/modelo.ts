@@ -8,7 +8,7 @@
  * - mover todo para que parta en (0, 0) y quede en metros redondeados al milímetro.
  */
 import { randomUUID } from "node:crypto";
-import { CapaPlanoId, Plano, type CapaPlano, type ElementoPlano, type FilaRecinto, type Nivel, type Punto, type Recinto } from "@trenoma/contracts";
+import { CapaPlanoId, Plano, ubicarInstalaciones, type CapaPlano, type ElementoPlano, type FilaRecinto, type Nivel, type Punto, type Recinto } from "@trenoma/contracts";
 import { nombreNivel, type OpcionesPlano } from "./generador.ts";
 import { areaDe, type ModeloIfc } from "./ifc.ts";
 import { redondear } from "./util.ts";
@@ -93,13 +93,15 @@ export function planoDesdeModelo(modelo: ModeloIfc, opciones: OpcionesPlano): Re
     cuenta.set(clave, k);
     const base = r3(Math.max(0, e.zMin - cotaDe(e.piso)));
     const id = `${e.capa}-${n}-${k}`;
-    if (e.forma === "linea") capas.get(e.capa)!.push({ id, nivel: n, forma: "linea", base, puntos: e.puntos.map(mover) });
-    else capas.get(e.capa)!.push({ id, nivel: n, forma: "poligono", base, altura: r3(Math.max(0.05, e.zMax - e.zMin)), puntos: e.puntos.map(mover) });
+    const tipo = e.tipo ? { tipo: e.tipo } : {};
+    if (e.forma === "linea") capas.get(e.capa)!.push({ id, nivel: n, forma: "linea", base, puntos: e.puntos.map(mover), ...tipo });
+    else capas.get(e.capa)!.push({ id, nivel: n, forma: "poligono", base, altura: r3(Math.max(0.05, e.zMax - e.zMin)), puntos: e.puntos.map(mover), ...tipo });
   }
   const capasPlano: CapaPlano[] = [...capas].map(([id, lista]) => ({ id, elementos: lista }));
   const puntos = [...recintos.flatMap((r) => r.poligono), ...capasPlano.flatMap((c) => c.elementos.flatMap((e) => e.puntos))];
 
-  const plano = Plano.parse({
+  // 3.25: cada instalación queda con los recintos donde está.
+  const plano = ubicarInstalaciones(Plano.parse({
     id: opciones.id ?? `pla-${randomUUID()}`,
     empresa_id: opciones.empresa_id,
     obra_id: opciones.obra_id,
@@ -110,7 +112,7 @@ export function planoDesdeModelo(modelo: ModeloIfc, opciones: OpcionesPlano): Re
     capas: capasPlano,
     validado: false,
     creado_en: (opciones.ahora ?? new Date()).toISOString(),
-  });
+  }));
 
   const porCapa = capasPlano.filter((c) => c.elementos.length).map((c) => `${c.elementos.length} de ${c.id}`);
   const resumen = `Modelo ${modelo.esquema}: ${recintos.length} recintos en ${niveles.length} ${niveles.length === 1 ? "piso" : "pisos"}${porCapa.length ? `, ${porCapa.join(", ")}` : ""}.`;

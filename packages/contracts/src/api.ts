@@ -57,6 +57,8 @@ export const ResultadoPlanoCad = z.object({
   plano: Plano,
   capas: z.array(z.object({ nombre: z.string(), destino: DestinoCapaCad, elementos: z.int().min(0) })),
   avisos: z.array(z.string()),
+  /** Pisos que dejó este CAD (más de uno si traía plantas lado a lado). */
+  pisos: z.array(z.int()).default([]),
 });
 export type ResultadoPlanoCad = z.infer<typeof ResultadoPlanoCad>;
 

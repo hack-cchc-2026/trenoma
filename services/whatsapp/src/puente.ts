@@ -51,7 +51,8 @@ export const TEXTOS = {
     'Escribe "nuevo" para empezar otro reporte.',
   sinSesion: "No pude abrir tu sesión en MODUAR. Avísale a la jefa de obra para que revise tu cuenta.",
   sinObra: "No encontré una obra para tu usuario. Avísale a la jefa de obra.",
-  sinRespuesta: "El agente no respondió nada. Intenta de nuevo.",
+  sinRespuesta: "No alcancé a responderte. Escríbeme de nuevo y retomo lo que me contaste.",
+  tiempo: "Me demoré más de la cuenta y no alcancé a responderte. Escríbeme de nuevo y retomo lo que me contaste.",
   pausa: "El agente está en pausa en esta obra. Avísale directo a la jefa de obra.",
   sinPermiso: "Tu usuario no puede reportar con el agente. Habla con la jefa de obra.",
   falla: "El agente no pudo responder ahora. Intenta de nuevo en un rato.",
@@ -86,8 +87,15 @@ export function aWhatsApp(texto: string): string {
     .trim();
 }
 
+/** Fallas de paso: lo que contó la persona no se pierde y se retoma en el turno siguiente. */
+const PASAJERAS = new Set(["tiempo", "vacio", "sin_conexion", "interno"]);
+
 function textoDeError(r: Extract<RespuestaAgente, { ok: false }>): string {
   switch (r.codigo) {
+    case "tiempo":
+      return TEXTOS.tiempo;
+    case "vacio":
+      return TEXTOS.sinRespuesta;
     case "agente_en_pausa":
       return TEXTOS.pausa;
     case "sin_sesion":
@@ -122,6 +130,8 @@ interface Estado {
   pendientes: Entrante[];
   timer: NodeJS.Timeout | null;
   cola: Promise<void>;
+  /** Lo que la persona mandó y el agente no alcanzó a responder: va junto con su próximo mensaje. */
+  arrastre: MensajeChat | null;
 }
 
 /**
@@ -138,7 +148,7 @@ export function crearPuente(opciones: OpcionesPuente) {
 
   const estadoDe = (telefono: string): Estado => {
     let e = estados.get(telefono);
-    if (!e) estados.set(telefono, (e = { mensajes: [], ultima: 0, pendientes: [], timer: null, cola: Promise.resolve() }));
+    if (!e) estados.set(telefono, (e = { mensajes: [], ultima: 0, pendientes: [], timer: null, cola: Promise.resolve(), arrastre: null }));
     return e;
   };
 
@@ -183,15 +193,23 @@ export function crearPuente(opciones: OpcionesPuente) {
     // La primera foto queda en Storage, como en la app, para que el hallazgo la muestre.
     const foto_id = validas[0] ? await supabase.subirFoto(sesion, obra_id, validas[0]).catch(() => null) : null;
 
-    if (ahora() - estado.ultima > CONVERSACION_VENCE_MS) estado.mensajes = [];
+    if (ahora() - estado.ultima > CONVERSACION_VENCE_MS) {
+      estado.mensajes = [];
+      estado.arrastre = null;
+    }
+    // Si el turno anterior quedó sin respuesta, lo que dijo entonces va adelante de lo nuevo, en un solo mensaje.
+    const antes = estado.arrastre;
+    estado.arrastre = null;
+    const foto_final = foto_id ?? antes?.metadata?.foto_id;
     const mensaje: MensajeChat = {
       id: randomUUID(),
       role: "user",
       parts: [
+        ...(antes?.parts ?? []),
         ...validas.map((f) => ({ type: "file" as const, mediaType: f.mediaType, url: `data:${f.mediaType};base64,${f.datos.toString("base64")}` })),
         ...(textos.length ? [{ type: "text" as const, text: textos.join("\n") }] : []),
       ],
-      ...(foto_id ? { metadata: { foto_id } } : {}),
+      ...(foto_final ? { metadata: { foto_id: foto_final } } : {}),
     };
     const historial = podar([...estado.mensajes, mensaje]);
 
@@ -201,10 +219,16 @@ export function crearPuente(opciones: OpcionesPuente) {
 
     if (!r.ok) {
       console.warn(`[whatsapp] el agente respondió ${r.codigo} a ${telefono}: ${r.mensaje}`);
+      if (PASAJERAS.has(r.codigo)) {
+        estado.arrastre = mensaje;
+        estado.ultima = ahora();
+        // Ya escribió algo más: el próximo turno responde todo junto. Un aviso de falla ahora llegaría
+        // desfasado, como si contestara al mensaje nuevo.
+        if (estado.pendientes.length > 0) return;
+      }
       return responder(telefono, textoDeError(r));
     }
-    const partes = [aWhatsApp(r.texto), ...r.hallazgos.map(resumirHallazgo)].filter(Boolean);
-    const respuesta = partes.join("\n\n") || TEXTOS.sinRespuesta;
+    const respuesta = [aWhatsApp(r.texto), ...r.hallazgos.map(resumirHallazgo)].filter(Boolean).join("\n\n");
     estado.mensajes = podar([...historial, { id: randomUUID(), role: "assistant", parts: [{ type: "text", text: respuesta }] }]);
     estado.ultima = ahora();
     await responder(telefono, respuesta);
@@ -232,6 +256,7 @@ export function crearPuente(opciones: OpcionesPuente) {
       if (!entrante.foto && (comando === "nuevo" || comando === "reiniciar")) {
         estado.mensajes = [];
         estado.pendientes = [];
+        estado.arrastre = null;
         return responder(contacto.telefono, TEXTOS.nuevo);
       }
       if (!entrante.foto && (comando === "ayuda" || comando === "hola")) {

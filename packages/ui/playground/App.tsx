@@ -341,6 +341,7 @@ function PlanoDemo() {
     electrica: false,
     sanitaria: true,
     clima: false,
+    gas: false,
     hallazgos: true,
   });
   const set = (c: CapaVisible) => (v: boolean) => setCapas((s) => ({ ...s, [c]: v }));

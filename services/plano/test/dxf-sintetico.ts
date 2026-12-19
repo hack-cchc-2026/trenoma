@@ -215,3 +215,86 @@ export function casaInstalaciones(): Dxf {
   d.rectangulo("MOBILIARIO", 1, 5.5, 1.6, 2);
   return d;
 }
+
+/**
+ * 3.25 · Departamento ficticio de 12 × 8 m con instalaciones como las dibuja una oficina: símbolos (bloques)
+ * de luminarias, interruptores, enchufes y tablero; artefactos sanitarios en la capa de arquitectura; redes
+ * de agua fría, agua caliente y alcantarillado por capa; una cañería de una capa genérica que solo se
+ * reconoce por su texto («ALC Ø110»); split, rejilla y ducto de extracción; red de gas natural con medidor,
+ * llave y cocina. Hay una cama (mueble) que no es instalación. En metros, y hacia arriba como en CAD.
+ */
+export function departamentoInstalaciones(): Dxf {
+  const d = new Dxf({ insunits: 6 })
+    .capa("A-MUROS", 7)
+    .capa("RECINTOS", 8)
+    .capa("TEXTOS", 7)
+    .capa("COTAS", 2)
+    .capa("MOBILIARIO", 8)
+    .capa("A-ARTEFACTOS", 8)
+    .capa("E-ALUMBRADO", 1)
+    .capa("E-ENCHUFES", 1)
+    .capa("E-TABLERO", 1)
+    .capa("IS-AF", 5)
+    .capa("IS-AC", 1)
+    .capa("IS-ALC", 3)
+    .capa("INST SANITARIA", 3)
+    .capa("CLIMA", 6)
+    .capa("M-EXTRACCION", 6)
+    .capa("IG-GAS", 30);
+
+  // Símbolos, con la base al centro. Lo dibujado en la capa "0" toma la capa del bloque.
+  d.bloque("LUMINARIA", [0, 0], (b) => b.circulo("0", 0, 0, 0.15).linea("0", -0.1, -0.1, 0.1, 0.1).linea("0", -0.1, 0.1, 0.1, -0.1));
+  d.bloque("INTERRUPTOR", [0, 0], (b) => b.circulo("0", 0, 0, 0.06).linea("0", 0.04, 0.04, 0.14, 0.14));
+  d.bloque("ENCHUFE", [0, 0], (b) => b.rectangulo("0", -0.1, -0.05, 0.2, 0.1).linea("0", 0, -0.05, 0, 0.05));
+  d.bloque("TDA", [0, 0], (b) => b.rectangulo("0", -0.2, -0.1, 0.4, 0.2).linea("0", -0.2, -0.1, 0.2, 0.1));
+  d.bloque("WC", [0, 0], (b) => b.rectangulo("0", -0.2, 0.15, 0.4, 0.2).polilinea("0", [[-0.18, 0.15], [-0.18, -0.15, 1], [0.18, -0.15], [0.18, 0.15]]));
+  d.bloque("LAVAMANOS", [0, 0], (b) => b.rectangulo("0", -0.25, -0.2, 0.5, 0.4).circulo("0", 0, 0, 0.12));
+  d.bloque("DUCHA", [0, 0], (b) => b.rectangulo("0", -0.4, -0.4, 0.8, 0.8).circulo("0", 0, 0, 0.05));
+  d.bloque("LAVAPLATOS", [0, 0], (b) => b.rectangulo("0", -0.5, -0.25, 1, 0.5).rectangulo("0", -0.45, -0.2, 0.4, 0.4).rectangulo("0", 0.05, -0.2, 0.4, 0.4));
+  d.bloque("LAVADORA", [0, 0], (b) => b.rectangulo("0", -0.3, -0.3, 0.6, 0.6).circulo("0", 0, 0, 0.2));
+  d.bloque("CALEFONT", [0, 0], (b) => b.rectangulo("0", -0.2, -0.15, 0.4, 0.3));
+  d.bloque("SPLIT 12000", [0, 0], (b) => b.rectangulo("0", -0.45, -0.12, 0.9, 0.24));
+  d.bloque("REJILLA", [0, 0], (b) => b.rectangulo("0", -0.15, -0.15, 0.3, 0.3).linea("0", -0.15, 0, 0.15, 0));
+  d.bloque("MEDIDOR GAS", [0, 0], (b) => b.rectangulo("0", -0.15, -0.1, 0.3, 0.2).linea("0", -0.15, -0.1, 0.15, 0.1));
+  d.bloque("LLAVE", [0, 0], (b) => b.polilinea("0", [[-0.06, -0.05], [0.06, 0.05], [0.06, -0.05], [-0.06, 0.05]], true));
+  d.bloque("COCINA 4 PLATOS", [0, 0], (b) => b.rectangulo("0", -0.3, -0.3, 0.6, 0.6).circulo("0", -0.13, -0.13, 0.08).circulo("0", 0.13, 0.13, 0.08));
+  d.bloque("CAMA 2P", [0, 0], (b) => b.rectangulo("0", -0.7, -1, 1.4, 2).rectangulo("0", -0.6, 0.6, 1.2, 0.3));
+
+  // Muros y recintos: Estar comedor y Dormitorio a la izquierda, Cocina, Baño y Logia a la derecha.
+  d.rectangulo("A-MUROS", 0, 0, 12, 8);
+  d.linea("A-MUROS", 7, 0, 7, 8).linea("A-MUROS", 0, 5, 7, 5).linea("A-MUROS", 7, 4, 12, 4).linea("A-MUROS", 10, 4, 10, 8);
+  const pieza = (x: number, y: number, w: number, h: number, nombre: string) =>
+    d.polilinea("RECINTOS", [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true).texto("TEXTOS", x + w / 2 - 0.6, y + h / 2, 0.25, nombre);
+  pieza(0, 0, 7, 5, "Estar comedor");
+  pieza(7, 0, 5, 4, "Cocina");
+  pieza(0, 5, 7, 3, "Dormitorio");
+  pieza(7, 4, 3, 4, "Baño");
+  pieza(10, 4, 2, 4, "Logia");
+  d.linea("COTAS", 0, -0.8, 12, -0.8).texto("COTAS", 6, -1, 0.2, "12,00");
+  d.insertar("MOBILIARIO", "CAMA 2P", 3.5, 6.5, { giro: 90 });
+
+  // Eléctrica: luminarias con su interruptor, enchufes y el tablero en la cocina.
+  for (const [x, y] of [[2, 2.5], [5, 2.5], [3.5, 6.5], [9.5, 2], [8.5, 6], [11, 6]] as const) d.insertar("E-ALUMBRADO", "LUMINARIA", x, y);
+  for (const [x, y] of [[6.7, 0.4], [6.7, 5.4], [7.4, 3.6]] as const) d.insertar("E-ALUMBRADO", "INTERRUPTOR", x, y);
+  d.polilinea("E-ALUMBRADO", [[11.6, 0.4], [9.5, 2], [5, 2.5], [2, 2.5]]).polilinea("E-ALUMBRADO", [[5, 2.5], [3.5, 6.5]]).polilinea("E-ALUMBRADO", [[9.5, 2], [8.5, 6], [11, 6]]);
+  for (const [x, y] of [[0.3, 1], [0.3, 4], [3, 0.2], [0.3, 6.5], [6.7, 7.6], [9, 0.2], [11.7, 2.5], [11.7, 5]] as const) d.insertar("E-ENCHUFES", "ENCHUFE", x, y);
+  d.polilinea("E-ENCHUFES", [[11.6, 0.4], [11.7, 2.5], [11.7, 5]]).polilinea("E-ENCHUFES", [[11.6, 0.4], [9, 0.2], [3, 0.2], [0.3, 1], [0.3, 4], [0.3, 6.5], [6.7, 7.6]]);
+  d.insertar("E-TABLERO", "TDA", 11.6, 0.4);
+
+  // Sanitaria: artefactos (en la capa de arquitectura) y redes.
+  d.insertar("A-ARTEFACTOS", "WC", 9.4, 7.5).insertar("A-ARTEFACTOS", "LAVAMANOS", 7.5, 7.5).insertar("A-ARTEFACTOS", "DUCHA", 7.5, 4.5);
+  d.insertar("A-ARTEFACTOS", "LAVAPLATOS", 9.5, 0.4).insertar("A-ARTEFACTOS", "LAVADORA", 11.4, 7.4);
+  d.insertar("IS-AC", "CALEFONT", 11.6, 4.4);
+  d.polilinea("IS-AF", [[11.9, 4.2], [11.9, 0.6], [9.5, 0.6]]).polilinea("IS-AF", [[11.9, 4.2], [10.2, 4.2], [10.2, 7.5], [7.5, 7.5]]).polilinea("IS-AF", [[10.2, 6.2], [7.2, 6.2], [7.2, 4.5]]);
+  d.polilinea("IS-AC", [[11.6, 4.4], [11.6, 0.8], [9.7, 0.8]]).polilinea("IS-AC", [[11.6, 4.4], [10.4, 4.4], [10.4, 7.3], [7.7, 7.3]]);
+  d.polilinea("IS-ALC", [[9.4, 7.5], [9.4, 5], [7.5, 5], [7.5, 4.5]]).polilinea("IS-ALC", [[9.4, 5], [10, 5]]);
+  d.polilinea("INST SANITARIA", [[11.4, 7.4], [11.4, 5.5], [10, 5.5]]).texto("INST SANITARIA", 10.7, 5.7, 0.12, "ALC Ø110 PVC");
+
+  // Clima: split en el estar, rejilla y ducto de extracción en el baño.
+  d.insertar("CLIMA", "SPLIT 12000", 3.5, 4.75);
+  d.insertar("M-EXTRACCION", "REJILLA", 8.5, 5).polilinea("M-EXTRACCION", [[8.5, 5], [8.5, 4.1]]);
+  // Gas: medidor en la logia, red de gas natural (solo dice «GN» en su texto) hasta la cocina, con su llave.
+  d.insertar("IG-GAS", "MEDIDOR GAS", 11.8, 7.7).insertar("IG-GAS", "COCINA 4 PLATOS", 8, 0.4).insertar("IG-GAS", "LLAVE", 8.6, 0.9);
+  d.polilinea("IG-GAS", [[11.8, 7.6], [10.7, 7.6], [10.7, 0.9], [8.3, 0.9]]).texto("IG-GAS", 10.8, 6, 0.12, "GN Ø20 Cu");
+  return d;
+}

@@ -92,11 +92,26 @@ Ejemplo ficticio: `ejemplos/departamento-ejemplo.dxf` (departamento de 9 × 7 m 
 
 **Licencia, por revisar:** `@mlightcad/libredwg-web` es **GPL-3.0** (como LibreDWG). Se carga como paquete aparte, solo para convertir DWG, y el resto del servicio no lo usa. Si el repo se publica con otra licencia o se entrega la imagen de Docker, la GPL pide entregar también el código fuente de esa parte y puede alcanzar al servicio que la usa. Si eso no sirve, se puede quitar `dwg.ts` y la dependencia: el DXF sigue funcionando (dxf-parser es MIT) y se le pide a la persona exportar a DXF.
 
+## Instalaciones eléctricas, sanitarias, de clima y de gas (3.25)
+
+Al pasar un CAD al plano («Añadir plano CAD», `POST /api/plano/cad/:id/plano`) o al leer un IFC, cada instalación queda con **qué es** (`tipo`) y **en qué recinto está** (`recintos`), dos campos opcionales de `ElementoPlano`. Las reglas viven en `@trenoma/contracts` (`src/instalaciones.ts`), para que PLANO, la web y el agente usen las mismas.
+
+- **Capa del CAD** (`destinoCapaCadConocido`): además de los nombres de antes, reconoce los de oficinas chilenas: `IE-`, `IS-`, `IC-`, `AF`, `AC`/`ACS`, `ALC`, `ALL`, aguas lluvia, red húmeda o seca, corrientes débiles, VRV, split, extracción, inyección.
+- **Símbolos** (`src/cad/instalaciones-cad.ts`): el lector DXF guarda cada bloque insertado con su caja (`CapaCad.simbolos`). Un bloque chico en una capa de instalaciones es un equipo con el tipo de su nombre o de su capa (luminaria, enchufe, interruptor, tablero, calefont, split, rejilla…). En otra capa (artefactos, mobiliario) cuenta solo si el nombre del bloque lo dice claro: `WC`, `LAVAMANOS`, `DUCHA`, `LAVAPLATOS`, `LAVADORA`… Un plano metido entero en un bloque no cuenta: se toman los símbolos de adentro. Las figuras cerradas chicas sueltas de una capa de instalaciones (el círculo de una luminaria) también son equipos.
+- **Redes**: el tipo sale del nombre de la capa (agua fría, agua caliente, alcantarillado, aguas lluvia, gas, circuito de alumbrado o de enchufes, ducto de extracción…). Si la capa solo dice «sanitaria», del texto que va junto a la línea (`ALC Ø110 PVC` → alcantarillado).
+- **Alturas**: cada equipo va a su altura típica (enchufe a 0,3 m, interruptor a 1,1 m, luminaria bajo el cielo, WC en el piso…), y cada red también (alcantarillado en el piso, alumbrado arriba).
+- **IFC** (`src/ifc.ts`): por la clase (`IfcLightFixture` → Luminaria, `IfcAirTerminal` → Rejilla o difusor…), el `PredefinedType` de los artefactos (`TOILETPAN` → WC), el sistema al que pertenece (`IfcDistributionSystem` `DOMESTICCOLDWATER` → Agua fría) y su nombre. Lee también válvulas, medidores, dampers, transformadores y más clases de IFC4.
+- **Recinto**: `ubicarInstalaciones` pone en cada elemento los recintos de su piso donde está: un equipo por su centro, una red por los recintos que recorre (primero el que tiene más metros). Lo que cae en un muro va al recinto más cercano (hasta 0,6 m). Se recalcula también al guardar un plano editado (`PUT /api/plano`).
+- **Gas** es una capa propia del plano (`CapaPlanoId` y `DestinoCapaCad` «gas»): capas `GAS`, `IG-`, `RED GN`, `GLP`; medidor, regulador, llave, cocina, calefont, caldera y cilindro de gas (en una capa de gas, «COCINA» o «LLAVE» son de gas; fuera de ella, no); redes de gas natural o licuado (también por el texto «GN Ø20»). En IFC, `IfcBurner` y las cañerías, válvulas y medidores de un sistema de gas (`IfcDistributionSystem` `GAS`) o con «gas» en el nombre.
+- **Aviso**: «Instalaciones reconocidas, cada una en su recinto: Enchufe (8), Luminaria (6)…».
+
+Ejemplo ficticio: `ejemplos/depto-instalaciones.dxf` (departamento de 12 × 8 m con bloques de luminarias, enchufes, tablero y artefactos, redes de agua y alcantarillado, split y extracción) y su plano `ejemplos/plano-depto-instalaciones.json`, que es el ejemplo «Instalaciones» de la web. Se rehacen con `node scripts/crear-depto-instalaciones.ts`. Pruebas en `test/instalaciones.test.ts`.
+
 ## Qué sale en el Plano
 
 - `recintos`: id `rec-<código>`, polígono y m².
 - Muros desde los bordes de los recintos, como polígonos con `altura` = altura del piso: exteriores (20 cm) en la capa `estructura` e interiores (12 cm) en `arquitectura`. Un muro compartido sale una sola vez.
-- Desde la planilla, `electrica`, `sanitaria` y `clima` van vacías: la planilla de recintos no las trae. Desde un IFC salen las del modelo.
+- Desde la planilla, `electrica`, `sanitaria` y `clima` van vacías: la planilla de recintos no las trae. Desde un IFC o un CAD salen las del archivo, con `tipo` y `recintos` (ver «Instalaciones»).
 - `niveles`: el piso 1 queda en cota 0, los de arriba se apilan y los subterráneos van hacia abajo.
 - Todo desplazado para partir en (0, 0); `ancho` y `largo` sirven de viewBox.
 

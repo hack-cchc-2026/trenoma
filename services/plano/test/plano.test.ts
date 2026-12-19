@@ -20,7 +20,7 @@ describe("generarPlano", () => {
   it("cumple el contrato Plano", () => {
     expect(Plano.safeParse(plano).success).toBe(true);
     expect(plano).toMatchObject({ ...ids, validado: false });
-    expect(plano.capas.map((c) => c.id)).toEqual(["arquitectura", "estructura", "electrica", "sanitaria", "clima"]);
+    expect(plano.capas.map((c) => c.id)).toEqual(["arquitectura", "estructura", "electrica", "sanitaria", "clima", "gas"]);
     expect(avisos).toEqual([]);
   });
 
