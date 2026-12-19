@@ -95,7 +95,7 @@ export function Chat({ nombre, obraId }: ChatProps) {
       <div aria-live="polite">
         {!obraId && (
           <p role="status" className="px-4 pb-2 text-sm">
-            Falta elegir la obra para reportar. Entra con <span className="dato">/reportar?obra=&lt;id&gt;</span> mientras se conecta la obra del usuario.
+            Tu usuario no tiene una obra asignada. Pídele a la jefa de obra que te agregue a una para poder reportar.
           </p>
         )}
         {subiendo && (

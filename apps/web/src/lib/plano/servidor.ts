@@ -3,6 +3,7 @@ import type { Hallazgo, Plano } from "@trenoma/contracts";
 import { planosEjemplo, type PlanoEjemplo } from "@/ejemplos/planos";
 import { configSupabase, modoEjemplo } from "@/lib/entorno";
 import { crearSupabase } from "@/lib/supabase";
+import { obraActual } from "@/lib/obra";
 import { pedirHallazgos, pedirPlano } from "./api.ts";
 
 export interface PlanoPantalla {
@@ -17,7 +18,8 @@ export interface PlanoPantalla {
 /**
  * El plano que ve la pantalla /plano.
  * - Modo de ejemplo: uno de los planos de ejemplo (`?ejemplo=`), sin backend ni login.
- * - Con Supabase: lo pide a PLANO (`PLANO_URL` en el .env) con el token de la sesión, para la obra `?obra=`.
+ * - Con Supabase: lo pide a PLANO (`PLANO_URL` en el .env) con el token de la sesión, para la obra de la persona
+ *   (`obraActual`: la de `?obra=` si es suya, o la primera de su empresa).
  *   Si falta algo o PLANO responde error, muestra el de ejemplo y lo dice.
  */
 export async function planoDePantalla({ obraId, ejemplo }: { obraId?: string; ejemplo?: string }): Promise<PlanoPantalla> {
@@ -27,17 +29,18 @@ export async function planoDePantalla({ obraId, ejemplo }: { obraId?: string; ej
   const respaldo = (aviso: string): PlanoPantalla => ({ plano: elegido.plano, hallazgos: [], aviso, ejemplo: null });
   const base = process.env.PLANO_URL;
   if (!base || !configSupabase()) return respaldo("Falta conectar PLANO (PLANO_URL). Ves un plano de ejemplo.");
-  if (!obraId) return respaldo("Falta elegir la obra. Ves un plano de ejemplo.");
+  const obra = await obraActual(obraId);
+  if (!obra) return respaldo("Tu usuario no tiene una obra asignada. Ves un plano de ejemplo.");
   const { data } = await (await crearSupabase()).auth.getSession();
   if (!data.session) return respaldo("Tu sesión venció. Vuelve a entrar para ver el plano.");
   try {
     const token = data.session.access_token;
     const agente = process.env.AGENTE_URL;
     const [plano, hallazgos] = await Promise.all([
-      pedirPlano({ obraId, token, base }),
+      pedirPlano({ obraId: obra.id, token, base }),
       // Los hallazgos los entrega el agente (GET /api/hallazgos). Si fallan, el plano se ve igual, sin ellos.
       agente
-        ? pedirHallazgos({ obraId, token, base: agente }).then(
+        ? pedirHallazgos({ obraId: obra.id, token, base: agente }).then(
             (lista) => ({ lista, aviso: null }),
             (e: unknown) => ({ lista: [], aviso: e instanceof Error ? e.message : "No se pudieron traer los hallazgos." }),
           )

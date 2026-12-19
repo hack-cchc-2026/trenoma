@@ -8,6 +8,7 @@ import { connection } from "next/server";
 import { cache } from "react";
 import { configSupabase, modoEjemplo } from "./entorno";
 import { INICIO, SECCIONES, type RutaSeccion } from "./secciones";
+import { obrasDeSesion } from "./obra";
 import { crearSupabase } from "./supabase";
 
 export const COOKIE_EJEMPLO = "modo_ejemplo_rol";
@@ -48,9 +49,16 @@ export async function exigirSeccion(ruta: RutaSeccion): Promise<Token> {
   return token;
 }
 
-/** Nombres para el encabezado. Con Supabase, faltan hasta conectar las tablas (tarea 0.6). */
-export function nombresDe(token: Token): { empresa: string; obra: string } {
+/** Nombres para el encabezado: empresa y obra de la sesión (con Supabase, leídas con su token). */
+export async function nombresDe(token: Token, obraId?: string): Promise<{ empresa: string; obra: string }> {
   // Nombre corto: a 390 px el completo no deja ver el rol.
   if (modoEjemplo()) return { empresa: "Andes Sur", obra: obra.nombre };
-  return { empresa: token.empresa_id, obra: "Obra sin conectar" };
+  const { empresa, obras } = await obrasDeSesion();
+  const actual = obras.find((o) => o.id === obraId) ?? obras[0];
+  return { empresa: corto(empresa ?? token.empresa_id), obra: actual?.nombre ?? "Sin obra asignada" };
+}
+
+/** "Constructora Andes Sur (ficticia)" → "Andes Sur": a 390 px el nombre completo tapa el rol. */
+function corto(empresa: string): string {
+  return empresa.replace(/\s*\(.*\)\s*$/, "").replace(/^Constructora\s+/i, "");
 }

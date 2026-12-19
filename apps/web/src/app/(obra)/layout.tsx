@@ -13,7 +13,7 @@ export default async function LayoutObra({ children }: { children: ReactNode }) 
   return (
     <div className="flex h-dvh flex-col">
       <Encabezado
-        {...nombresDe(token)}
+        {...await nombresDe(token)}
         rol={token.rol}
         acciones={
           <form action={salir}>
