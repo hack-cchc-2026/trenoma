@@ -16,9 +16,9 @@ export async function crearBase() {
   for (const f of ["db/local/00_supabase.sql", ...migraciones, "datos/seed.sql"]) await pg.exec(sql(f));
 
   const conexion = (conRls: boolean): Base => ({
-    comoUsuario: (token, hacer) =>
+    comoUsuario: (token, hacer, actor) =>
       pg.transaction(async (tx) => {
-        await tx.query("select set_config('request.jwt.claims', $1, true), set_config('timezone', $2, true)", [claims(token), ZONA_HORARIA]);
+        await tx.query("select set_config('request.jwt.claims', $1, true), set_config('timezone', $2, true)", [claims(token, actor), ZONA_HORARIA]);
         if (conRls) await tx.exec("set local role authenticated");
         return hacer(async (texto, valores = []) => (await tx.query(texto, valores)).rows as never);
       }),
@@ -33,6 +33,8 @@ const alcance = (letra: string, usuario: number, nombre: string, rol: Rol): Alca
 /** Ids del seed. */
 export const andes = alcance("a", 102, "Pedro Soto", "capataz");
 export const biobio = alcance("b", 102, "Luis Espinoza", "capataz");
+export const jefa = alcance("a", 101, "Carla Muñoz", "jefa_obra");
+export const jefaBiobio = alcance("b", 101, "Rosa Contreras", "jefa_obra");
 export const bodeguero = alcance("a", 106, "Raúl Cortés", "bodeguero");
 
 type Paso = string | { herramienta: string; entrada: unknown }[];
@@ -72,6 +74,17 @@ export function modeloCon(...pasos: Paso[]) {
 
 export const dice = (text: string, role = "user") => ({ id: "m", role, parts: [{ type: "text", text }] });
 
+/** La app con la sesión de `quien` ya iniciada. */
+export const appDe = (base: Base, quien: Alcance, modelo = modeloCon("listo")) =>
+  crearApp({
+    base,
+    modelo,
+    autorizar: async (_, roles) => {
+      if (!roles.includes(quien.token.rol)) throw new ErrorSesion("sin_permiso", "Tu rol no puede hacer esto");
+      return quien.token as Token;
+    },
+  });
+
 /** Envía un mensaje por la ruta del chat, como lo hace la app. */
 export async function chatear(
   base: Base,
@@ -80,15 +93,7 @@ export async function chatear(
   messages: unknown[],
   obra_id = quien.obra_id,
 ) {
-  const app = crearApp({
-    base,
-    modelo,
-    autorizar: async (_, roles) => {
-      if (!roles.includes(quien.token.rol)) throw new ErrorSesion("sin_permiso", "Tu rol no puede hacer esto");
-      return quien.token as Token;
-    },
-  });
-  const r = await app.request("/api/chat", {
+  const r = await appDe(base, quien, modelo).request("/api/chat", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ obra_id, messages }),

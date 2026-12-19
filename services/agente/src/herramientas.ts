@@ -3,6 +3,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import type { Alcance, Base, Consultar } from "./base.ts";
 import { ErrorHerramienta } from "./errores.ts";
+import { leerAsignacion } from "./hallazgos.ts";
 import type { Conversacion } from "./mensajes.ts";
 import { NOMBRES_TIPOS } from "./tipos.ts";
 
@@ -33,7 +34,7 @@ export function crearHerramientas(
   /** Corre con los permisos del usuario. Al modelo le llega el detalle solo de los errores que puede corregir. */
   async function correr<T>(hacer: (consultar: Consultar) => Promise<T>): Promise<T> {
     try {
-      return await base.comoUsuario(alcance.token, hacer);
+      return await base.comoUsuario(alcance.token, hacer, "agente");
     } catch (e) {
       if (e instanceof ErrorHerramienta) throw e;
       console.error(e);
@@ -77,7 +78,8 @@ export function crearHerramientas(
     }),
 
     ver_cuadrillas: tool({
-      description: "Lista las cuadrillas de esta obra con sus trabajadores y si están disponibles.",
+      description:
+        "Lista las cuadrillas de esta obra con sus trabajadores, si están disponibles y cuántos hallazgos abiertos tienen. Primero van los disponibles con menos trabajo.",
       inputSchema: z.strictObject({
         especialidad: Especialidad.nullable().describe("La de la partida, o null para todas"),
       }),
@@ -85,10 +87,17 @@ export function crearHerramientas(
         correr(async (consultar) => {
           const filas = await consultar(
             `select c.id, c.nombre, c.especialidad,
-                    coalesce(json_agg(json_build_object('id', t.id, 'nombre', t.nombre, 'disponible', t.disponible) order by t.nombre)
+                    coalesce(json_agg(json_build_object('id', t.id, 'nombre', t.nombre, 'disponible', t.disponible, 'abiertos', a.n)
+                                      order by t.disponible desc, a.n, t.nombre)
                              filter (where t.id is not null), '[]') as trabajadores
              from public.cuadrilla c
              left join public.trabajador t on t.cuadrilla_id = c.id and t.empresa_id = c.empresa_id
+             left join lateral (
+               select count(*)::int as n from public.hallazgo h
+               where h.empresa_id = c.empresa_id and h.estado in ('propuesto', 'aprobado', 'modificado')
+                 and coalesce(h.trabajador_id, h.trabajador_propuesto_id) = t.id
+                 and (h.cuadrilla_id is null or h.trabajador_id is not null)
+             ) a on true
              where c.empresa_id = $1 and c.obra_id = $2 and ($3::text is null or c.especialidad::text = $3)
              group by c.id order by c.nombre`,
             [...ids, especialidad],
@@ -129,14 +138,13 @@ export function crearHerramientas(
         codigo_partida: z.string().nullable().describe("null si ninguna corresponde"),
         prioridad: Prioridad.describe("rojo: hoy, hay riesgo para personas. amarillo: esta semana. verde: leve"),
         solucion: z.string().min(1).max(1000).describe("Qué hacer, en una o dos frases"),
-        cuadrilla_id: z.string().nullable(),
-        trabajador_id: z.string().nullable().describe("De esa cuadrilla y disponible. null si no hay nadie"),
+        cuadrilla_id: z.string().nullable().describe("De la misma especialidad que la partida. null solo si no hay ninguna"),
+        trabajador_id: z.string().nullable().describe("De esa cuadrilla y disponible. null solo si no hay nadie"),
       }),
-      execute: (p) =>
-        correr(async (consultar) => {
-          if (propuestas >= MAX_PROPUESTAS) throw new ErrorHerramienta(`Máximo ${MAX_PROPUESTAS} hallazgos por mensaje`);
-          propuestas++;
-
+      execute: async (p) => {
+        if (propuestas >= MAX_PROPUESTAS) throw new ErrorHerramienta(`Máximo ${MAX_PROPUESTAS} hallazgos por mensaje`);
+        propuestas++; // Antes de esperar a la base, porque el modelo puede llamar varias veces a la vez.
+        const hallazgo = await correr(async (consultar) => {
           const buscarId = async (tabla: "recinto" | "partida", codigo: string | null) => {
             if (codigo === null) return null;
             const [fila] = await consultar<{ id: string }>(
@@ -152,20 +160,7 @@ export function crearHerramientas(
           const foto = p.foto === null ? null : fotos[p.foto - 1];
           if (foto === undefined) throw new ErrorHerramienta(`No hay foto ${p.foto} en esta conversación`);
 
-          if (p.trabajador_id !== null && p.cuadrilla_id === null) throw new ErrorHerramienta("Falta la cuadrilla del trabajador");
-          if (p.cuadrilla_id !== null) {
-            const [cuadrilla] = await consultar<{ disponible: boolean | null }>(
-              `select t.disponible from public.cuadrilla c
-               left join public.trabajador t on t.empresa_id = c.empresa_id and t.cuadrilla_id = c.id and t.id = $4
-               where c.empresa_id = $1 and c.obra_id = $2 and c.id = $3`,
-              [...ids, p.cuadrilla_id, p.trabajador_id],
-            );
-            if (!cuadrilla) throw new ErrorHerramienta("Esa cuadrilla no existe en esta obra");
-            if (p.trabajador_id !== null && cuadrilla.disponible === null) {
-              throw new ErrorHerramienta("Ese trabajador no es de esa cuadrilla");
-            }
-            if (cuadrilla.disponible === false) throw new ErrorHerramienta("Ese trabajador no está disponible");
-          }
+          await revisarAsignacion(consultar, p);
 
           // La base pone el código (H-001) y el estado 'propuesto'. Si pausaron el agente a mitad de camino, no se guarda.
           const [guardado] = await consultar<{ id: string }>(
@@ -187,14 +182,63 @@ export function crearHerramientas(
             [...ids, guardado.id],
           );
           return fila!.dato;
-        }).then((hallazgo) => {
-          // Después de guardar de verdad. La ruta de Storage no sirve como enlace, y la foto ya se ve en el chat.
-          alProponer({ ...hallazgo, foto_url: null });
-          const { codigo, estado, tipo, prioridad, zona, partida, foto_url } = hallazgo;
-          return { codigo, estado, tipo, prioridad, zona: zona?.nombre ?? null, partida: partida?.nombre ?? null, con_foto: foto_url !== null };
-        }),
+        }).catch((e) => {
+          propuestas--; // No se guardó: puede corregir e intentar de nuevo.
+          throw e;
+        });
+        // La ruta de Storage no sirve como enlace, y la foto ya se ve en el chat.
+        alProponer({ ...hallazgo, foto_url: null });
+        const { codigo, estado, tipo, prioridad, zona, partida, asignacion_propuesta, foto_url } = hallazgo;
+        return {
+          codigo, estado, tipo, prioridad,
+          zona: zona?.nombre ?? null,
+          partida: partida?.nombre ?? null,
+          cuadrilla: asignacion_propuesta?.cuadrilla.nombre ?? null,
+          trabajador: asignacion_propuesta?.trabajador?.nombre ?? null,
+          con_foto: foto_url !== null,
+        };
+      },
     }),
   };
+
+  /** Cruza la partida con la cuadrilla. Son reglas fijas: no dependen de que el modelo las recuerde. */
+  async function revisarAsignacion(
+    consultar: Consultar,
+    p: { codigo_partida: string | null; cuadrilla_id: string | null; trabajador_id: string | null },
+  ): Promise<void> {
+    const [partida] = await consultar<{ especialidad: string; con_cuadrilla: boolean }>(
+      `select p.especialidad, exists (
+         select 1 from public.cuadrilla c
+         where c.empresa_id = p.empresa_id and c.obra_id = p.obra_id and c.especialidad = p.especialidad
+       ) as con_cuadrilla
+       from public.partida p where p.empresa_id = $1 and p.obra_id = $2 and p.codigo = $3`,
+      [...ids, p.codigo_partida],
+    );
+
+    if (p.cuadrilla_id === null) {
+      if (p.trabajador_id !== null) throw new ErrorHerramienta("Falta la cuadrilla del trabajador");
+      if (partida?.con_cuadrilla) {
+        throw new ErrorHerramienta(`Falta la cuadrilla: hay de ${partida.especialidad}, la especialidad de la partida`);
+      }
+      return;
+    }
+
+    const cuadrilla = await leerAsignacion(consultar, ids, p.cuadrilla_id, p.trabajador_id);
+    if (!cuadrilla) throw new ErrorHerramienta("Esa cuadrilla no existe en esta obra");
+    if (partida && cuadrilla.especialidad !== partida.especialidad) {
+      throw new ErrorHerramienta(`Esa cuadrilla es de ${cuadrilla.especialidad} y la partida es de ${partida.especialidad}`);
+    }
+    if (p.trabajador_id === null) {
+      const [libre] = await consultar(
+        "select id from public.trabajador where empresa_id = $1 and cuadrilla_id = $2 and disponible limit 1",
+        [ids[0]!, p.cuadrilla_id],
+      );
+      if (libre) throw new ErrorHerramienta("Falta el trabajador: en esa cuadrilla hay gente disponible");
+      return;
+    }
+    if (cuadrilla.disponible === null) throw new ErrorHerramienta("Ese trabajador no es de esa cuadrilla");
+    if (!cuadrilla.disponible) throw new ErrorHerramienta("Ese trabajador no está disponible");
+  }
 
   /** La ruta la manda la app: solo vale si la foto está en la carpeta de esta empresa y esta obra. */
   function rutaPropia(ruta: string | null): string | null {

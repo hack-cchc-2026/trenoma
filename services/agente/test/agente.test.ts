@@ -254,6 +254,38 @@ test("si no se guarda, el chat recibe un error y no una propuesta", async () => 
   assert.doesNotMatch(r.texto, /tool-output-available|data-hallazgo/);
 });
 
+test("cruza la partida con la cuadrilla y exige a alguien disponible", async () => {
+  const electrica = { cuadrilla_id: "aaaaaaaa-0000-4000-8000-000000000303", trabajador_id: null };
+  for (const [cambios, error] of [
+    [electrica, /es de electrica y la partida es de sanitaria/],
+    [{ cuadrilla_id: null, trabajador_id: null }, /Falta la cuadrilla: hay de sanitaria/],
+    [{ trabajador_id: null }, /hay gente disponible/],
+  ] as const) {
+    assert.match(await usar("proponer_hallazgo", { ...PROPUESTA, ...cambios }, andes), error);
+  }
+  // Sin partida no hay con qué cruzar, y sin gente disponible va solo la cuadrilla.
+  await pg.query("update public.trabajador set disponible = false where cuadrilla_id = $1", [electrica.cuadrilla_id]);
+  const sola = await usar("proponer_hallazgo", { ...PROPUESTA, ...electrica, codigo_partida: null }, andes);
+  await pg.query("update public.trabajador set disponible = true where cuadrilla_id = $1", [electrica.cuadrilla_id]);
+  assert.match(sola, /"trabajador":null/);
+});
+
+test("ofrece primero al trabajador disponible con menos hallazgos abiertos", async () => {
+  const orden = async () =>
+    JSON.parse(await usar("ver_cuadrillas", { especialidad: "sanitaria" }, andes)).cuadrillas[0].trabajadores as { id: string; abiertos: number }[];
+  const [primero] = await orden();
+  await usar("proponer_hallazgo", { ...PROPUESTA, trabajador_id: primero!.id }, andes);
+  const despues = await orden();
+  assert.deepEqual(despues.map((t) => t.abiertos), [0, 1]);
+  assert.equal(despues[1]!.id, primero!.id);
+});
+
+test("un intento que no se guardó no gasta el tope de hallazgos", async () => {
+  const malo = proponer({ codigo_recinto: "NO-EXISTE" });
+  await chatear(base, modeloCon([...malo, ...malo, ...malo], proponer(), "listo"), andes, [dice("Filtración")]);
+  assert.equal((await hallazgos()).length, 1);
+});
+
 test("no propone a alguien que no está disponible", async () => {
   await pg.query("update public.trabajador set disponible = false where id = $1", [PROPUESTA.trabajador_id]);
   const respuesta = await usar("proponer_hallazgo", PROPUESTA, andes);

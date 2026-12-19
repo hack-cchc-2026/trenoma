@@ -41,6 +41,19 @@ Cada hallazgo guardado llega como una parte `data-hallazgo`, con el `Hallazgo` d
 
 Si una herramienta falla, su parte queda en `output-error`, con el motivo. En ese caso no hay `data-hallazgo`.
 
+### Hallazgos, decisiones y pausa
+
+Siguen `API` de `@trenoma/contracts`, con `Authorization: Bearer <token>`:
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /api/hallazgos?obra_id=` | Hallazgos en el orden del día. `foto_url` es la ruta en Storage: hay que firmarla |
+| `POST /api/hallazgos/:id/decision` | Aprobar, cambiar, rechazar o cerrar. Solo la jefa de obra |
+| `GET /api/registro?obra_id=` | Quién hizo qué, lo más nuevo primero |
+| `GET` y `PUT /api/agente` | Ver, pausar o reanudar el agente. Solo la jefa de obra lo cambia |
+
+Se puede aprobar, cambiar o rechazar solo un hallazgo propuesto, y cerrar solo uno aprobado o modificado. Si no, responde `estado_invalido`. La jefa puede asignar una cuadrilla de otra especialidad; el agente no. El registro queda a nombre de la persona.
+
 ## Cómo clasifica
 
 - **Tipo:** uno de la lista fija de `src/tipos.ts`. Para agregar uno, se escribe ahí con una pista de cómo reconocerlo.
@@ -48,6 +61,10 @@ Si una herramienta falla, su parte queda en `output-error`, con el motivo. En es
 - **Partida:** una del presupuesto de la obra, o `null` si ninguna corresponde.
 
 La foto la sube la app al bucket privado `fotos`. El agente guarda su ruta en `foto_url` solo si está en la carpeta de esa empresa y esa obra. Si no, el hallazgo queda sin foto. Para mostrarla hay que firmar la ruta.
+
+## Cómo asigna
+
+La cuadrilla tiene que ser de la especialidad de la partida, y el trabajador, de esa cuadrilla y estar disponible. `ver_cuadrillas` muestra primero a quien tiene menos hallazgos abiertos. Si hay una cuadrilla que sirve o gente disponible, el agente no puede dejarlas vacías. Lo revisa el código antes de guardar, no el modelo.
 
 ## Medir si clasifica bien
 
@@ -65,7 +82,7 @@ Para probar con fotos, déjalas en `evaluacion/fotos/` y agrega `"foto": "nombre
 |---|---|
 | `buscar_recintos` | Ubica por código, nombre o piso |
 | `buscar_partidas` | Encuentra la partida |
-| `ver_cuadrillas` | Cuadrillas con sus trabajadores y quién está disponible |
+| `ver_cuadrillas` | Cuadrillas con sus trabajadores, quién está disponible y cuántos hallazgos abiertos tiene |
 | `ver_hallazgos` | Últimos hallazgos, para no repetir |
 | `proponer_hallazgo` | Guarda una propuesta. Es la única que escribe |
 
@@ -85,4 +102,4 @@ Va en `src/herramientas.ts`. Sigue las reglas del comentario de `crearHerramient
 
 - Correr `evaluar` con el modelo elegido y con fotos.
 - Probar el chat completo con el Supabase real: token, base y foto.
-- `POST /api/hallazgos` del contrato, para reportar sin chat.
+- `POST /api/hallazgos` del contrato, para reportar sin chat. Hoy ninguna pantalla lo usa; sirve para WhatsApp (3.4).

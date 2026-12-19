@@ -6,6 +6,7 @@ import { bodyLimit } from "hono/body-limit";
 import { prepararAgente } from "./agente.ts";
 import type { Base } from "./base.ts";
 import { ErrorAgente, ErrorHerramienta } from "./errores.ts";
+import { decidir, listarHallazgos, listarRegistro, pausarAgente, verAgente } from "./hallazgos.ts";
 
 const LIMITE_BYTES = 10 * 1024 * 1024;
 const TIEMPO_MAXIMO_MS = 120_000;
@@ -77,6 +78,37 @@ export function crearApp({ autorizar, base, modelo }: OpcionesApp) {
       }),
     });
   });
+
+  const sesion = (c: Context, roles: readonly Rol[]) => autorizar(c.req.header("authorization"), roles);
+
+  for (const [{ ruta, roles, entrada }, responder] of [
+    [API.listarHallazgos, listarHallazgos],
+    [API.listarRegistro, listarRegistro],
+    [API.verAgente, verAgente],
+  ] as const) {
+    app.get(ruta, async (c) => {
+      const token = await sesion(c, roles);
+      const { data } = entrada.safeParse(c.req.query());
+      if (!data) return fallar(c, "entrada_invalida", "Falta la obra");
+      return c.json(await responder(base, { token, obra_id: data.obra_id }));
+    });
+  }
+
+  app.post(API.decidir.ruta, async (c) => {
+    const token = await sesion(c, API.decidir.roles);
+    const { data } = API.decidir.entrada.safeParse(await c.req.json().catch(() => null));
+    if (!data) return fallar(c, "entrada_invalida", "Revisa la decisión. Cambiar y rechazar piden un motivo");
+    return c.json(await decidir(base, token, c.req.param("id")!, data));
+  });
+
+  app.put(API.pausarAgente.ruta, async (c) => {
+    const token = await sesion(c, API.pausarAgente.roles);
+    const { data } = API.pausarAgente.entrada.safeParse(await c.req.json().catch(() => null));
+    if (!data) return fallar(c, "entrada_invalida", "Falta la obra o si el agente queda activo");
+    return c.json(await pausarAgente(base, token, data));
+  });
+
+  app.notFound((c) => fallar(c, "no_existe", "Esa ruta no existe"));
 
   app.onError((e, c) => {
     if (e instanceof ErrorSesion) return c.json(e.cuerpo, e.status);
