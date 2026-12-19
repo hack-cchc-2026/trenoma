@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { estadoCredencial, pedirAnular, pedirCredencial, qrActivacion } from "../src/lib/plantilla/credencial.ts";
 import { armarPlantilla, EntradaCuadrilla, EntradaTrabajador, explicarErrorPlantilla, filtrarEquipo, filtrarPlantilla, formatearRut, formatearTelefono } from "../src/lib/plantilla/reglas.ts";
 
 const cuadrillas = [
@@ -116,4 +117,38 @@ test("la ficha es opcional: lo vacío queda en null y lo malo se rechaza", () =>
   assert.equal(lleno.telefono, "+56 9 1234 5678");
   assert.equal(EntradaTrabajador.safeParse({ ...base, rut: "12345678-4" }).success, false);
   assert.equal(EntradaTrabajador.safeParse({ ...base, fecha_ingreso: "02-03-2026" }).success, false);
+});
+
+test("el estado de la credencial sale de la fila, y un código vencido no se muestra como pendiente", () => {
+  const ahora = Date.parse("2026-12-19T12:00:00-03:00");
+  assert.equal(estadoCredencial(null, ahora), "sin_credencial");
+  assert.equal(estadoCredencial({ activada_en: null, codigo_vence: "2026-12-20T12:00:00-03:00" }, ahora), "por_activar");
+  assert.equal(estadoCredencial({ activada_en: null, codigo_vence: "2026-12-19T11:59:00-03:00" }, ahora), "vencida");
+  assert.equal(estadoCredencial({ activada_en: "2026-12-18T08:00:00-03:00", codigo_vence: null }, ahora), "activa");
+});
+
+test("el QR de activación es cuadrado y cambia con el código", () => {
+  const a = qrActivacion("ABCDE-12345");
+  assert.ok(a.length >= 21 && a.every((f) => f.length === a.length && /^[01]+$/.test(f)));
+  assert.notDeepEqual(qrActivacion("ABCDE-12346"), a);
+});
+
+test("crea y anula la credencial en el agente sin mandar la empresa", async () => {
+  const original = globalThis.fetch;
+  const pedidos: [string, string, unknown][] = [];
+  globalThis.fetch = async (url, init) => {
+    pedidos.push([init!.method!, String(url), init!.body]);
+    return Response.json(init!.method === "POST" ? { codigo: "ABCDE-12345", vence_en: "2026-12-21T12:00:00-03:00" } : { ok: true });
+  };
+  try {
+    const s = { base: "http://agente.test/", token: "t" };
+    assert.equal((await pedirCredencial(s, "t 1")).codigo, "ABCDE-12345");
+    await pedirAnular(s, "t 1");
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.deepEqual(pedidos, [
+    ["POST", "http://agente.test/api/credencial", '{"trabajador_id":"t 1"}'],
+    ["DELETE", "http://agente.test/api/credencial/t%201", undefined],
+  ]);
 });

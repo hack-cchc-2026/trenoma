@@ -2,7 +2,7 @@
 
 import { Especialidad } from "@trenoma/contracts";
 import { Badge, Button, buttonVariants, Card, cn, Field, Input, ROL } from "@trenoma/ui";
-import { FileText, Pencil, Plus, Search, UserPlus, Users } from "lucide-react";
+import { FileText, IdCard, Pencil, Plus, Search, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import type { ObraSesion } from "@/lib/obra";
@@ -25,6 +25,7 @@ import {
   quitarTrabajador,
   type Resultado,
 } from "./acciones";
+import { CredencialTrabajador } from "./credencial";
 
 const SIN_RED: Resultado = { ok: false, mensaje: "No se pudo guardar. Revisa la señal y vuelve a intentar." };
 
@@ -407,7 +408,7 @@ interface FilaProps {
 const fechaCorta = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("es-CL", { day: "numeric", month: "short", year: "numeric" });
 
 function FilaTrabajador({ trabajador, cuadrillas, obraId, puedeEditar }: FilaProps) {
-  const [editando, setEditando] = useState(false);
+  const [abierto, setAbierto] = useState<"editar" | "credencial" | null>(null);
   const datos = [
     trabajador.cargo,
     trabajador.rut && `RUT ${trabajador.rut}`,
@@ -431,15 +432,22 @@ function FilaTrabajador({ trabajador, cuadrillas, obraId, puedeEditar }: FilaPro
             <FileText aria-hidden />
             Documentos
           </Link>
-          {puedeEditar && !editando && (
-            <Button variant="ghost" size="sm" onClick={() => setEditando(true)} aria-label={`Editar a ${trabajador.nombre}`}>
+          {puedeEditar && abierto !== "credencial" && (
+            <Button variant="ghost" size="sm" onClick={() => setAbierto("credencial")} aria-label={`Credencial de ${trabajador.nombre}`}>
+              <IdCard aria-hidden />
+              Credencial
+            </Button>
+          )}
+          {puedeEditar && abierto !== "editar" && (
+            <Button variant="ghost" size="sm" onClick={() => setAbierto("editar")} aria-label={`Editar a ${trabajador.nombre}`}>
               <Pencil aria-hidden />
               Editar
             </Button>
           )}
         </span>
       </div>
-      {editando && <EditarTrabajador trabajador={trabajador} cuadrillas={cuadrillas} obraId={obraId} alTerminar={() => setEditando(false)} />}
+      {abierto === "credencial" && <CredencialTrabajador trabajador={trabajador} obraId={obraId} alCerrar={() => setAbierto(null)} />}
+      {abierto === "editar" && <EditarTrabajador trabajador={trabajador} cuadrillas={cuadrillas} obraId={obraId} alTerminar={() => setAbierto(null)} />}
     </li>
   );
 }

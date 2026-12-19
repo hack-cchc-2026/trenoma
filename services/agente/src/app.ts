@@ -7,6 +7,7 @@ import { bodyLimit } from "hono/body-limit";
 import { prepararAgente } from "./agente.ts";
 import type { Base } from "./base.ts";
 import { textoDeCierre } from "./cierre.ts";
+import { activarCredencial, anularCredencial, crearCredencial, escanearCredencial, verCredencial } from "./credencial.ts";
 import { ErrorAgente, ErrorHerramienta } from "./errores.ts";
 import { decidir, listarHallazgos, listarRegistro, pausarAgente, verAgente } from "./hallazgos.ts";
 import type { ServicioIA } from "./ia.ts";
@@ -191,6 +192,30 @@ export function crearApp({ autorizar, base, modelo, ia, motor, secreto }: Opcion
       if (!data) return fallar(c, "entrada_invalida", "Falta la respuesta");
       return c.json({ respuesta: await responderJefa(motor, base, token, data) });
     });
+
+    // 3.29: credencial del trabajador en la app de teléfono.
+    app.post(API.crearCredencial.ruta, async (c) => {
+      const token = await sesion(c, API.crearCredencial.roles);
+      const { data } = API.crearCredencial.entrada.safeParse(await c.req.json().catch(() => null));
+      if (!data) return fallar(c, "entrada_invalida", "Falta la persona");
+      return c.json(await crearCredencial(base, token, data.trabajador_id));
+    });
+    app.delete(API.anularCredencial.ruta, async (c) =>
+      c.json(await anularCredencial(base, await sesion(c, API.anularCredencial.roles), c.req.param("trabajador_id")!)),
+    );
+    app.post(API.activarCredencial.ruta, async (c) => {
+      const { data } = API.activarCredencial.entrada.safeParse(await c.req.json().catch(() => null));
+      if (!data) return fallar(c, "entrada_invalida", "El código tiene 10 letras y números");
+      return c.json(await activarCredencial(base, data.codigo));
+    });
+    app.get(API.verCredencial.ruta, async (c) => c.json(await verCredencial(base, c.req.header("authorization"))));
+    app.post(API.escanearCredencial.ruta, async (c) => {
+      const token = await sesion(c, API.escanearCredencial.roles);
+      const { data } = API.escanearCredencial.entrada.safeParse(await c.req.json().catch(() => null));
+      if (!data) return fallar(c, "entrada_invalida", "No se pudo leer el QR");
+      return c.json(await escanearCredencial(motor, base, token, data));
+    });
+
     if (secreto) {
       app.post(INTERNO.recibir, async (c) => {
         if (!mismo(c.req.header("authorization") ?? "", `Bearer ${secreto}`)) return fallar(c, "sin_sesion", "Falta la clave interna");

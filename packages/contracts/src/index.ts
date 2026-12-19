@@ -9,4 +9,5 @@ export * from "./token.ts";
 export * from "./ia.ts";
 export * from "./whatsapp.ts";
 export * from "./vivo.ts";
+export * from "./credencial.ts";
 export * from "./api.ts";

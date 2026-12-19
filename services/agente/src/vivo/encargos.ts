@@ -73,25 +73,37 @@ export async function cambiarAutonomia(motor: Motor, base: Base, token: Token, {
   return LISTO;
 }
 
-export async function marcarAsistencia(motor: Motor, base: Base, token: Token, { obra_id, trabajador_id, presente }: EntradaAsistencia): Promise<Listo> {
-  const { t, cambio } = await base.comoUsuario(token, async (q) => {
-    const [t] = await q<PersonaRef>(
-      `select t.id, t.nombre from public.trabajador t join public.cuadrilla c on c.id = t.cuadrilla_id and c.empresa_id = t.empresa_id
+export async function marcarAsistencia(motor: Motor, base: Base, token: Token, entrada: EntradaAsistencia): Promise<Listo> {
+  await marcar(motor, base, token, entrada);
+  return LISTO;
+}
+
+/** Marca la llegada o la salida a nombre de quien la registra. `como` completa el porqué: "con su credencial". */
+export async function marcar(motor: Motor, base: Base, token: Token, { obra_id, trabajador_id, presente }: EntradaAsistencia, como = "") {
+  const { t, cambio, cuando } = await base.comoUsuario(token, async (q) => {
+    const [t] = await q<PersonaRef & { cuadrilla: string }>(
+      `select t.id, t.nombre, c.nombre as cuadrilla from public.trabajador t join public.cuadrilla c on c.id = t.cuadrilla_id and c.empresa_id = t.empresa_id
        where t.empresa_id = $1 and c.obra_id = $2 and t.id = $3`,
       [token.empresa_id, obra_id, trabajador_id],
     );
     if (!t) throw new ErrorAgente("no_existe", "Esa persona no está en esta obra");
     const c = { q, empresa: token.empresa_id, obra: obra_id };
-    return { t, cambio: presente ? await marcarLlegada(c, t.id, token.sub) : await marcarSalida(c, t.id) };
+    const cambio = presente ? await marcarLlegada(c, t.id, token.sub) : await marcarSalida(c, t.id);
+    const [fila] = await q<{ cuando: string }>(
+      `select to_json(coalesce((select ${presente ? "entrada" : "salida"} from public.asistencia
+                               where empresa_id = $1 and trabajador_id = $2 order by entrada desc limit 1), now())) as cuando`,
+      [token.empresa_id, t.id],
+    );
+    return { t, cambio, cuando: fila!.cuando };
   });
   if (cambio) {
     await motor.conObra(token.empresa_id, obra_id, async (c) => {
-      await anotar(c, presente ? "llegada" : "salida", `${t.nombre} ${presente ? "llegó a" : "se fue de"} la obra`, `Lo marcó ${token.nombre}.`);
+      await anotar(c, presente ? "llegada" : "salida", `${t.nombre} ${presente ? "llegó a" : "se fue de"} la obra`, `Lo marcó ${token.nombre}${como && ` ${como}`}.`);
       if (!presente) await alSalir(c, t);
     });
     motor.despertar(token.empresa_id, obra_id);
   }
-  return LISTO;
+  return { trabajador: { id: t.id, nombre: t.nombre }, cuadrilla: t.cuadrilla, cambio, cuando };
 }
 
 interface Fila {

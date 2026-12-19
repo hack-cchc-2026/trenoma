@@ -12,6 +12,7 @@ Esquema de Supabase Postgres, RLS por `empresa_id`, login con roles y registro d
 - `migrations/0006_nivel_servicio.sql`: vencimiento y estado de servicio del semáforo en `hallazgo_contrato` (ver abajo).
 - `migrations/0007_proyectos.sql`: proyectos de cada empresa; una construcción es una `obra` con `proyecto_id`. Crean proyectos y construcciones la jefa de obra y el administrador de contrato. Las obras que ya existían quedan en "Proyecto principal" (el seed las pasa a su proyecto real).
 - `migrations/0010_agente_vivo.sql`: lo que necesita el agente para coordinar (3.28): cuánto decide solo en cada obra (`obra.autonomia`, parte en `apagado`), asistencia, encargos con su foto, mensajes y pasos. El agente entra con su propia identidad y la base limita lo que puede hacer.
+- `migrations/0011_credencial.sql`: credencial del trabajador en la app de teléfono (3.29). El código y la llave se guardan como huella, y la clave del QR no la puede leer ninguna persona.
 - `local/00_supabase.sql`: roles y `auth.*` de Supabase para el Postgres local. **No correr en Supabase.**
 - `pruebas/aislamiento.sql`: prueba de aislamiento entre empresas y de las reglas. Deshace todo al terminar.
 - `pruebas/vistas.sql`: prueba de las vistas de 0003 e imprime muestras JSON. Deshace todo al terminar.
@@ -19,6 +20,7 @@ Esquema de Supabase Postgres, RLS por `empresa_id`, login con roles y registro d
 - `pruebas/servicio.sql`: prueba del nivel de servicio de 0006, con horas fijas. Deshace todo al terminar.
 - `pruebas/proyectos.sql`: proyectos y construcciones por empresa: quién crea, sin mezclar empresas. Deshace todo al terminar.
 - `pruebas/agente_vivo.sql`: prueba de 0010: qué puede y qué no puede hacer el agente en cada nivel, y que nadie se haga pasar por él. Deshace todo al terminar.
+- `pruebas/credencial.sql`: prueba de 0011: quién crea, qué se puede leer, un solo uso, vencimiento y aislamiento. Deshace todo al terminar.
 - `aplicar.sh`: carga migraciones y seed y corre las pruebas.
 
 ## Aplicar

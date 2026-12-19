@@ -1,12 +1,14 @@
 "use server";
 
-import type { Token } from "@trenoma/contracts";
+import type { CredencialNueva, Token } from "@trenoma/contracts";
 import { revalidatePath } from "next/cache";
 import { obraActual } from "@/lib/obra";
 import { EDITAN_PLANTILLA, EntradaCuadrilla, EntradaTrabajador } from "@/lib/plantilla/reglas";
 import {
+  anularCredencial,
   borrarCuadrilla,
   borrarTrabajador,
+  crearCredencial,
   crearCuadrilla,
   crearTrabajador,
   editarCuadrilla,
@@ -16,6 +18,7 @@ import {
 import { obtenerSesion } from "@/lib/sesion";
 
 export type Resultado = { ok: boolean; mensaje: string };
+export type ResultadoCredencial = Resultado & { credencial?: CredencialNueva };
 
 /** Sesión, rol y obra se revisan de nuevo aquí: la acción se llama desde el navegador. La base también lo revisa (RLS). */
 async function editor(obraId: unknown): Promise<{ token: Token; obra: string } | { error: string }> {
@@ -84,5 +87,22 @@ export async function quitarTrabajador(obraId: string, id: string): Promise<Resu
   return correr(obraId, async (t, o) => {
     await borrarTrabajador(t, o, id);
     return "Borraste al trabajador.";
+  });
+}
+
+/** El código se devuelve una sola vez, a quien lo creó: después no hay cómo leerlo. */
+export async function nuevaCredencial(obraId: string, id: string): Promise<ResultadoCredencial> {
+  let credencial: CredencialNueva | undefined;
+  const r = await correr(obraId, async (t, o) => {
+    credencial = await crearCredencial(t, o, id);
+    return "Código creado.";
+  });
+  return r.ok ? { ...r, credencial } : r;
+}
+
+export async function quitarCredencial(obraId: string, id: string): Promise<Resultado> {
+  return correr(obraId, async (t, o) => {
+    await anularCredencial(t, o, id);
+    return "Credencial anulada. Su celular ya no sirve para marcar.";
   });
 }

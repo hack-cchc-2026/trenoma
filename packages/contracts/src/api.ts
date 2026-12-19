@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DestinoCapaCad, DibujoCad, EntradaPlanoDesdeCad, ResumenDibujoCad } from "./cad.ts";
 import { Id, Prioridad, Rol } from "./comun.ts";
+import { Credencial, CredencialActivada, CredencialNueva, EntradaActivar, EntradaCredencial, EntradaEscaneo, ResultadoEscaneo } from "./credencial.ts";
 import { Hallazgo } from "./hallazgo.ts";
 import { ConfigIA, EntradaConfigIA, PruebaIA } from "./ia.ts";
 import { FilaRecinto } from "./obra.ts";
@@ -86,6 +87,9 @@ const PorObra = z.strictObject({ obra_id: Id });
 const todos = Rol.options;
 const reportan: Rol[] = ["capataz", "prevencionista", "jefa_obra"];
 const jefa: Rol[] = ["jefa_obra"];
+/** Quiénes marcan llegadas y salidas. */
+const marcan: Rol[] = ["jefa_obra", "capataz", "prevencionista", "oficina_tecnica"];
+const plantilla: Rol[] = ["jefa_obra", "oficina_tecnica"];
 const siguen: Rol[] = todos.filter((r) => r !== "bodeguero");
 
 /**
@@ -109,10 +113,19 @@ export const API = {
   marcarAsistencia: {
     metodo: "POST",
     ruta: "/api/agente/asistencia",
-    roles: ["jefa_obra", "capataz", "prevencionista", "oficina_tecnica"] as Rol[],
+    roles: marcan,
     entrada: EntradaAsistencia,
     salida: Listo,
   },
+  /** 3.29 · Credencial del trabajador en la app de teléfono. Crear otra deja sin efecto la anterior. */
+  crearCredencial: { metodo: "POST", ruta: "/api/credencial", roles: plantilla, entrada: EntradaCredencial, salida: CredencialNueva },
+  anularCredencial: { metodo: "DELETE", ruta: "/api/credencial/:trabajador_id", roles: plantilla, entrada: null, salida: Listo },
+  /** Sin sesión: la pide el celular del trabajador, que no tiene cuenta, con su código de un solo uso. */
+  activarCredencial: { metodo: "POST", ruta: "/api/credencial/activar", roles: [] as Rol[], entrada: EntradaActivar, salida: CredencialActivada },
+  /** Con la llave del celular en `Authorization`, no con una sesión. */
+  verCredencial: { metodo: "GET", ruta: "/api/credencial", roles: [] as Rol[], entrada: null, salida: Credencial },
+  /** Llegada o salida con el QR de la credencial. */
+  escanearCredencial: { metodo: "POST", ruta: "/api/credencial/escanear", roles: marcan, entrada: EntradaEscaneo, salida: ResultadoEscaneo },
   decidirEncargo: { metodo: "POST", ruta: "/api/agente/encargos/:id", roles: jefa, entrada: EntradaEncargo, salida: Listo },
   /** Foto final de un encargo. Responde la imagen, no JSON. */
   fotoEncargo: { metodo: "GET", ruta: "/api/agente/encargos/:id/foto", roles: siguen, entrada: null, salida: null },

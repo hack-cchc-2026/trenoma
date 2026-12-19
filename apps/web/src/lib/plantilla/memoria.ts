@@ -23,6 +23,6 @@ export const memoriaPlantilla = ((globalThis as { __plantillaEjemplo?: { cuadril
   .__plantillaEjemplo ??= {
   cuadrillas: ejemplos.cuadrillas.map(({ id, empresa_id, obra_id, nombre, especialidad }) => ({ id, empresa_id, obra_id, nombre, especialidad })),
   trabajadores: ejemplos.cuadrillas.flatMap((c) =>
-    c.trabajadores.map((t) => ({ id: t.id, empresa_id: c.empresa_id, cuadrilla_id: c.id, nombre: t.nombre, disponible: t.disponible, ...(FICHA[t.id] ?? SIN_FICHA) })),
+    c.trabajadores.map((t): TrabajadorMemoria => ({ id: t.id, empresa_id: c.empresa_id, cuadrilla_id: c.id, nombre: t.nombre, disponible: t.disponible, ...(FICHA[t.id] ?? SIN_FICHA) })),
   ),
 });

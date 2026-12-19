@@ -110,6 +110,20 @@ Con el agente en pausa no hace nada de esto. Trabaja con su propia identidad (`c
 
 Necesita la migración `0010`, y `WHATSAPP_URL` y `AGENTE_INTERNO_SECRETO` para poder escribir. Las pruebas están en `test/vivo.test.ts` y, junto con el puente, en `services/whatsapp/test/interno.test.ts`.
 
+## Credencial del trabajador (3.29)
+
+La app de teléfono (repo `moduar-app`) muestra un QR que cambia cada 30 segundos, y en la entrada alguien con cuenta lo escanea. El formato y los pasos están en `packages/contracts/src/credencial.ts`; el código, en `src/credencial.ts`.
+
+| Ruta | Quién | Qué hace |
+|---|---|---|
+| `POST /api/credencial` | Jefa de obra, oficina técnica | Código de un solo uso, por 48 horas. Deja sin efecto la credencial anterior |
+| `DELETE /api/credencial/:trabajador_id` | Jefa de obra, oficina técnica | Anular |
+| `POST /api/credencial/activar` | El celular, sin sesión | Cambia el código por la llave del celular |
+| `GET /api/credencial` | El celular, con su llave | La credencial, si ya llegó y sus últimas asistencias |
+| `POST /api/credencial/escanear` | Los que marcan asistencia | Llegada o salida con el QR |
+
+El trabajador no tiene cuenta: su celular solo puede ver su propia credencial. Se acepta el QR de ahora, los dos anteriores y el siguiente, por si el reloj está corrido. Necesita la migración `0011`.
+
 ## Cómo clasifica
 
 - **Tipo:** uno de la lista fija de `src/tipos.ts`. Para agregar uno, se escribe ahí con una pista de cómo reconocerlo.

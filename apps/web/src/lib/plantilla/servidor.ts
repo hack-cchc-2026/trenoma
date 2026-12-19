@@ -1,9 +1,14 @@
 import "server-only";
-import type { Token } from "@trenoma/contracts";
+import type { CredencialNueva, Token } from "@trenoma/contracts";
 import * as ejemplos from "@trenoma/contracts/ejemplos";
 import { randomUUID } from "node:crypto";
+import { SIN_AGENTE, urlAgente } from "@/lib/chat/agente";
+import { fechaChile } from "@/lib/chat/ejemplo";
+import { jwtSesion } from "@/lib/chat/sesion-api";
 import { modoEjemplo } from "@/lib/entorno";
+import { ErrorRegistro } from "@/lib/registro/api";
 import { crearSupabase } from "@/lib/supabase";
+import { pedirAnular, pedirCredencial, type CredencialFila } from "./credencial";
 import { memoriaPlantilla } from "./memoria";
 import { ROLES_VEN_TODO } from "@/lib/archivos/reglas";
 import {
@@ -58,7 +63,15 @@ async function leerPlantilla(token: Token, obraId: string): Promise<Plantilla> {
       ? await supabase.from("trabajador").select("id,nombre,cuadrilla_id,disponible,rut,cargo,telefono,fecha_ingreso").in("cuadrilla_id", ids)
       : { data: [], error: null };
     if (trabajadores.error) throw new Error(trabajadores.error.message);
-    return armarPlantilla((cuadrillas.data ?? []) as CuadrillaFila[], (trabajadores.data ?? []) as TrabajadorFila[]);
+    const filas = (trabajadores.data ?? []) as TrabajadorFila[];
+    if (EDITAN_PLANTILLA.includes(token.rol) && filas.length) {
+      // Si no se puede leer, la plantilla se muestra igual: solo no se sabe cómo va cada credencial.
+      const { data, error } = await supabase.from("credencial").select("trabajador_id,activada_en,codigo_vence").in("trabajador_id", filas.map((t) => t.id));
+      if (error) console.error("[plantilla] no se pudieron leer las credenciales:", error.message);
+      const suya = new Map(((data ?? []) as (CredencialFila & { trabajador_id: string })[]).map((c) => [c.trabajador_id, c]));
+      for (const t of filas) t.credencial = suya.get(t.id) ?? null;
+    }
+    return armarPlantilla((cuadrillas.data ?? []) as CuadrillaFila[], filas);
   } catch (e) {
     console.error("[plantilla] no se pudo leer:", e);
     return { cuadrillas: [], total: 0, disponibles: 0, error: "No se pudo cargar la plantilla. Revisa la señal y vuelve a intentar." };
@@ -184,4 +197,38 @@ export async function borrarTrabajador(token: Token, obraId: string, id: string)
   const { data, error } = await (await crearSupabase()).from("trabajador").delete().eq("id", id).in("cuadrilla_id", cuadrillas).select("id");
   if (error) fallar(error, "trabajador");
   if (!data?.length) throw NO_ESTA("trabajador");
+}
+
+/** El trabajador tiene que ser de la obra que se está viendo. */
+async function exigirTrabajador(token: Token, obraId: string, id: string): Promise<TrabajadorFila> {
+  const t = (await leerPlantilla(token, obraId)).cuadrillas.flatMap((c) => c.trabajadores).find((x) => x.id === id);
+  if (!t) throw NO_ESTA("trabajador");
+  return t;
+}
+
+async function conAgente<T>(hacer: (sesion: { base: string; token: string }) => Promise<T>): Promise<T> {
+  const base = urlAgente();
+  if (!base) throw new ErrorPlantilla(SIN_AGENTE);
+  const token = await jwtSesion();
+  if (!token) throw new ErrorPlantilla("Tu sesión venció. Vuelve a entrar.");
+  try {
+    return await hacer({ base, token });
+  } catch (e) {
+    throw e instanceof ErrorRegistro ? new ErrorPlantilla(e.message) : e;
+  }
+}
+
+/** Código de un solo uso para activar la credencial en la app. Deja sin efecto la que tuviera. */
+export async function crearCredencial(token: Token, obraId: string, id: string): Promise<CredencialNueva> {
+  const trabajador = await exigirTrabajador(token, obraId, id);
+  if (!modoEjemplo()) return conAgente((s) => pedirCredencial(s, id));
+  const vence_en = fechaChile(new Date(Date.now() + 48 * 3_600_000));
+  memoriaPlantilla.trabajadores.find((t) => t.id === trabajador.id)!.credencial = { activada_en: null, codigo_vence: vence_en };
+  return { codigo: "EJEMP-12345", vence_en };
+}
+
+export async function anularCredencial(token: Token, obraId: string, id: string): Promise<void> {
+  const trabajador = await exigirTrabajador(token, obraId, id);
+  if (!modoEjemplo()) return void (await conAgente((s) => pedirAnular(s, id)));
+  memoriaPlantilla.trabajadores.find((t) => t.id === trabajador.id)!.credencial = null;
 }

@@ -1,5 +1,6 @@
 import { Especialidad, normalizarCelular, type Rol } from "@trenoma/contracts";
 import { z } from "zod";
+import type { CredencialFila } from "./credencial.ts";
 
 /**
  * Plantilla de trabajadores de la obra (sección DB). Usa las tablas `cuadrilla` y `trabajador` de 0001:
@@ -89,6 +90,8 @@ export interface TrabajadorFila {
   cargo: string | null;
   telefono: string | null;
   fecha_ingreso: string | null;
+  /** Solo la ven quienes editan la plantilla. */
+  credencial?: CredencialFila | null;
 }
 
 export interface CuadrillaVista extends CuadrillaFila {
