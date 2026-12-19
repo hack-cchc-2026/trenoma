@@ -1,6 +1,7 @@
 -- Datos ficticios: 2 empresas, un proyecto con sus construcciones (obras) cada una, usuarios, partidas, cuadrillas y
 -- planilla de recintos. Personas, empresas y direcciones son inventadas.
--- Se corre después de db/migrations. Se puede repetir: lo que ya existe no se toca.
+-- Se corre después de db/migrations. Se puede repetir: lo que ya existe no se toca, salvo los
+-- recintos, que se corrigen para quedar igual que las planillas (código, nombre, piso y m²).
 --
 -- Ids fijos: aaaaaaaa-… es Andes Sur y bbbbbbbb-… es Biobío Norte.
 -- 1 empresa · 2 obra · 3 proyecto · 1xx usuarios · 2xx partidas · 3xx cuadrillas · 4xx trabajadores · 5xx recintos
@@ -64,7 +65,8 @@ insert into public.trabajador (id, empresa_id, cuadrilla_id, nombre) values
   ('aaaaaaaa-0000-4000-8000-000000000409', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000305', 'G. Molina')
 on conflict do nothing;
 
--- Igual que datos/planilla-los-aromos.csv
+-- Igual que datos/planilla-los-aromos.csv. Si la base tiene los códigos viejos (D-201 en el
+-- piso 2, P-301, ESC-3), repetir el seed los corrige; los hallazgos siguen en el mismo recinto.
 insert into public.recinto (id, empresa_id, obra_id, codigo, nombre, nivel, m2) values
   ('aaaaaaaa-0000-4000-8000-000000000501', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-101-E', 'D-101 · Estar', 1, 20),
   ('aaaaaaaa-0000-4000-8000-000000000502', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-101-B', 'D-101 · Baño', 1, 8),
@@ -86,7 +88,7 @@ insert into public.recinto (id, empresa_id, obra_id, codigo, nombre, nivel, m2) 
   ('aaaaaaaa-0000-4000-8000-000000000518', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-204-B', 'D-204 · Baño', 2, 8),
   ('aaaaaaaa-0000-4000-8000-000000000519', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-203-D1', 'D-203 · Dormitorio 1', 2, 20),
   ('aaaaaaaa-0000-4000-8000-000000000520', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-203-B', 'D-203 · Baño', 2, 8)
-on conflict do nothing;
+on conflict (id) do update set codigo = excluded.codigo, nombre = excluded.nombre, nivel = excluded.nivel, m2 = excluded.m2;
 
 -- ─── Constructora Biobío Norte (ficticia) ──────────────────────────────────
 
@@ -160,7 +162,7 @@ insert into public.recinto (id, empresa_id, obra_id, codigo, nombre, nivel, m2) 
   ('bbbbbbbb-0000-4000-8000-000000000518', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C2-B2', 'Casa 2 · Baño', 2, 6),
   ('bbbbbbbb-0000-4000-8000-000000000519', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C2-P2', 'Casa 2 · Pasillo', 2, 9),
   ('bbbbbbbb-0000-4000-8000-000000000520', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C2-ES', 'Casa 2 · Escritorio', 2, 12)
-on conflict do nothing;
+on conflict (id) do update set codigo = excluded.codigo, nombre = excluded.nombre, nivel = excluded.nivel, m2 = excluded.m2;
 
 -- ─── Proyectos en una base que ya tenía las obras ──────────────────────────
 -- 0007 agrupa las obras viejas en "Proyecto principal"; aquí pasan a su proyecto real.
@@ -173,6 +175,31 @@ delete from public.proyecto p
 where p.nombre = 'Proyecto principal'
   and p.empresa_id in ('aaaaaaaa-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000001')
   and not exists (select 1 from public.obra o where o.proyecto_id = p.id);
+
+-- ─── Ficha de los trabajadores (0009) ──────────────────────────────────────
+-- RUT ficticios con dígito verificador válido (la web lo exige al guardar). Solo llena
+-- fichas vacías: si alguien ya la editó desde la web, no se pisa.
+
+update public.trabajador t set rut = f.rut, cargo = f.cargo, telefono = f.telefono
+from (values
+  ('aaaaaaaa-0000-4000-8000-000000000401', '10.111.222-5', 'Maestro de obra gruesa', '+56 9 0000 0011'),
+  ('aaaaaaaa-0000-4000-8000-000000000402', '10.222.333-0', 'Ayudante de obra gruesa', '+56 9 0000 0012'),
+  ('aaaaaaaa-0000-4000-8000-000000000403', '10.333.444-6', 'Maestro gasfíter', '+56 9 0000 0013'),
+  ('aaaaaaaa-0000-4000-8000-000000000404', '10.444.555-1', 'Ayudante gasfíter', '+56 9 0000 0014'),
+  ('aaaaaaaa-0000-4000-8000-000000000405', '10.555.666-7', 'Maestro eléctrico', '+56 9 0000 0015'),
+  ('aaaaaaaa-0000-4000-8000-000000000406', '10.666.777-2', 'Ayudante eléctrico', '+56 9 0000 0016'),
+  ('aaaaaaaa-0000-4000-8000-000000000407', '10.777.888-8', 'Maestro de terminaciones', '+56 9 0000 0017'),
+  ('aaaaaaaa-0000-4000-8000-000000000408', '10.888.999-3', 'Ceramista', '+56 9 0000 0018'),
+  ('aaaaaaaa-0000-4000-8000-000000000409', '10.999.000-0', 'Técnico en climatización', '+56 9 0000 0019'),
+  ('bbbbbbbb-0000-4000-8000-000000000401', '11.111.222-3', 'Maestro albañil', '+56 9 0000 0021'),
+  ('bbbbbbbb-0000-4000-8000-000000000402', '11.222.333-9', 'Ayudante albañil', '+56 9 0000 0022'),
+  ('bbbbbbbb-0000-4000-8000-000000000403', '11.333.444-4', 'Maestro gasfíter', '+56 9 0000 0023'),
+  ('bbbbbbbb-0000-4000-8000-000000000404', '11.444.555-K', 'Maestro eléctrico', '+56 9 0000 0024'),
+  ('bbbbbbbb-0000-4000-8000-000000000405', '11.555.666-5', 'Maestro de terminaciones', '+56 9 0000 0025'),
+  ('bbbbbbbb-0000-4000-8000-000000000406', '11.666.777-0', 'Pintor', '+56 9 0000 0026'),
+  ('bbbbbbbb-0000-4000-8000-000000000407', '11.777.888-6', 'Técnico en calefacción', '+56 9 0000 0027')
+) f(id, rut, cargo, telefono)
+where t.id = f.id and t.rut is null and t.cargo is null and t.telefono is null;
 
 -- ─── Quién administra las cuentas (0008) ───────────────────────────────────
 
