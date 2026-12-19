@@ -203,6 +203,16 @@ test("foto lenta y frase aparte por Kapso salen en un solo turno, con la foto", 
   assert.equal((await pg.query("select 1 from public.hallazgo")).rows.length, 1);
 });
 
+test("la llave de Kapso no viaja a una foto de otro dominio", async () => {
+  const { kapso, http, kapsoLlamadas } = armar(modeloCon("¿Dónde?"));
+  const externa = "https://almacen.example/foto-1";
+  await webhook(http, recibido({ type: "image", image: { caption: "grieta" }, kapso: { media_url: externa, media_data: { url: externa, content_type: "image/jpeg", byte_size: 14 } } }));
+  await kapso.terminar();
+  const pedido = kapsoLlamadas.find((l) => l.url === externa);
+  assert.ok(pedido, "se pidió la foto");
+  assert.equal(pedido!.headers["X-API-Key"], undefined);
+});
+
 test("sin firma válida no entra nada, y una entrega repetida se atiende una sola vez", async () => {
   const { kapso, http, enviados } = armar(modeloCon("¿En qué piso?"));
   const malo = await webhook(http, recibido({ type: "text", text: { body: "filtración" } }), { firma: "0".repeat(64) });

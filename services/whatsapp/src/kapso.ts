@@ -226,9 +226,16 @@ export function crearKapso(opciones: OpcionesKapso) {
 
   async function bajarFoto(url: string, tipo: string | undefined, tamano: number | undefined): Promise<Entrante["foto"] | "pesada"> {
     if (tamano && tamano > LIMITE_FOTO_BYTES) return "pesada";
-    const res = await pedir(url, { headers: { "X-API-Key": opciones.apiKey }, signal: AbortSignal.timeout(30_000) });
+    // La llave de Kapso solo viaja a Kapso, no al almacenamiento de otro dominio; y sin seguir redirecciones con ella.
+    const propia = new URL(url).host === new URL(base).host;
+    const res = await pedir(url, { ...(propia && { headers: { "X-API-Key": opciones.apiKey }, redirect: "manual" as const }), signal: AbortSignal.timeout(30_000) });
+    if (propia && res.status >= 300 && res.status < 400 && res.headers.get("location")) {
+      return bajarFoto(new URL(res.headers.get("location")!, url).toString(), tipo, tamano);
+    }
     if (!res.ok) throw new Error(`no se pudo bajar la foto (${res.status})`);
+    if (Number(res.headers.get("content-length") ?? 0) > LIMITE_FOTO_BYTES) return "pesada";
     const datos = Buffer.from(await res.arrayBuffer());
+    if (datos.length > LIMITE_FOTO_BYTES) return "pesada";
     const tipoReal = (tipo ?? res.headers.get("content-type") ?? "").split(";")[0]!.trim();
     const mediaType = tipoReal === "image/png" || tipoReal === "image/webp" ? tipoReal : "image/jpeg";
     return { mediaType, datos };

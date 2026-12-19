@@ -421,3 +421,15 @@ test("una foto que no se pudo bajar se pide de nuevo y la frase igual pasa", asy
   assert.equal(enviados[0]!.texto, TEXTOS.fotoNoLlego);
   assert.equal(pedidos.length, 1);
 });
+
+test("«nuevo» mientras el agente piensa sí empieza de cero", async () => {
+  const { puente, recibir, enviados, pedidos } = agenteGuionado([{ partes: texto("Anotado"), lento: 60 }, { partes: texto("Cuéntame") }]);
+  await recibir("Pasillo principal");
+  await new Promise((r) => setTimeout(r, 30));
+  await recibir("nuevo");
+  await puente.terminar();
+  await recibir("Filtración en el 204");
+  await puente.terminar();
+  assert.deepEqual(enviados, [TEXTOS.nuevo, "Anotado", "Cuéntame"]);
+  assert.equal(pedidos[1]!.messages.length, 1, "la conversación anterior no vuelve");
+});

@@ -160,6 +160,8 @@ interface Estado {
   arrastre: MensajeChat | null;
   /** Fotos que se están bajando: el turno no parte hasta que lleguen, para ir junto con la frase. */
   bajando: number;
+  /** Sube con cada "nuevo": un turno que empezó antes no vuelve a escribir la conversación vieja. */
+  version: number;
 }
 
 /**
@@ -178,7 +180,7 @@ export function crearPuente(opciones: OpcionesPuente) {
 
   const estadoDe = (telefono: string): Estado => {
     let e = estados.get(telefono);
-    if (!e) estados.set(telefono, (e = { mensajes: [], ultima: 0, pendientes: [], timer: null, cola: Promise.resolve(), arrastre: null, bajando: 0 }));
+    if (!e) estados.set(telefono, (e = { mensajes: [], ultima: 0, pendientes: [], timer: null, cola: Promise.resolve(), arrastre: null, bajando: 0, version: 0 }));
     return e;
   };
 
@@ -236,6 +238,7 @@ export function crearPuente(opciones: OpcionesPuente) {
   async function turno(contacto: Contacto, estado: Estado) {
     const lote = estado.pendientes.splice(0);
     if (lote.length === 0) return;
+    const version = estado.version;
     const { telefono } = contacto;
 
     const fotos = lote.flatMap((e) => (e.foto ? [e.foto] : []));
@@ -308,7 +311,7 @@ export function crearPuente(opciones: OpcionesPuente) {
 
     if (!r.ok) {
       console.warn(`[whatsapp] el agente respondió ${r.codigo} a ${telefono}: ${r.mensaje}`);
-      if (PASAJERAS.has(r.codigo)) {
+      if (PASAJERAS.has(r.codigo) && estado.version === version) {
         estado.arrastre = mensaje;
         estado.ultima = ahora();
         // Ya escribió algo más: el próximo turno responde todo junto. Un aviso de falla ahora llegaría
@@ -324,8 +327,11 @@ export function crearPuente(opciones: OpcionesPuente) {
     let cuerpo = aWhatsApp(r.texto);
     if (cuerpo.length > espacio) cuerpo = espacio > 20 ? `${cuerpo.slice(0, espacio - 1).trimEnd()}…` : "";
     const respuesta = [cuerpo, resumenes].filter(Boolean).join("\n\n");
-    estado.mensajes = podar([...historial, { id: randomUUID(), role: "assistant", parts: [{ type: "text", text: respuesta }] }]);
-    estado.ultima = ahora();
+    // Si escribió "nuevo" mientras pensaba el agente, esta respuesta sale pero no revive la conversación anterior.
+    if (estado.version === version) {
+      estado.mensajes = podar([...historial, { id: randomUUID(), role: "assistant", parts: [{ type: "text", text: respuesta }] }]);
+      estado.ultima = ahora();
+    }
     await responder(telefono, respuesta);
   }
 
@@ -363,6 +369,7 @@ export function crearPuente(opciones: OpcionesPuente) {
         estado.mensajes = [];
         estado.pendientes = [];
         estado.arrastre = null;
+        estado.version++;
         return responder(contacto.telefono, TEXTOS.nuevo);
       }
       if (!entrante.foto && (comando === "ayuda" || comando === "hola")) {
