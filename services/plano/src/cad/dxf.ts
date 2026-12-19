@@ -348,7 +348,9 @@ function expandir(e: Entidad, m: Matriz, capaPadre: string | null, prof: number,
     }
     case "MTEXT": {
       if (!e.position || !e.text) break;
-      const rot = e.rotation ?? (e.directionVector ? (Math.atan2(e.directionVector.y, e.directionVector.x) * 180) / Math.PI : 0);
+      // En MTEXT el código 50 va en radianes (en TEXT, en grados); el vector de dirección (11/21) manda si viene.
+      const dir = e.directionVector as IPoint | undefined;
+      const rot = dir && (dir.x || dir.y) ? (Math.atan2(dir.y, dir.x) * 180) / Math.PI : ((e.rotation ?? 0) * 180) / Math.PI;
       // MTEXT se ancla arriba: se baja una altura para que quede como TEXT, con la base en la línea.
       const rad = (rot * Math.PI) / 180;
       const h = e.height ?? 0;
@@ -447,6 +449,18 @@ function redondeador(extension: number): (v: number) => number {
   const digitos = Math.max(0, Math.min(8, 5 - Math.floor(Math.log10(Math.max(extension, 1e-9)))));
   const f = 10 ** digitos;
   return (v) => Math.round(v * f) / f;
+}
+
+/**
+ * Entidades que dxf-parser salta sin avisar. Se cuentan en el texto para decirle a la persona qué falta
+ * (en bloques cuenta las definiciones, no cada copia).
+ */
+const NO_LEIDAS = /^[ \t]*0\r?\n[ \t]*(ATTRIB|MLINE|HATCH|LEADER|MLEADER|MULTILEADER|ACAD_TABLE|IMAGE|WIPEOUT|REGION|TRACE)[ \t]*\r?$/gm;
+
+export function contarNoLeidas(texto: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const m of texto.matchAll(NO_LEIDAS)) out.set(m[1]!, (out.get(m[1]!) ?? 0) + 1);
+  return out;
 }
 
 export function leerDxf(texto: string): DibujoLeido {
@@ -582,9 +596,12 @@ export function leerDxf(texto: string): DibujoLeido {
   if (ctx.profundos) avisos.push(`${ctx.profundos} bloque${ctx.profundos === 1 ? "" : "s"} anidado${ctx.profundos === 1 ? "" : "s"} a más de ${MAX_PROFUNDIDAD} niveles no se dibuj${ctx.profundos === 1 ? "ó" : "aron"}.`);
   if (cortado) avisos.push(`El plano es muy grande: se muestran los primeros ${puntos.toLocaleString("es-CL")} puntos y ${textos.toLocaleString("es-CL")} textos.`);
   if (ctx.sinBloque.size) avisos.push(`Faltan ${ctx.sinBloque.size} bloque${ctx.sinBloque.size === 1 ? "" : "s"} en el archivo (por ejemplo, referencias externas): ${[...ctx.sinBloque].slice(0, 5).join(", ")}.`);
+  const noLeidas = contarNoLeidas(texto);
+  for (const [t, n] of noLeidas) ctx.omitidas.set(t, (ctx.omitidas.get(t) ?? 0) + n);
   if (ctx.omitidas.size) {
     const lista = [...ctx.omitidas].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t} (${n})`);
-    avisos.push(`No se dibujan: ${lista.slice(0, 8).join(", ")}.`);
+    const explotar = noLeidas.has("ATTRIB") || noLeidas.has("MLINE") ? " Para verlos, explota esos bloques y multilíneas (EXPLODE) en AutoCAD antes de exportar." : "";
+    avisos.push(`No se dibujan: ${lista.slice(0, 8).join(", ")}.${explotar}`);
   }
   if (papel) avisos.push(`Se saltaron ${papel} elementos de las presentaciones (paper space): se muestra solo el espacio modelo.`);
   if (!unidad) avisos.push("El archivo no dice sus unidades: las medidas van en unidades del dibujo, sin escala en metros.");

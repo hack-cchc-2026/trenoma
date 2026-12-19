@@ -64,3 +64,30 @@ describe("mínimo y máximo sin reventar la pila", () => {
     expect(r.plano.recintos.length).toBeGreaterThan(50);
   }, 30_000);
 });
+
+describe("lo que el lector no dibuja", () => {
+  it("avisa ATTRIB, MLINE y HATCH, que dxf-parser bota sin decir nada", () => {
+    const d = new Dxf({ insunits: 6 }).capa("MUROS");
+    const cruda = (tipo: string, capa: string, pares: [number, string | number][]) =>
+      (d as unknown as { ent(t: string, c: string, p: [number, string | number][]): Dxf }).ent(tipo, capa, pares);
+    d.linea("MUROS", 0, 0, 5, 0);
+    cruda("MLINE", "MUROS", [[10, 0], [20, 0], [30, 0], [11, 0], [21, 0], [31, 0], [11, 5], [21, 0], [31, 0]]);
+    cruda("HATCH", "MUROS", [[10, 0], [20, 0], [30, 0], [2, "SOLID"]]);
+    cruda("ATTRIB", "MUROS", [[10, 1], [20, 1], [30, 0], [40, 0.2], [1, "COCINA"], [2, "NOMBRE"]]);
+    const leido = leerDxf(d.toString());
+    const aviso = leido.avisos.find((a) => a.startsWith("No se dibujan"));
+    expect(aviso).toContain("MLINE (1)");
+    expect(aviso).toContain("HATCH (1)");
+    expect(aviso).toContain("ATTRIB (1)");
+    expect(aviso).toContain("EXPLODE");
+  });
+
+  it("el giro de MTEXT (código 50) va en radianes", () => {
+    const d = new Dxf({ insunits: 6 }).capa("TEXTOS");
+    d.linea("TEXTOS", 0, 0, 5, 5);
+    (d as unknown as { ent(t: string, c: string, p: [number, string | number][]): Dxf }).ent("MTEXT", "TEXTOS", [[10, 1], [20, 1], [30, 0], [40, 0.2], [50, Math.PI / 2], [1, "BAÑO"]]);
+    const t = leerDxf(d.toString()).capas.find((c) => c.nombre === "TEXTOS")!.textos[0]!;
+    // En pantalla el eje y va hacia abajo: 90° contra el reloj queda como -90.
+    expect(t.angulo).toBeCloseTo(-90, 3);
+  });
+});
