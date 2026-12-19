@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-labelledby="titulo detalle" font-family="Archivo, 'Segoe UI', system-ui, Arial, sans-serif" fill="#16181d">
   <title id="titulo">Arquitectura de MODUAR</title>
-  <desc id="detalle">El capataz y la jefa de obra entran por Nginx a la app web. La web llama al agente y al servicio de plano con el token de la persona. El agente consulta al modelo de IA, usa sus diez herramientas, nueve de lectura y una para proponer, y guarda la propuesta en Supabase, donde cada empresa ve solo lo suyo. La jefa de obra decide, o deja que el agente asigne lo amarillo y lo verde, y todo queda en el registro.</desc>
+  <desc id="detalle">El capataz y la jefa de obra entran por Nginx a la app web. La web llama al agente y al servicio de plano con el token de la persona. El agente consulta al modelo de IA, usa sus 13 herramientas, 11 de lectura, una para proponer y una para repartir y avisar por WhatsApp hasta donde lo permite la jefa, y guarda la propuesta en Supabase, donde cada empresa ve solo lo suyo. La jefa de obra decide, o deja que el agente asigne lo amarillo y lo verde, y todo queda en el registro.</desc>
   <defs>
     <marker id="flecha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#1d3fbf"/></marker>
   </defs>
@@ -50,13 +50,13 @@
   <text x="880" y="211" font-size="22" font-weight="700" fill="#122a80">Agente</text>
   <text x="880" y="237" font-size="16" fill="#122a80">Hono y AI SDK de Vercel</text>
   <rect x="876" y="254" width="263" height="156" rx="6" fill="#ffffff" stroke="#1d3fbf"/>
-  <text x="890" y="278" font-size="15" font-weight="700">10 herramientas: 9 leen</text>
+  <text x="890" y="278" font-size="15" font-weight="700">13 herramientas: 11 leen</text>
   <g font-size="15" font-family="'IBM Plex Mono', Consolas, monospace">
     <text x="890" y="303">buscar_recintos</text>
     <text x="890" y="325">buscar_partidas</text>
     <text x="890" y="347">ver_cuadrillas</text>
-    <text x="890" y="369">ver_hallazgos y 5 más</text>
-    <text x="890" y="391">proponer_hallazgo</text>
+    <text x="890" y="369">ver_hallazgos y 7 más</text>
+    <text x="890" y="391">proponer_hallazgo y 1 más</text>
   </g>
   <rect x="876" y="422" width="263" height="112" rx="6" fill="#ffffff" stroke="#1d3fbf"/>
   <text x="890" y="446" font-size="15" font-weight="700">El código revisa antes de guardar</text>
