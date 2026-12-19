@@ -27,8 +27,10 @@ export interface Supabase {
   usuarios(jwt: string): Promise<UsuarioEmpresa[]>;
   /** Sesión de la persona con ese correo. Lanza un error si no tiene cuenta, empresa o rol. */
   sesion(correo: string): Promise<Sesion>;
-  /** La obra más antigua que la persona puede ver (las reglas RLS filtran por su empresa). */
+  /** La obra más antigua que la persona puede ver (las reglas RLS filtran por su empresa), como la primera de la web. */
   obraPorDefecto(sesion: Sesion): Promise<string | null>;
+  /** Nombre de la obra, para decirle a la persona dónde quedó su reporte. Opcional. */
+  nombreObra?(sesion: Sesion, obra_id: string): Promise<string | null>;
   /** Sube la foto a Storage con la sesión de la persona y devuelve su ruta, o null si no se pudo. */
   subirFoto(sesion: Sesion, obra_id: string, foto: Foto): Promise<string | null>;
 }
@@ -121,9 +123,15 @@ export function crearSupabase(opciones: {
 
     async obraPorDefecto(sesion) {
       if (!opciones.llavePublica) return null;
-      const { data, error } = await comoPersona(sesion).from("obra").select("id").order("creado_en").limit(1);
+      const { data, error } = await comoPersona(sesion).from("obra").select("id").order("creado_en").order("nombre").limit(1);
       if (error) console.error("[whatsapp] no se pudo leer la obra:", error.message);
       return (data?.[0]?.id as string | undefined) ?? null;
+    },
+
+    async nombreObra(sesion, obra_id) {
+      if (!opciones.llavePublica) return null;
+      const { data } = await comoPersona(sesion).from("obra").select("nombre").eq("id", obra_id).maybeSingle();
+      return (data?.nombre as string | undefined) ?? null;
     },
 
     async subirFoto(sesion, obra_id, foto) {

@@ -76,10 +76,12 @@ const PRIORIDAD: Record<Prioridad, string> = {
 };
 
 /** Resumen corto del hallazgo para WhatsApp: código, lugar, prioridad y a quién se asignó. */
-export function resumirHallazgo(h: Hallazgo): string {
+export function resumirHallazgo(h: Hallazgo, obra?: string | null): string {
   const asignacion = h.asignacion ?? h.asignacion_propuesta;
   const lineas = [
     `📋 *${h.codigo} · ${h.tipo}*`,
+    // Por WhatsApp no se elige obra: queda dicho en cuál quedó, para buscarlo ahí en la app.
+    ...(obra ? [`🏗️ Obra: ${obra}`] : []),
     `📍 ${h.zona ? `${h.zona.codigo} · ${h.zona.nombre} (piso ${h.zona.nivel})` : "Sin ubicar en el plano"}`,
     PRIORIDAD[h.prioridad],
     `👷 ${asignacion ? [asignacion.cuadrilla.nombre, asignacion.trabajador?.nombre].filter(Boolean).join(" · ") : "Sin cuadrilla asignada"}`,
@@ -279,7 +281,8 @@ export function crearPuente(opciones: OpcionesPuente) {
       }
       return responder(telefono, textoDeError(r));
     }
-    const respuesta = [aWhatsApp(r.texto), ...r.hallazgos.map(resumirHallazgo)].filter(Boolean).join("\n\n");
+    const obra = r.hallazgos.length > 0 ? await supabase.nombreObra?.(sesion, obra_id).catch(() => null) : null;
+    const respuesta = [aWhatsApp(r.texto), ...r.hallazgos.map((h) => resumirHallazgo(h, obra))].filter(Boolean).join("\n\n");
     estado.mensajes = podar([...historial, { id: randomUUID(), role: "assistant", parts: [{ type: "text", text: respuesta }] }]);
     estado.ultima = ahora();
     await responder(telefono, respuesta);

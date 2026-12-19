@@ -61,6 +61,9 @@ function supabaseFalso(opciones: { falla?: boolean } = {}) {
     async obraPorDefecto() {
       return andes.obra_id;
     },
+    async nombreObra() {
+      return "Torre de prueba";
+    },
     async subirFoto(_s, obra_id, _f) {
       const ruta = `${andes.token.empresa_id}/${obra_id}/0f0e0d0c-0000-4000-8000-00000000000${fotos.length + 1}.jpg`;
       fotos.push(ruta);
@@ -141,6 +144,7 @@ test("foto con frase por WhatsApp termina en un hallazgo propuesto y un resumen 
   assert.equal(telefono, PEDRO);
   assert.match(texto, /Propuse \*reparar\* la filtración/);
   assert.match(texto, /H-001 · Filtración/);
+  assert.match(texto, /🏗️ Obra: Torre de prueba/, "dice en qué obra quedó");
   assert.match(texto, /D-204-B · .*\(piso 2\)/);
   assert.match(texto, /⚠️ Prioridad: Amarillo · Esta semana/);
   assert.match(texto, /Cuadrilla Sanitaria 1 · M\. Rojas/);
