@@ -193,10 +193,24 @@ export function crearServicioIA(opciones: OpcionesServicioIA = {}) {
   let datos: Promise<Record<string, Guardada>> | null = null;
   const leer = () =>
     (datos ??= readFile(archivo, "utf8").then(
-      // Lo guardado con un proveedor que ya no existe se ignora: esa empresa vuelve al valor por defecto.
-      (t) => Object.fromEntries(Object.entries(JSON.parse(t) as Record<string, Guardada>).filter(([, g]) => ProveedorIA.safeParse(g.proveedor).success)),
+      async (t) => {
+        let todo: unknown;
+        try {
+          todo = JSON.parse(t);
+        } catch {
+          // Un archivo dañado no puede dejar caídos el chat y Ajustes: se aparta para revisarlo y se parte de cero.
+          const apartado = `${archivo}.danado-${Date.now()}`;
+          await rename(archivo, apartado).catch(() => {});
+          console.error(`El archivo de modelos de IA estaba dañado. Quedó en ${apartado} y cada empresa vuelve al valor por defecto`);
+          return {};
+        }
+        if (typeof todo !== "object" || todo === null || Array.isArray(todo)) return {};
+        // Lo guardado con un proveedor que ya no existe se ignora: esa empresa vuelve al valor por defecto.
+        return Object.fromEntries(Object.entries(todo as Record<string, Guardada>).filter(([, g]) => ProveedorIA.safeParse(g?.proveedor).success));
+      },
       (e: NodeJS.ErrnoException): Record<string, Guardada> => {
         if (e.code === "ENOENT") return {};
+        datos = null; // Que la próxima vez lo intente de nuevo en vez de fallar para siempre.
         throw e;
       },
     ));
