@@ -28,7 +28,7 @@ docker compose -f infra/docker-compose.yml up --build
 
 ## En un servidor con Coolify
 
-`infra/coolify.yml` levanta nginx, web, agente y plano sin publicar puertos: el dominio y el HTTPS los pone Coolify.
+`infra/coolify.yml` levanta nginx, web, agente, plano y el puente de WhatsApp sin publicar puertos: el dominio y el HTTPS los pone Coolify.
 
 1. Aplicación nueva desde el repo, tipo Docker Compose, con `/infra/coolify.yml`.
 2. Variables en Coolify: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` y `DATABASE_URL` (en Supabase: Connect, Session
@@ -37,6 +37,9 @@ docker compose -f infra/docker-compose.yml up --build
 
 - Coolify entrega todas las variables a todos los servicios. El archivo tapa en cada uno las que no le tocan, así la
   clave de la base llega solo al agente. Una variable secreta nueva hay que taparla también ahí.
+- **WhatsApp** queda en espera hasta que estén `SUPABASE_SECRET_KEY` y `WHATSAPP_URL=http://whatsapp:4004` en Coolify.
+  Después de desplegar, el QR para vincular el chip sale en los logs del servicio `whatsapp`. La sesión y los números
+  quedan en el volumen `whatsapp-datos`. Pasos completos en `services/whatsapp/README.md`.
 - `IA_SITIOS_PERMITIDOS` limita a qué servicios de IA puede llamar el agente. Ollama de un PC no funciona así.
 
 ## Rutas

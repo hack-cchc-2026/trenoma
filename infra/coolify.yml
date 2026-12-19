@@ -88,5 +88,38 @@ services:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4003/salud"]
     mem_limit: 768m
 
+  # Puente de WhatsApp (services/whatsapp). Sin SUPABASE_SECRET_KEY queda en espera, sin conectarse.
+  # Para activarlo, en Coolify: SUPABASE_SECRET_KEY (solo llega aquí) y WHATSAPP_URL=http://whatsapp:4004 (la usa la web),
+  # y desplegar de nuevo. El QR para vincular el chip sale en los logs de este servicio.
+  whatsapp:
+    build:
+      context: .
+      dockerfile: infra/docker/node.Dockerfile
+      args:
+        PAQUETE: "@trenoma/whatsapp"
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - "printenv SUPABASE_SECRET_KEY | grep -q . && exec pnpm --filter @trenoma/whatsapp start; echo 'WhatsApp en espera: falta SUPABASE_SECRET_KEY'; exec sleep infinity"
+    environment:
+      DATABASE_URL: no-aplica
+      IA_API_KEY: no-aplica
+      AI_GATEWAY_API_KEY: no-aplica
+      PORT: "4004"
+      AGENTE_URL: http://agente:4001
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY}
+      # Sesión vinculada y números registrados en Ajustes.
+      WHATSAPP_DATOS: /datos-whatsapp
+    volumes:
+      - whatsapp-datos:/datos-whatsapp
+    healthcheck:
+      <<: *salud
+      test: ["CMD-SHELL", "printenv SUPABASE_SECRET_KEY | grep -q . || exit 0; wget -qO- http://127.0.0.1:4004/salud"]
+    mem_limit: 512m
+
 volumes:
   agente-datos:
+  whatsapp-datos:
