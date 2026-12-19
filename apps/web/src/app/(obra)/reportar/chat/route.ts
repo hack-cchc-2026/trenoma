@@ -35,8 +35,7 @@ export async function POST(request: Request) {
   if (modoEjemplo() && !memoriaEjemplo().activo) {
     return errorApi(409, "agente_en_pausa", "La jefa de obra pausó el agente en esta obra");
   }
-  const aviso = modoEjemplo()
-    ? "Respuesta de ejemplo: el agente todavía no está conectado."
-    : "Respuesta de ejemplo: falta conectar el agente (AGENTE_URL).";
+  // En el modo de ejemplo es lo esperado (plan B de la demo): se dice qué es, sin sonar a falla.
+  const aviso = modoEjemplo() ? "Modo de ejemplo · datos ficticios" : "Respuesta de ejemplo: falta conectar el agente (AGENTE_URL).";
   return responderEjemplo(mensajes.data, token, entrada.data.obra_id, aviso);
 }

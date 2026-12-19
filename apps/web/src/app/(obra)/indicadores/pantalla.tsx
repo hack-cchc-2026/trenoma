@@ -325,6 +325,8 @@ function Conteo({ cuenta }: { cuenta: Cuenta }) {
         <span key={p} className="dato flex items-center gap-1 text-sm">
           <SemaforoIcono prioridad={p} className="size-3" />
           <span className="sr-only">{PRIORIDAD[p].etiqueta}:</span>
+          {/* La palabra a la vista, no solo el color: «Hoy 3». */}
+          <span className="font-sans text-muted-foreground">{PRIORIDAD[p].plazo}</span>
           {cuenta[p]}
         </span>
       ))}

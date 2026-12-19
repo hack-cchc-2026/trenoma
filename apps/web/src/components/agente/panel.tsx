@@ -1,7 +1,7 @@
 "use client";
 
 import type { Autonomia, ClasePaso, Encargo, MensajeAgente, PasoAgente } from "@trenoma/contracts";
-import { AgenteEstado, Badge, Button, buttonVariants, cn, SemaforoIcono } from "@trenoma/ui";
+import { AgenteEstado, Badge, Button, buttonVariants, cn, SemaforoBadge } from "@trenoma/ui";
 import {
   BellRing, Check, CircleAlert, ClipboardCheck, ListOrdered, LogIn, LogOut, MapPin, MessageCircle, Repeat, Send, Sparkles, UserCheck, UserSearch, type LucideIcon,
 } from "lucide-react";
@@ -277,13 +277,13 @@ function Persona({ p, ahora, marcar, decidir }: { p: FilaDePersona; ahora: Date;
           {p.fila.map((e, i) => (
             <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
               <span className="dato w-4 shrink-0 text-center text-sm text-muted-foreground">{i + 1}</span>
-              <SemaforoIcono prioridad={e.hallazgo.prioridad} />
               <div className="min-w-0 flex-1">
                 <p className="leading-snug">
-                  <span className="sr-only">{e.hallazgo.prioridad}: </span>
                   <span className="dato text-sm">{e.hallazgo.codigo}</span> {e.tipo === "proteger" ? `Proteger la zona: ${e.hallazgo.tipo.toLowerCase()}` : e.hallazgo.tipo}
                 </p>
-                <p className="text-sm text-muted-foreground">
+                {/* Color, forma y palabra: «Rojo · Hoy», no solo el punto. */}
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                  <SemaforoBadge prioridad={e.hallazgo.prioridad} />
                   {[ESTADO[e.estado], e.hallazgo.lugar, e.autonomo && "lo asignó el agente"].filter(Boolean).join(" · ")}
                 </p>
               </div>
