@@ -70,7 +70,7 @@ Los extras se toman en orden, cada uno en su rama, y solo con el núcleo congela
 | # | Bloque | Peso | Tarea | Vence | Espera a | Quién | Estado | Notas |
 |---|---|---|---|---|---|---|---|---|
 | 3.1 | ENTREGA | L | Buscar con IA si ya existe algo igual, revisar MagiCAD y Solibri, y tratar de echar abajo la propuesta | sáb 20:00 | — | — | Libre | |
-| 3.2 | ENTREGA | L | README: problema, cómo correrlo con Docker, arquitectura, uso de IA y trabajo previo declarado | sáb 21:00 | 0.5 | — | Libre | |
+| 3.2 | ENTREGA | L | README: problema, cómo correrlo con Docker, arquitectura, uso de IA y trabajo previo declarado | sáb 21:00 | 0.5 | Miguel | Por probar | `README.md` con problema, recorrido, arquitectura, seguridad, Docker, uso de IA (modelo local con Ollama), trabajo previo y equipo. Falta: que el agente use el modelo local (hoy `servidor.ts` solo lee `MODELO_IA` por Gateway) |
 | 3.3 | ENTREGA | L | Diagrama de arquitectura | sáb 21:00 | — | Miguel | Lista | `docs/arquitectura.md` con el recorrido de un hallazgo, servicios, seguridad y límites. Para las diapositivas (4.1): `docs/arquitectura.png`. Para el README (3.2): enlazar `docs/arquitectura.svg`. Muestra la pantalla Registro, que falta (2.5): al cerrarla, borrar ese límite del documento |
 | 3.4 | AGENTE + INFRA | P | Extra 1: WhatsApp con Hermes como canal de reporte | sáb 22:30 | 2.8 | — | Libre | |
 | 3.5 | AGENTE | L | Extra 2: normativa con 5 a 10 reglas escritas a mano | sáb 22:30 | 2.8 | — | Libre | |
