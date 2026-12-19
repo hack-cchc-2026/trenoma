@@ -94,14 +94,26 @@ export function modeloPegado(...pasos: Paso[]) {
   });
 }
 
+/** Modelo que abre la respuesta pero nunca manda el primer trozo, como un proveedor saturado que deja la conexión colgada. */
+export function modeloMudo() {
+  return new MockLanguageModelV4({
+    doStream: async () => ({ stream: new ReadableStream({ start() {} }) }),
+  });
+}
+
 /** Modelo que responde estos pasos y después devuelve 429, como el plan gratuito de Gemini al pasar las 15 llamadas por minuto. */
 export function modeloLimitado(...pasos: Paso[]) {
+  return modeloConError(429, ...pasos);
+}
+
+/** Modelo que responde estos pasos y después el proveedor responde con ese código (401 llave vencida, 404 modelo retirado…). */
+export function modeloConError(statusCode: number, ...pasos: Paso[]) {
   const antes = modeloCon(...pasos);
   let n = 0;
   return new MockLanguageModelV4({
     doStream: async (opciones) => {
       if (n++ < pasos.length) return antes.doStream(opciones);
-      throw new APICallError({ message: "Too Many Requests", url: "https://modelo.example", requestBodyValues: {}, statusCode: 429, isRetryable: false });
+      throw new APICallError({ message: `Error ${statusCode}`, url: "https://modelo.example", requestBodyValues: {}, statusCode, isRetryable: false });
     },
   });
 }
@@ -109,11 +121,12 @@ export function modeloLimitado(...pasos: Paso[]) {
 export const dice = (text: string, role = "user") => ({ id: "m", role, parts: [{ type: "text", text }] });
 
 /** La app con la sesión de `quien` ya iniciada. */
-export const appDe = (base: Base, quien: Alcance, modelo = modeloCon("listo"), tiempoMaximoMs?: number) =>
+export const appDe = (base: Base, quien: Alcance, modelo = modeloCon("listo"), tiempoMaximoMs?: number, primeraRespuestaMs?: number) =>
   crearApp({
     base,
     modelo,
     tiempoMaximoMs,
+    primeraRespuestaMs,
     autorizar: async (_, roles) => {
       if (!roles.includes(quien.token.rol)) throw new ErrorSesion("sin_permiso", "Tu rol no puede hacer esto");
       return quien.token as Token;

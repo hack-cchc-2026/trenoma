@@ -7,7 +7,7 @@ import { bodyLimit } from "hono/body-limit";
 import { prepararAgente } from "./agente.ts";
 import { listarArchivos, verDocumento, type LeerPlanos } from "./archivos.ts";
 import type { Base } from "./base.ts";
-import { AVISO_LIMITE, AVISO_SIN_TEXTO, AVISO_SIN_TIEMPO, esLimite, textoDeCierre } from "./cierre.ts";
+import { AVISO_SIN_TEXTO, AVISO_SIN_TIEMPO, avisoDelProveedor, esLimite, textoDeCierre } from "./cierre.ts";
 import { activarCredencial, anularCredencial, crearCredencial, escanearCredencial, verCredencial } from "./credencial.ts";
 import { ErrorAgente, ErrorHerramienta } from "./errores.ts";
 import { decidir, listarHallazgos, listarRegistro, pausarAgente, verAgente } from "./hallazgos.ts";
@@ -18,6 +18,9 @@ import type { Motor } from "./vivo/motor.ts";
 
 const LIMITE_BYTES = 10 * 1024 * 1024;
 const TIEMPO_MAXIMO_MS = 120_000;
+/** Si el modelo no empieza a contestar en 30 s, o un paso tarda más de 45 s, se corta y el chat lo dice. */
+const PRIMERA_RESPUESTA_MS = 30_000;
+const PASO_MS = 45_000;
 
 /** Lo que entrega `crearAutorizador` de @trenoma/login. En pruebas se reemplaza. */
 export type Autorizar = (authorization: string | null | undefined, roles: readonly Rol[]) => Promise<Token>;
@@ -53,6 +56,10 @@ export interface OpcionesApp {
   planos?: LeerPlanos;
   /** Cuánto se espera la respuesta completa del chat. En pruebas es más corto. */
   tiempoMaximoMs?: number;
+  /** Cuánto se espera el primer trozo de cada paso del modelo. En pruebas es más corto. */
+  primeraRespuestaMs?: number;
+  /** Cuánto puede durar cada paso (modelo y herramientas). */
+  pasoMs?: number;
   /** Lo comparten el agente y el puente de WhatsApp. Sin él, las rutas internas no existen. */
   secreto?: string;
 }
@@ -62,7 +69,7 @@ const mismo = (a: string, b: string) => {
   return x.length === y.length && timingSafeEqual(x, y);
 };
 
-export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto, tiempoMaximoMs = TIEMPO_MAXIMO_MS }: OpcionesApp) {
+export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto, tiempoMaximoMs = TIEMPO_MAXIMO_MS, primeraRespuestaMs = PRIMERA_RESPUESTA_MS, pasoMs = PASO_MS }: OpcionesApp) {
   const app = new Hono();
 
   app.get("/salud", (c) => c.json({ ok: true, servicio: "agente" }));
@@ -95,12 +102,15 @@ export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto, 
       motor,
       planos: misPlanos(c, entrada.data.obra_id),
     });
-    let limitado = false;
+    // Si el proveedor rechaza la llamada (llave, cuota, modelo retirado), la persona lee la causa como respuesta.
+    let delProveedor: string | null = null;
     const onError = (e: unknown) => {
-      if (esLimite(e)) {
-        limitado = true;
-        console.warn("El modelo de IA llegó a su límite de llamadas (429)");
-        return AVISO_LIMITE;
+      const aviso = avisoDelProveedor(e);
+      if (aviso) {
+        delProveedor = aviso;
+        if (esLimite(e)) console.warn("El modelo de IA llegó a su límite de llamadas (429)");
+        else console.warn(`El proveedor de IA rechazó la llamada: ${e instanceof Error ? e.message.slice(0, 200) : String(e)}`);
+        return aviso;
       }
       if (e instanceof ErrorHerramienta) return e.message;
       // El SDK le manda el detalle al modelo, que puede corregirse. No es una falla del servicio.
@@ -121,7 +131,12 @@ export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto, 
             writer.write({ type: "data-hallazgo", id: data.id, data });
           };
           const abortSignal = c.req.raw.signal;
-          const resultado = await agente.stream({ messages: mensajes, abortSignal, timeout: tiempoMaximoMs });
+          const timeout = {
+            totalMs: tiempoMaximoMs,
+            firstChunkMs: Math.min(primeraRespuestaMs, tiempoMaximoMs),
+            stepMs: Math.min(pasoMs, tiempoMaximoMs),
+          };
+          const resultado = await agente.stream({ messages: mensajes, abortSignal, timeout });
           let escribio = false;
           let cortado = false;
           // Se lee en orden, y sin el `finish`, para poder agregar texto si el modelo terminó en blanco.
@@ -133,7 +148,7 @@ export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto, 
               continue;
             }
             // El chat y WhatsApp no muestran el texto de un error: el límite se cuenta como respuesta, más abajo.
-            if (parte.type === "error" && limitado) continue;
+            if (parte.type === "error" && delProveedor) continue;
             writer.write(parte);
           }
           const escribir = (texto: string) => {
@@ -144,15 +159,15 @@ export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto, 
           };
           const pasos = cortado ? null : await Promise.resolve(resultado.steps).catch(() => null);
           if (cortado && !abortSignal.aborted) {
-            console.warn(`El modelo no respondió en ${tiempoMaximoMs / 1000} s`);
+            console.warn(`El modelo no respondió a tiempo (topes: ${JSON.stringify(timeout)})`);
             if (propuestos > 0) escribir(AVISO_SIN_TEXTO.conHallazgo);
             else escribir(escribio ? ` ${AVISO_SIN_TIEMPO}` : AVISO_SIN_TIEMPO);
           }
-          if (limitado && !pasos?.length && !abortSignal.aborted) {
-            escribir(propuestos > 0 ? AVISO_SIN_TEXTO.conHallazgo : AVISO_LIMITE);
+          if (delProveedor && !pasos?.length && !abortSignal.aborted) {
+            escribir(propuestos > 0 ? AVISO_SIN_TEXTO.conHallazgo : delProveedor);
           } else if (pasos && !abortSignal.aborted && !pasos.some((p) => p.text.trim())) {
             const respuesta = await Promise.resolve(resultado.responseMessages).catch(() => []);
-            const texto = await textoDeCierre({ modelo: elegido, mensajes: [...mensajes, ...respuesta], tools: agente.tools, propuestos, abortSignal, ...(limitado && { siNoContesta: AVISO_LIMITE }) });
+            const texto = await textoDeCierre({ modelo: elegido, mensajes: [...mensajes, ...respuesta], tools: agente.tools, propuestos, abortSignal, ...(delProveedor && { siNoContesta: delProveedor }) });
             escribir(texto);
           }
           writer.write({ type: "finish" });
