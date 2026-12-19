@@ -1,0 +1,23 @@
+{
+  "name": "@trenoma/login",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Login de MODUAR: verifica el token de Supabase Auth y el rol.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit && node --test",
+    "crear-usuario": "node --env-file-if-exists=../../.env scripts/crear-usuario.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
+    "@trenoma/contracts": "workspace:*",
+    "jose": "^6.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  }
+}
