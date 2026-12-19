@@ -10,7 +10,7 @@ export interface MensajeChat {
 
 export type RespuestaAgente =
   | { ok: true; texto: string; hallazgos: Hallazgo[] }
-  | { ok: false; codigo: ErrorApi["error"]["codigo"] | "sin_conexion"; mensaje: string };
+  | { ok: false; codigo: ErrorApi["error"]["codigo"] | "sin_conexion" | "tiempo" | "vacio"; mensaje: string };
 
 /** Habla con el agente. Por defecto `fetch`; en pruebas, la app del agente directo. */
 export type Pedir = (url: string, init: RequestInit) => Promise<Response>;
@@ -38,6 +38,10 @@ export async function hablarConAgente(opciones: {
       signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
     });
   } catch (e) {
+    if ((e as Error)?.name === "TimeoutError") {
+      console.warn("[whatsapp] el agente no terminó a tiempo");
+      return { ok: false, codigo: "tiempo", mensaje: "El agente no terminó a tiempo" };
+    }
     console.error("[whatsapp] el agente no responde:", e);
     return { ok: false, codigo: "sin_conexion", mensaje: "No pude hablar con el agente" };
   }
@@ -53,6 +57,8 @@ export async function hablarConAgente(opciones: {
   const textos: string[] = [];
   const hallazgos = new Map<string, Hallazgo>();
   let errores = 0;
+  // El agente corta el stream con `abort` cuando se le acaba su tiempo máximo.
+  let cortado = false;
   const texto = await res.text();
   for (const linea of texto.split("\n")) {
     if (!linea.startsWith("data: ")) continue;
@@ -69,6 +75,8 @@ export async function hablarConAgente(opciones: {
     else if (parte.type === "data-hallazgo") {
       const h = Hallazgo.safeParse(parte.data);
       if (h.success) hallazgos.set(h.data.id, h.data);
+    } else if (parte.type === "abort") {
+      cortado = true;
     } else if (parte.type === "error") {
       errores++;
       console.error("[whatsapp] error del agente:", parte.errorText);
@@ -76,8 +84,10 @@ export async function hablarConAgente(opciones: {
   }
 
   const final = textos.join("").replace(/\n{3,}/g, "\n\n").trim();
-  if (!final && hallazgos.size === 0 && errores > 0) {
-    return { ok: false, codigo: "interno", mensaje: "El agente tuvo una falla" };
+  if (!final && hallazgos.size === 0) {
+    if (cortado) return { ok: false, codigo: "tiempo", mensaje: "El agente no terminó a tiempo" };
+    if (errores > 0) return { ok: false, codigo: "interno", mensaje: "El agente tuvo una falla" };
+    return { ok: false, codigo: "vacio", mensaje: "El agente no escribió nada" };
   }
   return { ok: true, texto: final, hallazgos: [...hallazgos.values()] };
 }

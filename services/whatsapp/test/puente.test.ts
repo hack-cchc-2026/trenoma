@@ -269,3 +269,67 @@ test("alguien de otra empresa que escribe a este número no llega al agente", as
   assert.equal(fotos.length, 0, "tampoco sube la foto");
   assert.equal((await hallazgos()).length, 0);
 });
+
+/** Un agente falso que responde, en orden, cada stream de la lista; "lento" espera antes de contestar. */
+function agenteGuionado(guion: ({ partes: object[]; lento?: number } | "timeout")[]) {
+  const pedidos: { messages: MensajeChat[] }[] = [];
+  let i = 0;
+  const pedir = async (_url: string, init: RequestInit) => {
+    pedidos.push(JSON.parse(String(init.body)));
+    const paso = guion[i++] ?? { partes: [] };
+    if (paso === "timeout") throw Object.assign(new Error("timeout"), { name: "TimeoutError" });
+    if (paso.lento) await new Promise((r) => setTimeout(r, paso.lento));
+    const cuerpo = [...paso.partes.map((p) => `data: ${JSON.stringify(p)}\n\n`), "data: [DONE]\n\n"].join("");
+    return new Response(cuerpo, { headers: { "Content-Type": "text/event-stream" } });
+  };
+  const enviados: string[] = [];
+  const puente = crearPuente({
+    empresa_id: andes.token.empresa_id,
+    buscar,
+    supabase: supabaseFalso().supabase,
+    agenteUrl: "http://agente",
+    esperaMs: 10,
+    enviar: async (_t, texto) => void enviados.push(texto),
+    pedir,
+  });
+  const recibir = (texto: string) => puente.recibir({ telefono: PEDRO, texto, foto: null, otro: null });
+  return { puente, recibir, enviados, pedidos };
+}
+const texto = (t: string) => [{ type: "text-delta", id: "1", delta: t }, { type: "text-end", id: "1" }];
+const textos = (m: MensajeChat) => m.parts.flatMap((p) => (p.type === "text" ? [p.text] : []));
+
+test("si el agente no alcanza a responder y la persona ya escribió otra cosa, no se manda un aviso desfasado", async () => {
+  const { puente, recibir, enviados, pedidos } = agenteGuionado([
+    { partes: [{ type: "start" }, { type: "abort" }], lento: 60 },
+    { partes: texto("Anotado: pasillo principal. ¿Creo el reporte?") },
+  ]);
+  await recibir("Pasillo principal");
+  await new Promise((r) => setTimeout(r, 30)); // el agente está pensando
+  await recibir("¿Creaste el reporte?");
+  await puente.terminar();
+
+  // Una sola respuesta, la de verdad, y el segundo turno lleva lo que quedó sin responder.
+  assert.deepEqual(enviados, ["Anotado: pasillo principal. ¿Creo el reporte?"]);
+  assert.equal(pedidos.length, 2);
+  assert.deepEqual(textos(pedidos[1]!.messages.at(-1)!), ["Pasillo principal", "¿Creaste el reporte?"]);
+});
+
+test("si el agente se demora y nadie escribe más, avisa una vez y retoma lo dicho en el próximo mensaje", async () => {
+  const { puente, recibir, enviados, pedidos } = agenteGuionado(["timeout", { partes: [] }, { partes: texto("Listo") }]);
+  await recibir("Pasillo principal");
+  await puente.terminar();
+  assert.deepEqual(enviados, [TEXTOS.tiempo]);
+
+  // Respuesta vacía: otro aviso, porque es la respuesta a un mensaje nuevo, no uno que salta solo.
+  await recibir("hola?");
+  await puente.terminar();
+  assert.deepEqual(enviados, [TEXTOS.tiempo, TEXTOS.sinRespuesta]);
+
+  await recibir("¿creaste el reporte?");
+  await puente.terminar();
+  assert.deepEqual(enviados.at(-1), "Listo");
+  assert.deepEqual(textos(pedidos[2]!.messages.at(-1)!), ["Pasillo principal", "hola?", "¿creaste el reporte?"]);
+  // Sin mensajes nuevos no sale nada más.
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(enviados.length, 3);
+});
