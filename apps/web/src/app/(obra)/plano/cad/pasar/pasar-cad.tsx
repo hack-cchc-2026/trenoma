@@ -130,10 +130,10 @@ export function PasarCad({ dibujo, obraId, puede }: { dibujo: DibujoCad; obraId:
                   <p key={a}>{a}</p>
                 ))}
                 <div className="flex flex-wrap gap-2">
-                  <Link href={`/plano?obra=${encodeURIComponent(obraId)}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                  <Link href={`/plano?obra=${encodeURIComponent(obraId)}`} className={buttonVariants({ variant: "secondary", size: "md" })}>
                     Ver en plano
                   </Link>
-                  <Link href={`/plano/editar?obra=${encodeURIComponent(obraId)}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+                  <Link href={`/plano/editar?obra=${encodeURIComponent(obraId)}`} className={buttonVariants({ variant: "ghost", size: "md" })}>
                     <PencilRuler aria-hidden /> Editar plano
                   </Link>
                 </div>

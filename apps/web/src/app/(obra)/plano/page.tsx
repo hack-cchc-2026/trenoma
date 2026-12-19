@@ -24,7 +24,7 @@ export default async function PlanoObra({ searchParams }: { searchParams: Promis
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h1 className="text-3xl">Plano de la obra</h1>
           {/* 3.22: los .dwg y .dxf de la obra, aparte del plano generado. */}
-          <Link href="/plano/cad" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+          <Link href="/plano/cad" className={buttonVariants({ variant: "secondary", size: "md" })}>
             <FileStack aria-hidden />
             Planos CAD
           </Link>
@@ -32,7 +32,7 @@ export default async function PlanoObra({ searchParams }: { searchParams: Promis
           {API.guardarPlano.roles.includes(token.rol) && (
             <Link
               href={elegido ? `/plano/editar?ejemplo=${elegido}` : obraId ? `/plano/editar?obra=${encodeURIComponent(obraId)}` : "/plano/editar"}
-              className={buttonVariants({ variant: "secondary", size: "sm" })}
+              className={buttonVariants({ variant: "secondary", size: "md" })}
             >
               <PencilRuler aria-hidden />
               Editar plano

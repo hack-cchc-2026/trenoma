@@ -185,7 +185,7 @@ export function SeccionWhatsApp({ disponible, estado: inicial, vinculo, aviso, e
                       <Badge variant="contorno">Fijo en el servidor</Badge>
                     ) : (
                       editando !== n.usuario.id && (
-                        <Button size="sm" variant="ghost" onClick={() => (setEditando(n.usuario.id), setResultado(null))} disabled={ocupado}>
+                        <Button size="md" variant="ghost" onClick={() => (setEditando(n.usuario.id), setResultado(null))} disabled={ocupado}>
                           Cambiar
                         </Button>
                       )

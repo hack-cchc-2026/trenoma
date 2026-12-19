@@ -238,13 +238,13 @@ export function EditorPlano({ plano: inicial, onGuardar, aviso, className }: Edi
       <div className="flex min-h-0 flex-col gap-2">
         {/* Herramientas */}
         <div role="toolbar" aria-label="Herramientas de dibujo" className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-1.5">
-          <Button variant={herramienta === null ? "secondary" : "ghost"} size="sm" aria-pressed={herramienta === null} onClick={() => elegirHerramienta(null)}>
+          <Button variant={herramienta === null ? "secondary" : "ghost"} size="md" aria-pressed={herramienta === null} onClick={() => elegirHerramienta(null)}>
             <MousePointer2 aria-hidden /> Elegir
           </Button>
           {(Object.keys(HERRAMIENTAS) as Herramienta[]).map((h) => {
             const capa = HERRAMIENTAS[h].capa;
             return (
-              <Button key={h} variant={herramienta === h ? "secondary" : "ghost"} size="sm" aria-pressed={herramienta === h} onClick={() => elegirHerramienta(h)}>
+              <Button key={h} variant={herramienta === h ? "secondary" : "ghost"} size="md" aria-pressed={herramienta === h} onClick={() => elegirHerramienta(h)}>
                 <span aria-hidden className="inline-block size-3 rounded-sm border border-border-strong" style={{ background: capa ? color[capa] : color.recinto }} />
                 {HERRAMIENTAS[h].etiqueta}
               </Button>
@@ -265,10 +265,10 @@ export function EditorPlano({ plano: inicial, onGuardar, aviso, className }: Edi
               {HERRAMIENTAS[herramienta].etiqueta}: toca el plano para poner cada punto ({puntos.length} puesto{puntos.length === 1 ? "" : "s"}).
               {herramienta === "recinto" ? " Toca el primer punto o «Terminar» para cerrarlo." : " «Terminar» o Enter para cortar la línea."}
             </span>
-            <Button size="sm" variant="secondary" onClick={terminar} disabled={puntos.length < HERRAMIENTAS[herramienta].minimo}>
+            <Button size="md" variant="secondary" onClick={terminar} disabled={puntos.length < HERRAMIENTAS[herramienta].minimo}>
               <Check aria-hidden /> Terminar
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setPuntos([])} disabled={!puntos.length}>
+            <Button size="md" variant="ghost" onClick={() => setPuntos([])} disabled={!puntos.length}>
               <X aria-hidden /> Borrar puntos
             </Button>
           </div>
@@ -405,16 +405,16 @@ export function EditorPlano({ plano: inicial, onGuardar, aviso, className }: Edi
           </h2>
           <div className="flex flex-wrap gap-1">
             {niveles.map((n) => (
-              <Button key={n.numero} size="sm" variant={n.numero === nivel ? "secondary" : "ghost"} aria-pressed={n.numero === nivel} onClick={() => (setNivel(n.numero), setSeleccion(null), setPuntos([]))}>
+              <Button key={n.numero} size="md" variant={n.numero === nivel ? "secondary" : "ghost"} aria-pressed={n.numero === nivel} onClick={() => (setNivel(n.numero), setSeleccion(null), setPuntos([]))}>
                 {n.nombre}
               </Button>
             ))}
           </div>
           <div className="flex gap-1">
-            <Button size="sm" variant="ghost" onClick={() => { const r = agregarNivel(plano, "arriba"); if (cambiar(r.plano)) setNivel(r.nivel); }}>
+            <Button size="md" variant="ghost" onClick={() => { const r = agregarNivel(plano, "arriba"); if (cambiar(r.plano)) setNivel(r.nivel); }}>
               <Plus aria-hidden /> Piso arriba
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => { const r = agregarNivel(plano, "abajo"); if (cambiar(r.plano)) setNivel(r.nivel); }}>
+            <Button size="md" variant="ghost" onClick={() => { const r = agregarNivel(plano, "abajo"); if (cambiar(r.plano)) setNivel(r.nivel); }}>
               <Plus aria-hidden /> Subterráneo
             </Button>
           </div>
@@ -426,7 +426,7 @@ export function EditorPlano({ plano: inicial, onGuardar, aviso, className }: Edi
                 return (
                   <Button
                     key={hacia}
-                    size="sm"
+                    size="md"
                     variant="ghost"
                     disabled={!otro}
                     title={otro ? `Cambia todo lo de este piso con lo de ${otro.nombre}` : undefined}
@@ -483,7 +483,7 @@ export function EditorPlano({ plano: inicial, onGuardar, aviso, className }: Edi
             (uniendo === elegido.recinto.id ? (
               <div className="flex flex-col gap-2 rounded-md border border-dashed border-border p-2">
                 <p className="text-sm">Toca el recinto vecino que quieres unir a {elegido.recinto.codigo}. Queda con este código y nombre, y el muro entre los dos pasa a ser parte del recinto.</p>
-                <Button variant="ghost" size="sm" onClick={() => setUniendo(null)}>
+                <Button variant="ghost" size="md" onClick={() => setUniendo(null)}>
                   <X aria-hidden /> Cancelar
                 </Button>
               </div>

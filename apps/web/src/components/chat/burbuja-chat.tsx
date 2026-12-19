@@ -41,6 +41,7 @@ export function BurbujaChat({ nombre, obraId, persona }: Props) {
 
   if (ruta === "/reportar" || ruta.startsWith("/reportar/")) return null;
 
+  const enPlano = ruta === "/plano" || ruta.startsWith("/plano/");
   const abajo = "bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-5";
   return (
     <>
@@ -79,9 +80,11 @@ export function BurbujaChat({ nombre, obraId, persona }: Props) {
         aria-controls="burbuja-chat"
         aria-label={abierta ? "Cerrar chat con el agente" : "Abrir chat con el agente"}
         className={cn(
-          "fixed right-3 z-40 flex size-14 items-center justify-center rounded-full border border-foreground bg-primary text-primary-foreground transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground md:right-5",
+          "fixed right-3 z-40 flex size-14 items-center justify-center rounded-lg border border-foreground bg-primary text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground md:right-5",
           abajo,
           abierta && "hidden",
+          // En el celular, en el plano taparía la ficha del hallazgo y el semáforo: el chat sigue en Reportar.
+          enPlano && "max-md:hidden",
         )}
       >
         <MessageCircle aria-hidden className="size-6" />

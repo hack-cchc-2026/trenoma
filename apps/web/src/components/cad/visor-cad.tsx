@@ -193,10 +193,10 @@ export function VisorCad({ dibujo, className }: { dibujo: DibujoCad; className?:
         {panelAbierto && (
           <>
             <div className="flex gap-1 px-1 pb-1">
-              <Button size="sm" variant="ghost" className="flex-1" onClick={() => setVisibles(new Set(dibujo.capas.map((c) => c.nombre)))}>
+              <Button size="md" variant="ghost" className="flex-1" onClick={() => setVisibles(new Set(dibujo.capas.map((c) => c.nombre)))}>
                 Prender todas
               </Button>
-              <Button size="sm" variant="ghost" className="flex-1" onClick={() => setVisibles(new Set())}>
+              <Button size="md" variant="ghost" className="flex-1" onClick={() => setVisibles(new Set())}>
                 Apagar todas
               </Button>
             </div>

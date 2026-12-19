@@ -164,7 +164,7 @@ function TarjetaEquipo({ personas, administra }: { personas: PersonaEquipo[]; ad
             {cuenta(personas.length, "persona con cuenta", "personas con cuenta")}. No están en una cuadrilla: el agente no les asigna trabajo.
           </span>
           {administra && (
-            <Link href="/equipo" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "ml-auto")}>
+            <Link href="/equipo" className={cn(buttonVariants({ variant: "ghost", size: "md" }), "ml-auto")}>
               <Users aria-hidden />
               Administrar equipo
             </Link>
@@ -351,7 +351,7 @@ function TarjetaCuadrilla({ cuadrilla, cuadrillas, obraId, puedeEditar }: Tarjet
             {cuenta(cuadrilla.trabajadores.length, "persona", "personas")} · {cuenta(libres, "disponible", "disponibles")}
           </span>
           {puedeEditar && !editando && (
-            <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setEditando(true)} aria-label={`Editar ${cuadrilla.nombre}`}>
+            <Button variant="ghost" size="md" className="ml-auto" onClick={() => setEditando(true)} aria-label={`Editar ${cuadrilla.nombre}`}>
               <Pencil aria-hidden />
               Editar
             </Button>
@@ -446,20 +446,20 @@ function FilaTrabajador({ trabajador, cuadrillas, obraId, puedeEditar }: FilaPro
         <span className="ml-auto flex flex-wrap gap-1">
           <Link
             href={`/db?carpeta=trabajadores/${encodeURIComponent(trabajador.id)}`}
-            className={buttonVariants({ variant: "ghost", size: "sm" })}
+            className={buttonVariants({ variant: "ghost", size: "md" })}
             aria-label={`Documentos de ${trabajador.nombre}`}
           >
             <FileText aria-hidden />
             Documentos
           </Link>
           {puedeEditar && abierto !== "credencial" && (
-            <Button variant="ghost" size="sm" onClick={() => setAbierto("credencial")} aria-label={`Credencial de ${trabajador.nombre}`}>
+            <Button variant="ghost" size="md" onClick={() => setAbierto("credencial")} aria-label={`Credencial de ${trabajador.nombre}`}>
               <IdCard aria-hidden />
               Credencial
             </Button>
           )}
           {puedeEditar && abierto !== "editar" && (
-            <Button variant="ghost" size="sm" onClick={() => setAbierto("editar")} aria-label={`Editar a ${trabajador.nombre}`}>
+            <Button variant="ghost" size="md" onClick={() => setAbierto("editar")} aria-label={`Editar a ${trabajador.nombre}`}>
               <Pencil aria-hidden />
               Editar
             </Button>

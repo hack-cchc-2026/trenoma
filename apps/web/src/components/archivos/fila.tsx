@@ -67,14 +67,14 @@ export function FilaArchivo({ archivo: a, obras, trabajadores, personas, carpeta
         {/* En el celular van debajo, para que el nombre se lea entero. */}
         <div className="flex w-full flex-wrap gap-2 pl-9 sm:w-auto sm:pl-0">
           {a.enlace ? (
-            <Link href={a.enlace} className={buttonVariants({ variant: "secondary", size: "sm" })} aria-label={`Ver ${a.nombre}`}>
+            <Link href={a.enlace} className={buttonVariants({ variant: "secondary", size: "md" })} aria-label={`Ver ${a.nombre}`}>
               {deIa ? <FileText aria-hidden /> : <IconoPlano aria-hidden />}
               {deIa ? "Ver documento" : "Ver plano"}
             </Link>
           ) : (
             <Button
               variant="secondary"
-              size="sm"
+              size="md"
               disabled={ocupado}
               onClick={() =>
                 correr(
@@ -88,7 +88,7 @@ export function FilaArchivo({ archivo: a, obras, trabajadores, personas, carpeta
             </Button>
           )}
           {a.puede_editar && !editando && (
-            <Button variant="ghost" size="sm" onClick={() => setEditando(true)} aria-label={`Editar ${a.nombre}`}>
+            <Button variant="ghost" size="md" onClick={() => setEditando(true)} aria-label={`Editar ${a.nombre}`}>
               <Pencil aria-hidden />
               Editar
             </Button>

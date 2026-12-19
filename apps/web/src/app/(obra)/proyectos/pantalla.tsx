@@ -198,14 +198,14 @@ function FilaConstruccion({ obra: o, actual, puedeCad = false }: { obra: Constru
         {puedeCad && (
           <Link
             href={`/plano/cad/pasar?obra=${encodeURIComponent(o.id)}`}
-            className={buttonVariants({ variant: "ghost", size: "sm" })}
+            className={buttonVariants({ variant: "ghost", size: "md" })}
             aria-label={`Añadir plano CAD a ${o.nombre}`}
           >
             <FileUp aria-hidden /> Añadir plano CAD
           </Link>
         )}
         <form action={entrar.bind(null, o.id)}>
-          <Button type="submit" variant={actual ? "ghost" : "secondary"} size="sm">
+          <Button type="submit" variant={actual ? "ghost" : "secondary"} size="md">
             {actual ? "Seguir aquí" : "Entrar"}
           </Button>
         </form>

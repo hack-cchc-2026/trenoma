@@ -66,7 +66,7 @@ export function SubirArchivo({ obras, trabajadores, carpetas, storage, ruta, alC
     <Card className="p-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-xl">Subir archivo</h2>
-        <Button variant="ghost" size="sm" onClick={alCerrar}>
+        <Button variant="ghost" size="md" onClick={alCerrar}>
           <X aria-hidden />
           Cerrar
         </Button>

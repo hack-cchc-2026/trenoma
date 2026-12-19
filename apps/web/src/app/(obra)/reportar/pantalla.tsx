@@ -76,8 +76,11 @@ export function PantallaReportar({ nombre, obraId, persona, agente }: { nombre: 
               </button>
             ))}
           </div>
-          <Button className={cn("h-11 lg:hidden", vista === "obra" && "invisible")} variant="secondary" size="sm" onClick={() => setAbierto(true)} aria-expanded={abierto} aria-controls="ventana-historial">
-            <History aria-hidden /> Historial{lista.length > 0 ? ` (${lista.length})` : ""}
+          <Button className={cn("h-11 lg:hidden", vista === "obra" && "invisible")} variant="secondary" size="md" onClick={() => setAbierto(true)} aria-expanded={abierto} aria-controls="ventana-historial">
+            <History aria-hidden />
+            {/* En 390 px no cabe junto a Chat / En la obra: queda el ícono y la cuenta. */}
+            <span className="max-sm:sr-only">Historial</span>
+            {lista.length > 0 ? ` (${lista.length})` : ""}
           </Button>
         </div>
         <div className={cn("min-h-0 flex-1 flex-col", vista === "chat" ? "flex" : "hidden xl:flex")}>

@@ -134,7 +134,7 @@ export function Chat({ nombre, obraId, persona, idChat, inicial, origen = "repor
         {error && !trabajando && (
           <div role="alert" className="flex items-center gap-2 px-4 pb-2">
             <p className="flex-1 text-sm font-medium text-destructive">{mensajeDeError(error)}</p>
-            <Button variant="secondary" size="sm" onClick={() => regenerate()}>
+            <Button variant="secondary" size="md" onClick={() => regenerate()}>
               <RotateCcw aria-hidden /> Reintentar
             </Button>
           </div>

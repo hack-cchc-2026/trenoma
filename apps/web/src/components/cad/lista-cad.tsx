@@ -83,10 +83,10 @@ export function ListaCad({
               {puedeBorrar && confirmar === d.id && (
                 <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
                   <span className="text-sm">¿Borrar este plano de la obra?</span>
-                  <Button size="sm" variant="destructive" disabled={pendiente} onClick={() => borrar(d.id)}>
+                  <Button size="md" variant="destructive" disabled={pendiente} onClick={() => borrar(d.id)}>
                     {pendiente ? "Borrando…" : "Borrar"}
                   </Button>
-                  <Button size="sm" variant="secondary" disabled={pendiente} onClick={() => setConfirmar(null)}>
+                  <Button size="md" variant="secondary" disabled={pendiente} onClick={() => setConfirmar(null)}>
                     Cancelar
                   </Button>
                 </div>

@@ -50,7 +50,7 @@ export default async function PlanosCad({ searchParams }: { searchParams: Promis
               {puedeSubir && obra && (
                 <Link
                   href={`/plano/cad/pasar?obra=${encodeURIComponent(obra.id)}&id=${encodeURIComponent(dibujo.id)}`}
-                  className={buttonVariants({ variant: "secondary", size: "sm", className: "self-start" })}
+                  className={buttonVariants({ variant: "secondary", size: "md", className: "self-start" })}
                 >
                   <ArrowRight aria-hidden /> Pasar al plano de la obra
                 </Link>
