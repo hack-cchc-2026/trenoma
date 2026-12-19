@@ -143,15 +143,9 @@ export function crearHerramientas(
         frase: z.string().default("").describe("Copia textual de lo que escribió la persona sobre este problema. Vacío si solo hay foto."),
         foto: opcional(Entero).describe("Número de la foto que muestra este problema, o null si no hay"),
         tipo: z.enum(NOMBRES_TIPOS),
-<<<<<<< Updated upstream
         codigo_recinto: opcional(z.string()).describe("null si no se pudo ubicar en el plano"),
         codigo_partida: opcional(z.string()).describe("null si ninguna corresponde"),
-        prioridad: Prioridad.describe("rojo: hoy, hay riesgo para personas. amarillo: esta semana. verde: leve"),
-=======
-        codigo_recinto: z.string().nullable().describe("null si no se pudo ubicar en el plano"),
-        codigo_partida: z.string().nullable().describe("null si ninguna corresponde"),
         prioridad: Prioridad.describe("rojo: hoy, hay riesgo para personas. amarillo: esta semana. verde: leve. El código la sube si el tipo lo exige"),
->>>>>>> Stashed changes
         solucion: z.string().min(1).max(1000).describe("Qué hacer, en una o dos frases"),
         cuadrilla_id: opcional(z.string()).describe("De la misma especialidad que la partida. null solo si no hay ninguna"),
         trabajador_id: opcional(z.string()).describe("De esa cuadrilla y disponible. null solo si no hay nadie"),
