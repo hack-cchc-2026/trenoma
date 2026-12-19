@@ -105,3 +105,16 @@ test("resumen por recinto, con metros y tipos", () => {
   assert.deepEqual(estar[0]!.redes, [{ tipo: "Circuito eléctrico", metros: 2 }]);
   assert.deepEqual(estar[1]!.redes, [{ tipo: "Agua fría", metros: 5 }]);
 });
+
+test("planos de arquitectura de México y Chile: cancelería, equipos, proyecciones y equipos de cocina", () => {
+  assert.equal(destinoCapaCadConocido("CR-A-CANCELERÍA"), "arquitectura");
+  assert.equal(destinoCapaCadConocido("A-EQUIPOS"), "omitir");
+  assert.equal(destinoCapaCadConocido("A-PROYECCIONES NIVEL 2"), "omitir");
+  // Un equipo de clima sigue siendo de clima.
+  assert.equal(destinoCapaCadConocido("M-EQUIPOS"), "clima");
+  assert.equal(tipoInstalacion("tarja 3", "equipo")?.tipo, "Lavaplatos");
+  assert.equal(tipoInstalacion("DISHWASH", "equipo")?.tipo, "Lavavajillas");
+  assert.deepEqual(tipoInstalacion("freidora", "equipo"), { especialidad: "gas", tipo: "Equipo de cocción" });
+  assert.deepEqual(tipoInstalacion("low boy", "equipo"), { especialidad: "electrica", tipo: "Equipo de refrigeración" });
+  assert.equal(tipoInstalacion("REFRIGERANTE", "linea", "clima")?.tipo, "Cañería de refrigerante");
+});

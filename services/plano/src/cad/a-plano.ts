@@ -332,7 +332,7 @@ function pisoDesdeCapas(capas: CapaMetros[], nivel: number, altura: number, tama
       lista.push(e);
       cuenta++;
     };
-    const esVano = /puerta|door|ventan|window|escal|stair|abertura|carpinter|vano|glaz/i.test(capa.nombre);
+    const esVano = /puerta|door|ventan|window|escal|stair|abertura|carpinter|cancel|vidrio|cristal|vano|glaz/i.test(capa.nombre);
     const separa = !/escal|stair|achur|hatch|piso|pavim|floor/i.test(capa.nombre);
     const deCapa: Punto[][] = [];
     const paraMuros: Punto[][] = [];
@@ -384,6 +384,8 @@ function pisoDesdeCapas(capas: CapaMetros[], nivel: number, altura: number, tama
   const inst = instalacionesDelPiso(capas, nivel, altura, MAX_ELEMENTOS_CAPA);
   for (const [id, lista] of inst.elementos) elementos.get(id)!.push(...lista);
   for (const [nombre, n] of inst.conteo) conteo.set(nombre, (conteo.get(nombre) ?? 0) + n);
+  if (inst.porRotulo) avisos.push(`${prefijoAviso}${inst.porRotulo === 1 ? "1 equipo salió" : `${inst.porRotulo} equipos salieron`} de su rótulo en el dibujo («tarja», «freidora»…), no de un plano de instalaciones: revisa su lugar.`);
+  if (inst.equipos.has("Equipo de cocción")) avisos.push(`${prefijoAviso}Los equipos de cocción quedaron en la capa gas: el plano no dice si son a gas o eléctricos.`);
   if (inst.equipos.size) avisos.push(`${prefijoAviso}Instalaciones reconocidas, cada una en su recinto: ${listaEquipos(inst.equipos)}.`.replace(/….$/, "…"));
   for (const [id, lista] of elementos) {
     if (lista.length >= MAX_ELEMENTOS_CAPA) avisos.push(`${prefijoAviso}La capa ${id} tiene muchos trazos: se dejaron los primeros ${MAX_ELEMENTOS_CAPA}.`);

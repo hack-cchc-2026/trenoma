@@ -53,11 +53,12 @@ const REGLAS: Regla[] = [
   // Sanitaria: artefactos
   { especialidad: "sanitaria", re: /(\bwc\b|inodoro|excusado|\btaza\b|toilet|water ?closet)/, equipo: "WC" },
   { especialidad: "sanitaria", re: /(lavamanos|lavatorio|wash ?basin|\blav\b|lavabo)/, equipo: "Lavamanos" },
-  { especialidad: "sanitaria", re: /(lavaplatos|lavaplato|fregadero|lava platos|kitchen sink|\bsink\b)/, equipo: "Lavaplatos" },
-  { especialidad: "sanitaria", re: /(ducha|shower|receptaculo)/, equipo: "Ducha" },
+  { especialidad: "sanitaria", re: /(dish ?wash|lavavajilla|lava ?vajilla|lavaloza)/, equipo: "Lavavajillas" },
+  { especialidad: "sanitaria", re: /(lavaplatos|lavaplato|fregadero|lava platos|kitchen sink|\bsink\b|\btarj(a|ita)|lava ?fondos)/, equipo: "Lavaplatos" },
+  { especialidad: "sanitaria", re: /(ducha|shower|receptaculo|regadera)/, equipo: "Ducha" },
   { especialidad: "sanitaria", re: /(\btina\b|banera|bath ?tub|\bbath\b)/, equipo: "Tina" },
   { especialidad: "sanitaria", re: /\bbide/, equipo: "Bidé" },
-  { especialidad: "sanitaria", re: /(urinario|urinal)/, equipo: "Urinario" },
+  { especialidad: "sanitaria", re: /(urinario|urinal|mingitorio)/, equipo: "Urinario" },
   { especialidad: "sanitaria", re: /(lavadero|lavadora|washing machine|lavarropa)/, equipo: "Lavadero" },
   { especialidad: "sanitaria", re: /(calefont|calentador|termo ?tanque|\btermo\b|water heater)/, linea: "Agua caliente", equipo: "Calefont o termo" },
   { especialidad: "sanitaria", re: /(medidor de agua|medidor agua|remarcador|water meter)/, linea: "Agua potable", equipo: "Medidor de agua" },
@@ -85,6 +86,9 @@ const REGLAS: Regla[] = [
   { especialidad: "gas", re: /(gas natural|\bgn\b|natural gas)/, linea: "Gas natural", equipo: "Artefacto a gas" },
   { especialidad: "gas", re: /(gas licuado|\bglp\b|\blpg\b|propano|propane)/, linea: "Gas licuado", equipo: "Artefacto a gas" },
   { especialidad: "gas", re: /(\bgas\b|\bgl\b)/, linea: "Red de gas", equipo: "Artefacto a gas" },
+  // Equipos de cocina industrial y de frío (restaurantes, casinos): se reconocen por su bloque o su rótulo.
+  { especialidad: "electrica", re: /(\brefri\b|refrigerador|nevera|freezer|congelador|\bcooler|low ?boy|maquina de hielo|fabricadora de hielo|\bhielo\b|frigobar|camara de frio|walk ?in)/, equipo: "Equipo de refrigeración" },
+  { especialidad: "gas", re: /(estufon|estufa industrial|cocina industrial|\bplancha\b|parrilla|freidora|\bhorno\b|salamandra|\bgrill|griddle|fryer|\boven\b|marmita|\bwok\b)/, equipo: "Equipo de cocción" },
   // Clima
   { especialidad: "clima", re: /(\bsplit|evaporadora|condensadora|fan ?coil|\bvrv\b|\bvrf\b|unidad (interior|exterior)|cassette|chiller|bomba de calor|heat pump|\bahu\b|\buma\b|manejadora|roof ?top|aire acondicionado|air condition|unitary)/, linea: "Cañería de refrigerante", equipo: "Equipo de aire acondicionado" },
   { especialidad: "clima", re: /(rejilla|difusor|grille|diffuser|celosia|air terminal|louver|retorno de aire|\breturn\b)/, equipo: "Rejilla o difusor" },

@@ -199,3 +199,32 @@ describe("guardar un plano editado", () => {
     expect(sanit.find((e) => e.tipo === "Lavaplatos")!.recintos).toEqual([bano.id]);
   });
 });
+
+describe("plano de arquitectura sin planos de especialidades (cocina de un restorán)", () => {
+  it("toma equipos por su rótulo y por su bloque, y no duplica el que tiene los dos", async () => {
+    const d = new Dxf({ insunits: 6 }).capa("A-MUROS").capa("A-TEXTOS").capa("A-EQUIPOS").capa("CR-A-CANCELERÍA");
+    d.bloque("tarja 3", [0, 0], (b) => b.rectangulo("0", -0.5, -0.3, 1, 0.6));
+    d.rectangulo("A-MUROS", 0, 0, 8, 5).linea("A-MUROS", 4, 0, 4, 5);
+    // Fachada de vidrio en vez de muro: igual cierra el comedor.
+    d.linea("A-MUROS", 8, 0, 12, 0).linea("A-MUROS", 12, 0, 12, 5).linea("CR-A-CANCELERÍA", 8, 5, 12, 5);
+    d.texto("A-TEXTOS", 1.5, 4, 0.2, "cocina").texto("A-TEXTOS", 9.5, 2.5, 0.2, "comedor");
+    // Freidora y refri dibujadas en A-EQUIPOS, con su rótulo encima; la tarja es bloque y además tiene rótulo.
+    d.rectangulo("A-EQUIPOS", 0.5, 0.5, 0.8, 0.7).texto("A-TEXTOS", 0.6, 0.8, 0.1, "freidora");
+    d.rectangulo("A-EQUIPOS", 2.5, 0.5, 0.8, 0.8).texto("A-TEXTOS", 2.6, 0.9, 0.1, "refri");
+    d.insertar("A-EQUIPOS", "tarja 3", 6, 1).texto("A-TEXTOS", 5.8, 1, 0.1, "tarja");
+    // Un texto largo con números no es un rótulo de equipo.
+    d.texto("A-TEXTOS", 6, 3, 0.1, "plancha yeso 15 mm");
+    const { plano, avisos } = planoDesdeCad(await leer(d), { obra_id: "obra-1" });
+    const tipos = plano.capas.flatMap((c) => c.elementos.filter((e) => e.tipo).map((e) => `${c.id}:${e.tipo}`)).sort();
+    expect(tipos).toEqual(["electrica:Equipo de refrigeración", "gas:Equipo de cocción", "sanitaria:Lavaplatos"]);
+    // La freidora tomó la forma de su dibujo (80 × 70 cm), no el cuadrado por defecto.
+    const freidora = plano.capas.find((c) => c.id === "gas")!.elementos[0]!;
+    const xs = freidora.puntos.map((p) => p.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(0.8, 2);
+    expect(avisos.some((a) => /2 equipos salieron de su rótulo/.test(a))).toBe(true);
+    expect(avisos.some((a) => /no dice si son a gas o eléctricos/.test(a))).toBe(true);
+    // A-EQUIPOS no se usa como muros: el comedor y la cocina quedan como recintos enteros.
+    expect(plano.recintos.length).toBe(3);
+    expect(plano.recintos.find((r) => r.nombre === "comedor")?.m2).toBeCloseTo(20, 0);
+  });
+});

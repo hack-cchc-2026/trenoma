@@ -6,6 +6,9 @@
  *   capa; en otra capa (artefactos, mobiliario) solo si el nombre del bloque lo dice claro («WC», «LAVAMANOS»).
  *   De un bloque dentro de otro se queda el de más afuera que sea chico (un símbolo, no una planta entera).
  * - Figuras sueltas chicas y cerradas en una capa de instalaciones (un círculo de luminaria) también son equipos.
+ * - Equipos con rótulo: un texto corto que nombra un artefacto («tarja», «freidora», «refri») en una capa que
+ *   no es de instalaciones pone ahí ese equipo, con la forma del dibujo que lo rodea (planos de arquitectura
+ *   que traen la cocina o los baños dibujados y rotulados, pero sin planos de especialidades).
  * - Lo demás de esas capas son redes (líneas). El tipo sale del nombre de la capa («AGUA FRÍA», «E-ALUMBRADO»)
  *   y, si la capa no dice más que «sanitaria», del texto que va junto a la línea («AC Ø20», «ALC Ø110»).
  * El recinto de cada uno se calcula después, con `ubicarInstalaciones` del contrato.
@@ -101,6 +104,12 @@ function alturaEquipo(tipo: string, especialidad: EspecialidadInstalacion, altur
       return cielo(0.2);
     case "Calefactor":
       return { base: 0.1, altura: 0.6 };
+    case "Lavavajillas":
+      return { base: 0, altura: 0.85 };
+    case "Equipo de cocción":
+      return { base: 0, altura: 0.9 };
+    case "Equipo de refrigeración":
+      return { base: 0, altura: 1.8 };
     case "Medidor de gas":
     case "Regulador de gas":
       return { base: 0.8, altura: 0.35 };
@@ -194,6 +203,15 @@ function distanciaALinea(p: Punto, ps: Punto[]): number {
   return d;
 }
 
+/** Tipos que un rótulo suelto no basta para poner: son demasiado generales. */
+const NO_POR_ROTULO = new Set(["Punto sanitario", "Punto de desagüe", "Artefacto a gas", "Equipo eléctrico", "Equipo de clima", "Ducto", "Red contra incendio", "Llave de paso", "Cámara de inspección"]);
+/** Un rótulo de equipo es corto y sin números: «tarja», «low boy», «máquina de hielo»; no «plancha yeso 15 mm». */
+const ROTULO = /^[^\d]{3,28}$/;
+/** Capas cuyos dibujos cerrados pueden ser el equipo que nombra un rótulo. */
+const CAPA_EQUIPOS = /equip|artefac|mueble|mobil|furn|applian|cocina|kitchen/i;
+/** Distancia en que un rótulo y un símbolo del mismo tipo se consideran el mismo equipo. */
+const MISMO_EQUIPO = 1.2;
+
 export interface InstalacionesPiso {
   elementos: Map<EspecialidadInstalacion, ElementoPlano[]>;
   /** Elementos que salieron de cada capa del CAD. */
@@ -202,6 +220,8 @@ export interface InstalacionesPiso {
   equipos: Map<string, number>;
   /** Redes con un tipo más preciso que el de su especialidad. */
   redesConTipo: number;
+  /** Equipos que salieron de un rótulo de texto, no de un símbolo. */
+  porRotulo: number;
 }
 
 export function instalacionesDelPiso(capas: CapaInstalaciones[], nivel: number, alturaPiso: number, maxPorCapa: number): InstalacionesPiso {
@@ -249,6 +269,31 @@ export function instalacionesDelPiso(capas: CapaInstalaciones[], nivel: number, 
   // Lo que se dibujó dentro de un símbolo ya está como equipo: no va también como líneas.
   const dentroDeSimbolo = (ps: Punto[]) => tomados.some((k) => ps.every((p) => enCaja(p, { x0: k.x0 - 0.03, y0: k.y0 - 0.03, x1: k.x1 + 0.03, y1: k.y1 + 0.03 })));
 
+  // 1b. Equipos con rótulo, fuera de las capas de instalaciones (que van más abajo como sus redes).
+  const puestos: { p: Punto; tipo: string }[] = candidatos
+    .filter((c) => tomados.some((k) => enCaja(c.s.p, k)))
+    .map((c) => ({ p: c.s.p, tipo: c.tipo }));
+  const dibujosEquipo = capas
+    .filter((c) => !esEspecialidad(c.destino) && CAPA_EQUIPOS.test(c.nombre))
+    .flatMap((c) => c.trazos.filter((t) => cerrado(t)).map(cajaDePuntos))
+    .filter((k) => Math.hypot(k.x1 - k.x0, k.y1 - k.y0) <= 3);
+  let porRotulo = 0;
+  for (const capa of capas) {
+    if (esEspecialidad(capa.destino) || /cota|dim/i.test(capa.nombre)) continue;
+    for (const t of capa.textos) {
+      const texto = t.texto.trim();
+      if (!ROTULO.test(texto)) continue;
+      const tipo = tipoInstalacion([texto], "equipo");
+      if (!tipo || NO_POR_ROTULO.has(tipo.tipo)) continue;
+      // El rótulo de un símbolo ya puesto no lo repite; dos rótulos iguales cerca son dos equipos (dos planchas).
+      if (puestos.some((q) => q.tipo === tipo.tipo && Math.hypot(q.p.x - t.p.x, q.p.y - t.p.y) <= MISMO_EQUIPO)) continue;
+      // La forma: el dibujo cerrado más chico que contiene el rótulo; si no hay, un cuadrado de 60 cm.
+      const caja = dibujosEquipo.filter((k) => enCaja(t.p, k)).sort((a, b) => (a.x1 - a.x0) * (a.y1 - a.y0) - (b.x1 - b.x0) * (b.y1 - b.y0))[0] ?? cajaDe(t.p, 0.6, 0.6);
+      equipo(tipo.especialidad, capa.nombre, tipo.tipo, caja);
+      porRotulo++;
+    }
+  }
+
   // 2. Textos de instalaciones, para dar tipo a las redes.
   const textos = capas
     .filter((c) => esEspecialidad(c.destino) || esEspecialidad(destinoCapaCadConocido(c.nombre) ?? ""))
@@ -292,7 +337,7 @@ export function instalacionesDelPiso(capas: CapaInstalaciones[], nivel: number, 
       agregar(esp, capa.nombre, { id: randomUUID(), nivel, base: r3(baseRed(final, esp, alturaPiso)), forma: "linea", puntos: ps, tipo: final });
     }
   }
-  return { elementos, conteo, equipos, redesConTipo };
+  return { elementos, conteo, equipos, redesConTipo, porRotulo };
 }
 
 /** «Luminaria (3), Enchufe (2), WC (1)…» para el aviso. */
