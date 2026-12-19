@@ -33,10 +33,11 @@ y separación por empresa. Solo cambia por dónde entran y salen los mensajes (`
   `whatsapp.message.received` (formato v2) firmado con HMAC-SHA256 del cuerpo en `X-Webhook-Signature`:
   sin firma válida responde 401 y no entra nada. Responde 200 al tiro y el agente piensa aparte (Kapso
   exige respuesta en menos de 10 s). Las entregas repetidas (`X-Idempotency-Key` o el mismo `wamid`) se
-  atienden una sola vez. Las fotos se bajan de `media_url` con la llave de Kapso.
+  atienden una sola vez. Las fotos se bajan de `media_url` con la llave de Kapso (solo si es del dominio de Kapso).
 - **Salen** por `POST https://api.kapso.ai/meta/whatsapp/v24.0/{phone_number_id}/messages` con `X-API-Key`.
-  Mientras el agente piensa, marca leído el mensaje con «escribiendo…».
-- **Ajustes** muestra el número de Kapso como conectado y no ofrece QR ni desvincular.
+  Mientras el agente piensa, marca leído el mensaje con «escribiendo…» y lo repite cada 20 s.
+- **Ajustes** muestra el número de Kapso como conectado y no ofrece QR. Ojo: hoy la pantalla todavía
+  muestra «Desvincular número» y el puente responde 409; y sin `/569…` en `KAPSO_NUMEROS` sale sin número.
 
 ### Pasarse a Kapso, paso a paso
 
@@ -47,8 +48,8 @@ y separación por empresa. Solo cambia por dónde entran y salen los mensajes (`
 3. En las variables del servidor (Coolify o `.env`, nunca en el repo):
    - `KAPSO_API_KEY`: la API key.
    - `KAPSO_WEBHOOK_SECRET`: el mismo `secret_key` del paso 2.
-   - `KAPSO_NUMEROS`: `phone_number_id=empresa_id`, o `phone_number_id=empresa_id/56912345678` para que
-     Ajustes muestre el número. Varias empresas separadas por comas.
+   - `KAPSO_NUMEROS`: `phone_number_id=empresa_id/56912345678` (pon siempre el número: sin él Ajustes no
+     dice a qué número escribir y el log lo avisa). Varias empresas separadas por comas.
 4. Redespliega el puente. En el log sale `Kapso: 1 número(s) por la API oficial`.
 5. Prueba: desde un teléfono registrado en Ajustes, manda una foto y «filtración en el baño del 204».
    Llega una sola respuesta con el resumen y el hallazgo queda en `Aprobar`.
@@ -98,14 +99,19 @@ y lo escanea con el celular que va a atender el agente. Cada empresa tiene su pr
    con su token: el agente lo valida con las claves públicas (`crearAutorizador`) y la base aplica RLS por su
    empresa. La llave secreta nunca se usa para consultar datos. La sesión se guarda en memoria y se renueva sola.
 3. **Qué obra.** La más antigua que la persona puede ver (como la app cuando no hay obra elegida), o la que
-   diga el respaldo del `.env` (`telefono=correo/obra_id`).
+   diga el respaldo del `.env` (`telefono=correo/obra_id`). La obra que la persona eligió en la web no se
+   usa (vive en una cookie del navegador), así que el resumen dice «🏗️ Obra: …» para buscarlo ahí.
 4. **La foto.** Se sube a Storage (bucket `fotos`, carpeta `<empresa_id>/<obra_id>/`) con la sesión de la
    persona, igual que la app, y va al agente como `data:` con su ruta en `metadata.foto_id`. Así el hallazgo
    queda con foto en `/aprobar`.
 5. **La conversación.** Se guarda en memoria por teléfono (12 mensajes, se olvida tras una hora sin
    mensajes) para que el agente entienda "¿qué piso?" → "el 3". La foto va solo en el último mensaje que
-   trae una. Lo que llega junto (una foto y luego la frase) se espera 2,5 s y va en un solo turno.
-6. **Errores.** Agente en pausa, sesión caída, audios o fotos muy pesadas reciben una respuesta corta.
+   trae una. Lo que llega junto (una foto y luego la frase) se espera 2,5 s y va en un solo turno; con Kapso,
+   si la foto todavía se está bajando, la frase la espera (hasta 35 s).
+6. **Errores.** Agente en pausa, sesión caída, audios, fotos muy pesadas o que no se pudieron bajar reciben
+   una respuesta corta. Si el agente pasa de 12 s, sale una vez «Lo estoy revisando». Si Supabase falla al
+   abrir la sesión, lo que contó se retoma en el próximo mensaje. Una respuesta larga corta el texto del
+   agente, nunca el resumen.
 
 Escribiendo `nuevo` se empieza un reporte desde cero; `ayuda` explica cómo reportar.
 
