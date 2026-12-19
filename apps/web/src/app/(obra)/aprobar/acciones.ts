@@ -31,5 +31,6 @@ export async function decidir(hallazgoId: unknown, entrada: unknown): Promise<Re
   } finally {
     // También si falló: puede que otra persona ya la haya tomado.
     revalidatePath("/aprobar");
+    revalidatePath("/plano");
   }
 }

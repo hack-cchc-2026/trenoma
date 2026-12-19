@@ -9,11 +9,14 @@ import { claims, ZONA_HORARIA, type Alcance, type Base } from "../src/base.ts";
 
 const sql = (ruta: string) => readFileSync(new URL(`../../../${ruta}`, import.meta.url), "utf8");
 
-/** Postgres en memoria con el esquema, las reglas RLS y el seed reales. */
-export async function crearBase() {
+/** Datos de una obra en marcha: hallazgos en todos los estados, con su registro (3.17). */
+export const DEMO = "datos/demo/obra-en-marcha.sql";
+
+/** Postgres en memoria con el esquema, las reglas RLS y el seed reales, más los archivos que se pidan. */
+export async function crearBase(...extra: string[]) {
   const pg = new PGlite();
   const migraciones = readdirSync(new URL("../../../db/migrations/", import.meta.url)).sort().map((f) => `db/migrations/${f}`);
-  for (const f of ["db/local/00_supabase.sql", ...migraciones, "datos/seed.sql"]) await pg.exec(sql(f));
+  for (const f of ["db/local/00_supabase.sql", ...migraciones, "datos/seed.sql", ...extra]) await pg.exec(sql(f));
 
   const conexion = (conRls: boolean): Base => ({
     comoUsuario: (token, hacer, actor) =>

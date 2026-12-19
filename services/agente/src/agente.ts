@@ -7,8 +7,8 @@ import { crearHerramientas } from "./herramientas.ts";
 import { INSTRUCCIONES } from "./instrucciones.ts";
 import { leerMensajes } from "./mensajes.ts";
 
-/** Vueltas máximas entre el modelo y las herramientas en un mensaje. */
-export const MAX_PASOS = 10;
+/** Vueltas máximas entre el modelo y las herramientas en un mensaje: un reporte usa 7 si las llama de a una, más correcciones. */
+export const MAX_PASOS = 14;
 
 export interface OpcionesAgente {
   modelo: LanguageModel;

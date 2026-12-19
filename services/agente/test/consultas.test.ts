@@ -54,7 +54,7 @@ beforeEach(async () => {
   // H-001 filtración (amarillo), H-002 baranda (rojo), H-003 filtración rechazada.
   await usar("proponer_hallazgo", FILTRACION);
   await usar("proponer_hallazgo", BARANDA);
-  await usar("proponer_hallazgo", { ...FILTRACION, frase: "Hay filtración en el baño del 304", solucion: "Revisar de nuevo" });
+  await usar("proponer_hallazgo", { ...FILTRACION, frase: "Hay filtración en el baño del 304", solucion: "Secar el muro y mirar el baño de arriba" });
   await decidir(base, jefa.token, await idDe("H-002"), { accion: "aprobar" });
   await decidir(base, jefa.token, await idDe("H-003"), { accion: "rechazar", motivo: "Repetido con H-001" });
 });

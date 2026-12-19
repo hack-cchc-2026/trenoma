@@ -52,7 +52,7 @@ Lo que va entre comillas se dice. Lo demás se hace.
 
 **Jefa:** «El agente propone, pero decido yo. Puedo aprobar, cambiar la prioridad o la cuadrilla, o rechazar diciendo por qué. Esta está bien: la apruebo.»
 
-Esperar el aviso «Aprobaste H-…» antes de seguir.
+Esperar el aviso «Aprobaste H-…» antes de seguir. Si preguntan cómo se termina un trabajo: en `Plano`, tocar un hallazgo aprobado y **Cerrar trabajo terminado**.
 
 ### 2:25 a 2:40 · Queda registrado
 
@@ -98,7 +98,7 @@ Abrir <http://localhost:3000>, elegir **Jefa de obra** y recorrer las pantallas 
 |---|---|
 | Reportar | La misma frase da rojo, P-301 y J. Reyes. La pantalla dice «Respuesta de ejemplo»: la respuesta sale de palabras de la frase, no de la IA. **No decir que es el agente** |
 | Plano | El reporte aparece como `H-101`, junto a los que ya venían cargados |
-| Aprobar | Elegir `H-101` («Falta protección de borde») en **En espera**: el primero de la lista es `H-031`, más antiguo |
+| Aprobar | Elegir `H-101` («Falta baranda») en **En espera**: el primero de la lista es `H-031`, más antiguo |
 | Registro | Muestra la propuesta y la aprobación de `H-101`, con la hora |
 | Fechas | Los que venían cargados son del 17 y 18 de diciembre. El domingo `H-031` sale como «Vencido». Decir «este quedó pendiente y el sistema lo avisa» |
 
@@ -117,10 +117,7 @@ Los tiempos suponen unas 145 palabras por minuto. Al ensayar, el que manda es el
 - [ ] `.env` completo y `docker compose` arriba. Revisar los pasos en [`infra/README.md`](../infra/README.md).
 - [ ] Cuentas de Pedro (capataz) y Carla (jefa) creadas, y probadas en sus equipos.
 - [ ] Foto de la baranda en el celular: sin caras, patentes ni nombres. Puede ser de una maqueta o un dibujo.
-- [ ] Cargar tres reportes para que el plano no parta vacío:
-  - «Está goteando el cielo del baño del 304»
-  - «La ventana del estar 301 quedó sin sello, entra agua cuando llueve»
-  - «Enchufe corrido como 3 cm en el dormitorio del 203»
+- [ ] Que el plano no parta vacío: cargar la obra en marcha, [`datos/demo/obra-en-marcha.sql`](../datos/README.md), el mismo día de la demo. Trae 16 hallazgos y deja libre el pasillo P-301, donde va la baranda.
 - [ ] Ensayar completo dos veces con reloj. Anotar cuánto tarda el agente.
 
 **Diez minutos antes**
@@ -152,7 +149,7 @@ Los tiempos suponen unas 145 palabras por minuto. Al ensayar, el que manda es el
 
 **¿Qué necesita para partir en una obra?** Una planilla de recintos con metros cuadrados, las partidas y las cuadrillas. En terreno, un celular con internet.
 
-**¿Qué tan bien clasifica?** Tenemos 12 casos de prueba con frases de terreno. _Completar con el resultado cuando esté el modelo. Mientras tanto: «lo estamos midiendo»._
+**¿Qué tan bien clasifica?** Tenemos 28 casos de prueba con frases de terreno. _Completar con el resultado cuando esté el modelo. Mientras tanto: «lo estamos midiendo»._
 
 **¿Cuánto ahorra?** _Usar solo cifras con fuente, o decir que es un supuesto. Salen de la tarea 4.1._
 

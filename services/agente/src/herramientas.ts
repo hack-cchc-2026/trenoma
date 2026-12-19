@@ -6,6 +6,7 @@ import { ErrorHerramienta } from "./errores.ts";
 import { leerAsignacion } from "./hallazgos.ts";
 import type { Conversacion } from "./mensajes.ts";
 import { revisarPrioridad } from "./prioridad.ts";
+import { conProteccion, fallaDeSolucion, PAUTAS } from "./soluciones.ts";
 import { NOMBRES_TIPOS } from "./tipos.ts";
 
 const MAX_FILAS = 50;
@@ -15,6 +16,10 @@ const MAX_REGISTRO = 20;
 const MAX_TEXTO = 160;
 /** Tope de hallazgos por mensaje: un texto malicioso no puede llenar el tablero. */
 const MAX_PROPUESTAS = 3;
+/** Cuántas soluciones se devuelven para corregir en un mensaje. Después se guarda igual: peor es perder el reporte. */
+const MAX_CORRECCIONES = 2;
+/** Hallazgos parecidos que se muestran para proponer la solución. */
+const MAX_ANTERIORES = 5;
 
 /** Los modelos chicos mandan números como texto. Aquí "3" es 3, y lo que no es un número se rechaza. */
 const Entero = z.preprocess((v) => (typeof v === "string" && /^\s*-?\d+\s*$/.test(v) ? Number(v) : v), z.int());
@@ -93,6 +98,7 @@ export function crearHerramientas(
 ) {
   const ids = [alcance.token.empresa_id, alcance.obra_id];
   let propuestas = 0;
+  let correcciones = 0;
 
   /** Corre con los permisos del usuario. Al modelo le llega el detalle solo de los errores que puede corregir. */
   async function correr<T>(hacer: (consultar: Consultar) => Promise<T>): Promise<T> {
@@ -211,6 +217,27 @@ export function crearHerramientas(
           );
           const calzan = filas.filter((h) => calza(texto, [h.codigo, h.tipo, h.texto, h.codigo_recinto, h.cuadrilla, h.trabajador].join(" ")));
           return recortar("hallazgos", calzan);
+        }),
+    }),
+
+    ver_soluciones: tool({
+      description:
+        "Cómo resolver un tipo de problema: la pauta (qué hacer primero, los pasos y cómo comprobar) y cómo se resolvió antes en esta obra, con lo que cambió o rechazó la jefa de obra y por qué. Úsala antes de proponer la solución.",
+      inputSchema: z.strictObject({
+        tipo: z.enum(NOMBRES_TIPOS).describe("El mismo que vas a usar en proponer_hallazgo"),
+      }),
+      execute: ({ tipo }) =>
+        leer(async (consultar) => {
+          // Solo lo que ya decidió una persona: una propuesta sin revisar no enseña nada.
+          const anteriores = await consultar(
+            `select h.codigo, h.estado, r.codigo as codigo_recinto, left(h.texto, ${MAX_TEXTO}) as texto,
+                    left(h.solucion_propuesta, ${MAX_TEXTO * 2}) as solucion, left(h.motivo_decision, ${MAX_TEXTO}) as motivo_jefa
+             ${HALLAZGOS_CON_DATOS}
+               and h.tipo = $3 and h.estado <> 'propuesto'
+             order by (h.estado = 'cerrado') desc, h.creado_en desc limit ${MAX_ANTERIORES}`,
+            [...ids, tipo],
+          );
+          return { tipo, pauta: PAUTAS[tipo], anteriores };
         }),
     }),
 
@@ -384,7 +411,7 @@ export function crearHerramientas(
         codigo_recinto: opcional(z.string()).describe("null si no se pudo ubicar en el plano"),
         codigo_partida: opcional(z.string()).describe("null si ninguna corresponde"),
         prioridad: Prioridad.describe("rojo: hoy, hay riesgo para personas. amarillo: esta semana. verde: leve. El código la sube si el tipo lo exige"),
-        solucion: z.string().min(1).max(1000).describe("Qué hacer, en una o dos frases"),
+        solucion: z.string().min(1).max(1000).describe("Qué tiene que hacer la cuadrilla, en orden: proteger, reparar y comprobar. Dos o tres frases, según ver_soluciones"),
         cuadrilla_id: opcional(z.string()).describe("De la misma especialidad que la partida. null solo si no hay ninguna"),
         trabajador_id: opcional(z.string()).describe("De esa cuadrilla y disponible. null solo si no hay nadie"),
       }),
@@ -414,10 +441,17 @@ export function crearHerramientas(
           );
         }
 
+        const falla = fallaDeSolucion(p.tipo, p.solucion, frases.join(" "));
+        if (falla && correcciones < MAX_CORRECCIONES) {
+          correcciones++;
+          throw new ErrorHerramienta(falla);
+        }
+
         if (propuestas >= MAX_PROPUESTAS) throw new ErrorHerramienta(`Máximo ${MAX_PROPUESTAS} hallazgos por mensaje`);
         propuestas++; // Antes de esperar a la base, porque el modelo puede llamar varias veces a la vez.
         // Piso de prioridad según el tipo (2.2): un riesgo para las personas nunca queda bajo rojo.
         const revisada = revisarPrioridad(p.tipo, p.prioridad);
+        const { solucion, agregado } = conProteccion(p.tipo, revisada.prioridad, p.solucion.trim());
         const hallazgo = await correr(async (consultar) => {
           const buscarId = async (tabla: "recinto" | "partida", codigo: string | null) => {
             if (codigo === null) return null;
@@ -446,7 +480,7 @@ export function crearHerramientas(
              returning id`,
             [
               ...ids, alcance.token.sub, textoOriginal(p.frase, frases), rutaPropia(foto), recinto_id, p.tipo, partida_id,
-              revisada.prioridad, p.solucion, p.cuadrilla_id, p.trabajador_id,
+              revisada.prioridad, solucion, p.cuadrilla_id, p.trabajador_id,
             ],
           );
           if (!guardado) throw new ErrorHerramienta("La jefa de obra pausó el agente. El hallazgo no se guardó");
@@ -463,15 +497,19 @@ export function crearHerramientas(
         // La ruta de Storage no sirve como enlace, y la foto ya se ve en el chat.
         alProponer({ ...hallazgo, foto_url: null });
         const { codigo, estado, tipo, prioridad, zona, partida, asignacion_propuesta, foto_url } = hallazgo;
+        const avisos = [
+          revisada.subida && `La prioridad se subió de ${p.prioridad} a ${prioridad} porque "${tipo}" siempre es al menos ${prioridad}`,
+          agregado && `Se agregó al principio de la solución: "${agregado}"`,
+        ].filter(Boolean);
         return {
-          codigo, estado, tipo, prioridad,
+          codigo, estado, tipo, prioridad, solucion,
           zona: zona?.nombre ?? null,
           partida: partida?.nombre ?? null,
           cuadrilla: asignacion_propuesta?.cuadrilla.nombre ?? null,
           trabajador: asignacion_propuesta?.trabajador?.nombre ?? null,
           con_foto: foto_url !== null,
           plazo: revisada.plazo,
-          ...(revisada.subida && { aviso: `La prioridad se subió de ${p.prioridad} a ${prioridad} porque "${tipo}" siempre es al menos ${prioridad}` }),
+          ...(avisos.length > 0 && { aviso: avisos.join(". ") }),
         };
       },
     }),

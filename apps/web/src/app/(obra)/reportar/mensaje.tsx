@@ -11,6 +11,11 @@ const HERRAMIENTAS: Record<string, string> = {
   buscar_partidas: "buscar la partida",
   ver_cuadrillas: "revisar las cuadrillas",
   ver_hallazgos: "revisar hallazgos anteriores",
+  ver_soluciones: "ver cómo se resuelve",
+  ver_hallazgo: "leer el hallazgo",
+  contar_hallazgos: "contar hallazgos",
+  ver_registro: "revisar el registro",
+  ver_obra: "revisar la obra",
   proponer_hallazgo: "proponer el hallazgo",
 };
 

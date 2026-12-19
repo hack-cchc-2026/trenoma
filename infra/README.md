@@ -63,7 +63,7 @@ Si un servicio todavía no existe o se cae, nginx igual arranca y esa ruta respo
 - `docker/node.Dockerfile`: imagen para web y agente (`--build-arg PAQUETE`). Un bloque con
   Dockerfile propio (como plano) usa el suyo.
 - `db/init.sh`: carga en el Postgres local `db/local/*.sql`, `db/migrations/*.sql` y
-  `datos/*.sql`, en ese orden.
+  `datos/*.sql` (primero `seed.sql`), en ese orden. Con `DATOS_DEMO=1` carga también `datos/demo/*.sql`.
 - `.env.example`: variables que usan los servicios.
 - `docker/node.Dockerfile.dockerignore`: lo que no entra a la imagen (BuildKit lo usa por ir junto
   al Dockerfile). `.dockerignore` en la raíz es el respaldo para Docker sin BuildKit: así nunca

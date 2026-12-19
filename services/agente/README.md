@@ -99,6 +99,15 @@ La foto la sube la app al bucket privado `fotos`. El agente guarda su ruta en `f
 
 La cuadrilla tiene que ser de la especialidad de la partida, y el trabajador, de esa cuadrilla y estar disponible. `ver_cuadrillas` muestra primero a quien tiene menos hallazgos abiertos. Si hay una cuadrilla que sirve o gente disponible, el agente no puede dejarlas vacías. Lo revisa el código antes de guardar, no el modelo.
 
+## Cómo propone la solución
+
+`src/soluciones.ts` tiene una pauta por tipo de problema: qué hacer primero, los pasos y cómo comprobar. Son generales, sin medidas, productos ni normas; si un profesional de la obra quiere corregirlas, se cambian ahí.
+
+1. El agente pide `ver_soluciones` y recibe la pauta y hasta 5 hallazgos de ese tipo en la obra que ya pasaron por la jefa: los cerrados primero, y el motivo si cambió o rechazó.
+2. Escribe la solución para ese caso, en dos o tres frases: proteger, reparar y comprobar.
+3. El código la revisa antes de guardar. Devuelve las que no dicen qué hacer ("Reparar la filtración") y las que traen normas, costos, medidas o plazos que la persona no dio. Después de 2 correcciones en un mensaje la guarda igual: es peor perder el reporte.
+4. Si es rojo y la solución no parte por proteger, el código agrega ese paso al principio.
+
 ## Modelos chicos
 
 Las herramientas aceptan números como texto y datos opcionales omitidos. El agente no puede guardar un hallazgo sin zona o sin partida si antes no vio el resultado de buscarlas. Si el modelo llama mal a una herramienta, recibe el detalle para corregirse.
@@ -109,7 +118,7 @@ Las herramientas aceptan números como texto y datos opcionales omitidos. El age
 pnpm --filter @trenoma/agente evaluar
 ```
 
-Corre los casos de `evaluacion/casos.json` con el modelo del `.env` (el mismo valor por defecto del servidor) y muestra los aciertos de tipo, zona y partida. Usa el seed en memoria, así que solo necesita las variables del modelo. Con `--ollama` usa `OLLAMA_URL` y `OLLAMA_MODELO`. Con un proveedor pagado, cada corrida gasta créditos.
+Corre los casos de `evaluacion/casos.json` con el modelo del `.env` (el mismo valor por defecto del servidor) y muestra los aciertos de tipo, zona, partida, prioridad, a quién lo asigna y solución. También revisa que no guarde nada cuando falta información, preguntan o ya está reportado, y que responda bien. Usa el seed y la obra en marcha (`datos/demo`) en memoria, así que solo necesita las variables del modelo. `--solo=texto` corre solo los mensajes que lo contienen. Deja el detalle en `evaluacion/resultado.md` (no se sube). Con `--ollama` usa `OLLAMA_URL` y `OLLAMA_MODELO`. Con un proveedor pagado, cada corrida gasta créditos.
 
 Para probar con fotos, déjalas en `evaluacion/fotos/` y agrega `"foto": "nombre.jpg"` al caso. El repo es público: sin caras, patentes ni nombres.
 
@@ -137,6 +146,7 @@ Todas leen, menos `proponer_hallazgo`. Las que leen corren en una transacción d
 | `buscar_partidas` | Encuentra la partida |
 | `ver_cuadrillas` | Cuadrillas con sus trabajadores, quién está disponible y cuántos hallazgos abiertos tiene. Filtra por especialidad o por el nombre de la cuadrilla o de un trabajador |
 | `ver_hallazgos` | Hallazgos, para no repetir. También filtra por abiertos, estado, prioridad, nivel de servicio (vencido, por vencer…), piso y texto, y ordena por recientes o urgentes |
+| `ver_soluciones` | Cómo resolver un tipo de problema: la pauta y cómo se resolvió antes en esa obra |
 | `proponer_hallazgo` | Guarda una propuesta. Es la única que escribe |
 
 **Para responder preguntas de la obra (3.13):**
@@ -156,7 +166,7 @@ Las preguntas no guardan nada: las instrucciones le dicen al modelo qué herrami
 2. Ninguna herramienta acepta empresa, obra ni usuario. Si el modelo los manda, la llamada se rechaza.
 3. Cada consulta filtra por empresa y obra, y además corre con los permisos del usuario, así que la base aplica sus reglas RLS. Hay pruebas para cada candado por separado.
 
-Frente a instrucciones escondidas en un mensaje o una foto, lo que protege es que el agente no tiene con qué obedecerlas: no puede aprobar, cambiar, cerrar ni borrar. Además tiene tope de 3 hallazgos y 10 pasos por mensaje, y del chat se descartan los mensajes de sistema y los resultados de herramientas.
+Frente a instrucciones escondidas en un mensaje o una foto, lo que protege es que el agente no tiene con qué obedecerlas: no puede aprobar, cambiar, cerrar ni borrar. Además tiene tope de 3 hallazgos y 14 pasos por mensaje, y del chat se descartan los mensajes de sistema y los resultados de herramientas.
 
 ## Agregar una herramienta
 

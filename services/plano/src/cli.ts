@@ -1,10 +1,12 @@
 /**
- * Genera un plano desde una planilla, sin servidor ni token.
- * Uso: pnpm --filter @trenoma/plano generar <planilla.xlsx|csv> [salida.json] [--hoja Nombre] [--obra id] [--empresa id]
+ * Genera un plano desde una planilla o un modelo IFC, sin servidor ni token.
+ * Uso: pnpm --filter @trenoma/plano generar <planilla.xlsx|csv|modelo.ifc|ifczip> [salida.json] [--hoja Nombre] [--obra id] [--empresa id]
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { generarPlano } from "./generador.ts";
+import { ErrorModelo, esModeloIfc, leerIfc } from "./ifc.ts";
+import { planoDesdeModelo } from "./modelo.ts";
 import { ErrorPlanilla, leerPlanilla } from "./planilla.ts";
 
 // pnpm --filter corre en la carpeta del paquete; INIT_CWD es donde se escribió el comando.
@@ -22,18 +24,30 @@ const obra = opt("obra") ?? "obra-demo";
 const empresa = opt("empresa") ?? "empresa-demo";
 const [entrada, salida] = args;
 if (!entrada) {
-  console.error("Uso: generar <planilla.xlsx|csv> [salida.json] [--hoja Nombre] [--obra id] [--empresa id]");
+  console.error("Uso: generar <planilla.xlsx|csv|modelo.ifc> [salida.json] [--hoja Nombre] [--obra id] [--empresa id]");
   process.exit(1);
 }
 try {
-  const lectura = leerPlanilla(new Uint8Array(readFileSync(resolve(base, entrada))), { hoja });
-  const { plano, avisos } = generarPlano(lectura.filas, { empresa_id: empresa, obra_id: obra });
+  const bytes = new Uint8Array(readFileSync(resolve(base, entrada)));
+  const opciones = { empresa_id: empresa, obra_id: obra };
+  let plano;
+  let avisos: string[];
+  if (esModeloIfc(bytes)) {
+    const r = planoDesdeModelo(await leerIfc(bytes), opciones);
+    ({ plano, avisos } = r);
+    console.error(r.resumen);
+  } else {
+    const lectura = leerPlanilla(bytes, { hoja });
+    const r = generarPlano(lectura.filas, opciones);
+    plano = r.plano;
+    avisos = [...lectura.avisos, ...r.avisos];
+  }
   const json = JSON.stringify(plano, null, 2) + "\n";
   if (salida) writeFileSync(resolve(base, salida), json);
   else process.stdout.write(json);
-  for (const a of [...lectura.avisos, ...avisos]) console.error(`Aviso: ${a}`);
+  for (const a of avisos) console.error(`Aviso: ${a}`);
 } catch (e) {
-  if (e instanceof ErrorPlanilla) {
+  if (e instanceof ErrorPlanilla || e instanceof ErrorModelo) {
     console.error(e.message);
     for (const d of e.detalles) console.error(`  - ${d}`);
     process.exit(2);

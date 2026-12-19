@@ -73,6 +73,8 @@ export interface VisorPlanoProps {
    * piso, prende la capa de hallazgos y su color del semáforo, y abre su detalle.
    */
   seleccionado?: string | null;
+  /** Va al final del detalle del hallazgo elegido: solución y acciones. */
+  detalle?: (hallazgo: Hallazgo) => ReactNode;
   /** Aviso arriba del lienzo, por ejemplo "Mostrando plano de ejemplo". */
   aviso?: ReactNode;
   className?: string;
@@ -89,6 +91,7 @@ export function VisorPlano({
   vista3d,
   onSeleccionarHallazgo,
   seleccionado: pedido,
+  detalle,
   aviso,
   className,
 }: VisorPlanoProps) {
@@ -150,7 +153,7 @@ export function VisorPlano({
     if (!prendido && elegido?.prioridad === p) seleccionar(null);
   };
   const estado: EstadoVisor = { plano, nivel, capas, conAbajo, hallazgos: visibles, seleccionado, onSeleccionar: seleccionar };
-  const servicio = elegido ? nivelDeServicio(elegido) : null;
+  const servicio = elegido && elegido.estado !== "cerrado" && elegido.estado !== "rechazado" ? nivelDeServicio(elegido) : null;
 
   return (
     <div className={cn("fondo-plano relative h-full min-h-[520px] overflow-hidden rounded-lg border border-border", className)}>
@@ -251,6 +254,11 @@ export function VisorPlano({
         </div>
       </PanelFlotante>
 
+      {/* Antes de la ficha, para que una ficha alta lo tape en vez de mezclarse con él. */}
+      {!plano.validado && (
+        <p className="rotulo absolute bottom-28 left-3 text-muted-foreground sm:hidden">Propuesta · validar con profesional</p>
+      )}
+
       <div className="absolute top-3 right-3 hidden max-w-56 flex-col items-end gap-1.5 text-right sm:flex">
         {!plano.validado && <p className="rotulo text-muted-foreground">Propuesta · validar con profesional</p>}
         {aviso && <div className="text-xs text-muted-foreground">{aviso}</div>}
@@ -258,7 +266,7 @@ export function VisorPlano({
 
       {elegido ? (
         <PanelFlotante
-          className="absolute right-3 bottom-3 left-3 p-3 sm:left-auto sm:w-80"
+          className="absolute right-3 bottom-3 left-3 max-h-[calc(100%-1.5rem)] overflow-y-auto p-3 sm:left-auto sm:w-80"
           role="dialog"
           aria-label={`Hallazgo ${elegido.codigo}`}
         >
@@ -285,6 +293,7 @@ export function VisorPlano({
           )}
           {elegido.zona && <p className="mt-2 text-sm">{elegido.zona.nombre}</p>}
           {elegido.texto && <p className="mt-1 text-sm text-muted-foreground">“{elegido.texto}”</p>}
+          {detalle?.(elegido)}
         </PanelFlotante>
       ) : (
         <PanelFlotante className="absolute right-3 bottom-3 left-3 p-1.5 sm:left-auto">
@@ -317,9 +326,6 @@ export function VisorPlano({
         </PanelFlotante>
       )}
 
-      {!plano.validado && (
-        <p className="rotulo absolute bottom-28 left-3 text-muted-foreground sm:hidden">Propuesta · validar con profesional</p>
-      )}
     </div>
   );
 }

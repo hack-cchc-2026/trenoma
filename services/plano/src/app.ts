@@ -5,7 +5,10 @@
  *   POST /api/plano                 → API.generarPlano: { obra_id, recintos: FilaRecinto[] } → Plano
  *   GET  /api/plano?obra_id=...     → API.verPlano: el último plano generado de esa obra
  *   POST /api/plano/planilla        → (extra) multipart con `planilla` (xlsx/xls/ods/csv) y `obra_id`,
- *                                      opcionales `hoja` y `altura_piso` → { plano, recintos, avisos }
+ *                                      opcionales `hoja` y `altura_piso` → { plano, recintos, avisos }.
+ *                                      Si el archivo es un modelo IFC, lo lee como en /modelo.
+ *   POST /api/plano/modelo          → (extra) multipart con `modelo` (.ifc o .ifczip, hasta 100 MB) y
+ *                                      `obra_id` → { plano, recintos, avisos, resumen }
  *
  * Todas las rutas /api piden `Authorization: Bearer <token>`. `empresa_id` y `rol` salen solo
  * del token verificado. Los errores responden `ErrorApi`.
@@ -16,9 +19,14 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { generarPlano } from "./generador.ts";
+import { ErrorModelo, esModeloIfc, leerIfc } from "./ifc.ts";
+import { planoDesdeModelo } from "./modelo.ts";
 import { aFilasContrato, ErrorPlanilla, filasDesdeContrato, leerPlanilla } from "./planilla.ts";
 
 export const LIMITE_BYTES = 5 * 1024 * 1024;
+/** Los modelos IFC pesan bastante más que una planilla. */
+export const LIMITE_MODELO_BYTES = 100 * 1024 * 1024;
+const RUTA_MODELO = "/api/plano/modelo";
 
 /** Lo que entrega `crearAutorizador` de @trenoma/login. En pruebas se reemplaza. */
 export type Autorizar = (authorization: string | null | undefined, roles: readonly Rol[]) => Promise<Token>;
@@ -70,7 +78,7 @@ function mensajeZod(e: z.ZodError): string {
   return e.issues.map((i) => `${i.path.join(".") || "cuerpo"}: ${i.message}`).join("; ");
 }
 
-function mensajePlanilla(e: ErrorPlanilla): string {
+function mensajePlanilla(e: ErrorPlanilla | ErrorModelo): string {
   return [e.message, ...e.detalles.slice(0, 20)].join(" ");
 }
 
@@ -80,14 +88,18 @@ const EntradaPlanilla = z.strictObject({
   altura_piso: z.coerce.number().positive().max(10).optional(),
 });
 
+const EntradaModelo = z.strictObject({ obra_id: z.string().min(1) });
+
 export function crearApp({ autorizar, almacen = almacenEnMemoria() }: OpcionesApp) {
   const app = new Hono();
 
   app.get("/salud", (c) => c.json({ ok: true, servicio: "plano" }));
 
+  const limitePlanilla = bodyLimit({ maxSize: LIMITE_BYTES, onError: (c) => fallar(c, "entrada_invalida", "El archivo supera los 5 MB.", 413) });
+  app.use("/api/*", (c, next) => (c.req.path === RUTA_MODELO ? next() : limitePlanilla(c, next)));
   app.use(
-    "/api/*",
-    bodyLimit({ maxSize: LIMITE_BYTES, onError: (c) => fallar(c, "entrada_invalida", "El archivo supera los 5 MB.", 413) }),
+    RUTA_MODELO,
+    bodyLimit({ maxSize: LIMITE_MODELO_BYTES, onError: (c) => fallar(c, "entrada_invalida", "El modelo supera los 100 MB. Sube un .ifczip o exporta solo arquitectura.", 413) }),
   );
 
   app.post("/api/plano", async (c) => {
@@ -125,7 +137,13 @@ export function crearApp({ autorizar, almacen = almacenEnMemoria() }: OpcionesAp
     const entrada = EntradaPlanilla.safeParse(campos);
     if (!entrada.success) return fallar(c, "entrada_invalida", mensajeZod(entrada.error));
 
-    const lectura = leerPlanilla(new Uint8Array(await archivo.arrayBuffer()), { hoja: entrada.data.hoja });
+    const bytes = new Uint8Array(await archivo.arrayBuffer());
+    if (esModeloIfc(bytes)) {
+      const { plano, recintos, avisos } = planoDesdeModelo(await leerIfc(bytes), { empresa_id: token.empresa_id, obra_id: entrada.data.obra_id });
+      await almacen.guardar(plano);
+      return c.json({ plano, recintos, avisos });
+    }
+    const lectura = leerPlanilla(bytes, { hoja: entrada.data.hoja });
     const { plano, avisos } = generarPlano(lectura.filas, {
       empresa_id: token.empresa_id,
       obra_id: entrada.data.obra_id,
@@ -135,9 +153,28 @@ export function crearApp({ autorizar, almacen = almacenEnMemoria() }: OpcionesAp
     return c.json({ plano, recintos: aFilasContrato(lectura.filas), avisos: [...lectura.avisos, ...avisos] });
   });
 
+  app.post(RUTA_MODELO, async (c) => {
+    const token = await autorizar(c.req.header("authorization"), API.generarPlano.roles);
+    if (!(c.req.header("content-type") ?? "").includes("multipart/form-data")) {
+      return fallar(c, "entrada_invalida", "Envía el modelo como multipart/form-data en el campo modelo.");
+    }
+    const form = await c.req.formData();
+    const archivo = form.get("modelo");
+    if (!archivo || typeof archivo === "string") return fallar(c, "entrada_invalida", 'Falta el archivo en el campo "modelo".');
+    const entrada = EntradaModelo.safeParse({ obra_id: String(form.get("obra_id") ?? "").trim() || undefined });
+    if (!entrada.success) return fallar(c, "entrada_invalida", mensajeZod(entrada.error));
+    const bytes = new Uint8Array(await archivo.arrayBuffer());
+    if (!esModeloIfc(bytes)) {
+      return fallar(c, "entrada_invalida", "El archivo no es un modelo IFC (.ifc o .ifczip). Desde Revit o ArchiCAD, exporta a IFC; si tienes la planilla de recintos, súbela en su lugar.");
+    }
+    const resultado = planoDesdeModelo(await leerIfc(bytes), { empresa_id: token.empresa_id, obra_id: entrada.data.obra_id });
+    await almacen.guardar(resultado.plano);
+    return c.json(resultado);
+  });
+
   app.onError((e, c) => {
     if (e instanceof ErrorSesion) return c.json(e.cuerpo, e.status);
-    if (e instanceof ErrorPlanilla) return fallar(c, "entrada_invalida", mensajePlanilla(e));
+    if (e instanceof ErrorPlanilla || e instanceof ErrorModelo) return fallar(c, "entrada_invalida", mensajePlanilla(e));
     console.error(e);
     return fallar(c, "interno", "Error interno del servicio de plano.");
   });

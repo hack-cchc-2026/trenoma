@@ -14,6 +14,9 @@ export interface PlanoPantalla {
   aviso: string | null;
   /** En modo de ejemplo, cuál de los planos de ejemplo. */
   ejemplo: PlanoEjemplo["id"] | null;
+  /** Los hallazgos son los de la obra: se pueden decidir. */
+  conDecisiones: boolean;
+  obraId: string | null;
 }
 
 /**
@@ -26,12 +29,13 @@ export interface PlanoPantalla {
 export async function planoDePantalla({ obraId, ejemplo }: { obraId?: string; ejemplo?: string }): Promise<PlanoPantalla> {
   const elegido = planosEjemplo.find((p) => p.id === ejemplo) ?? planosEjemplo[0]!;
   if (modoEjemplo()) {
-    // Los Aromos es la obra del modo de ejemplo: muestra lo reportado y decidido en la app.
-    const hallazgos = elegido.hallazgos.length > 0 ? [...memoriaEjemplo().hallazgos.values()] : [];
-    return { plano: elegido.plano, hallazgos, aviso: "Plano de ejemplo con datos ficticios.", ejemplo: elegido.id };
+    // Los Aromos es la obra del modo de ejemplo: muestra lo reportado y decidido en la app. Los otros, sus datos fijos.
+    const viva = elegido.id === "aromos";
+    const hallazgos = viva ? [...memoriaEjemplo().hallazgos.values()] : elegido.hallazgos;
+    return { plano: elegido.plano, hallazgos, aviso: "Plano de ejemplo con datos ficticios.", ejemplo: elegido.id, conDecisiones: viva, obraId: null };
   }
 
-  const respaldo = (aviso: string): PlanoPantalla => ({ plano: elegido.plano, hallazgos: [], aviso, ejemplo: null });
+  const respaldo = (aviso: string): PlanoPantalla => ({ plano: elegido.plano, hallazgos: [], aviso, ejemplo: null, conDecisiones: false, obraId: null });
   const base = process.env.PLANO_URL;
   if (!base || !configSupabase()) return respaldo("Falta conectar PLANO (PLANO_URL). Ves un plano de ejemplo.");
   const obra = await obraActual(obraId);
@@ -51,7 +55,7 @@ export async function planoDePantalla({ obraId, ejemplo }: { obraId?: string; ej
           )
         : { lista: [], aviso: "Falta conectar el agente (AGENTE_URL): el plano va sin hallazgos." },
     ]);
-    return { plano, hallazgos: hallazgos.lista, aviso: hallazgos.aviso, ejemplo: null };
+    return { plano, hallazgos: hallazgos.lista, aviso: hallazgos.aviso, ejemplo: null, conDecisiones: true, obraId: obra.id };
   } catch (e) {
     return respaldo(`${e instanceof Error ? e.message : "No se pudo traer el plano."} Ves un plano de ejemplo.`);
   }

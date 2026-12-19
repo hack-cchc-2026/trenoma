@@ -19,11 +19,11 @@ interface Regla {
 const REGLAS: Regla[] = [
   {
     palabras: /baranda|caída|caida|vacío|vacio|borde|andamio|arnés|arnes/i,
-    tipo: "Falta protección de borde",
+    tipo: "Falta baranda",
     prioridad: "rojo",
     partida: "1.4.2",
     cuadrilla: "cua-gruesa-2",
-    solucion: "Aislar la zona hoy y reponer la baranda antes de seguir trabajando ahí.",
+    solucion: "Cerrar el paso y señalizar el borde. Instalar una baranda provisoria firme, con rodapié. Revisar que no ceda antes de abrir el paso.",
   },
   {
     palabras: /agua|filtra|gotea|húmed|humed|mojad|fuga|cañer|caner/i,
@@ -31,7 +31,7 @@ const REGLAS: Regla[] = [
     prioridad: "rojo",
     partida: "3.2.1",
     cuadrilla: "cua-sanitaria-1",
-    solucion: "Cortar el agua del sector, revisar la impermeabilización y rehacer el tramo dañado.",
+    solucion: "Cortar el agua del sector y proteger lo que esté debajo. Buscar de dónde viene y reparar ese punto. Probar con agua antes de cerrar.",
   },
   {
     palabras: /tablero|chispa|cable|enchufe|eléctric|electric|luz/i,
@@ -39,7 +39,7 @@ const REGLAS: Regla[] = [
     prioridad: "amarillo",
     partida: "4.1.3",
     cuadrilla: "cua-electrica",
-    solucion: "Desenergizar el circuito y que la cuadrilla eléctrica revise cajas y conexiones.",
+    solucion: "Cortar la energía del circuito. Revisar cajas y conexiones y corregir lo que esté suelto. Probar antes de dar la energía.",
   },
   {
     palabras: /ventana|sello|silicona|marco/i,
@@ -47,7 +47,7 @@ const REGLAS: Regla[] = [
     prioridad: "amarillo",
     partida: "5.2.4",
     cuadrilla: "cua-terminaciones",
-    solucion: "Retirar el sello dañado y volver a sellar el marco.",
+    solucion: "Retirar el sello dañado, limpiar el marco y volver a sellar todo el contorno. Probar con agua por fuera.",
   },
   {
     palabras: /pintura|mancha|fisura|grieta|terminaci/i,

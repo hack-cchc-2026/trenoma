@@ -2,7 +2,7 @@
   "name": "@trenoma/plano",
   "version": "0.1.0",
   "private": true,
-  "description": "Generador del plano multicapa desde la planilla de recintos.",
+  "description": "Generador del plano multicapa desde la planilla de recintos o el modelo IFC.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -21,6 +21,7 @@
     "@trenoma/contracts": "workspace:*",
     "@trenoma/login": "workspace:*",
     "hono": "^5.0.3",
+    "web-ifc": "0.0.81",
     "xlsx": "^0.18.5",
     "zod": "^4.6.7"
   },
