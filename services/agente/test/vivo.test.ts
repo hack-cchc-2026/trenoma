@@ -220,6 +220,21 @@ test("amarillo: elige a quien está en la obra, lo asigna solo, le escribe, y la
   assert.deepEqual([foto.headers.get("content-type"), await foto.text()], ["image/jpeg", "foto"]);
 });
 
+test("un «no» después de pedir la foto es que no puede sacarla: el trabajo queda terminado y no se reparte", async () => {
+  await escribe(TEL.ana, "llegué");
+  const h = await reportar("amarillo");
+  await revisar();
+  await escribe(TEL.ana, "voy");
+  assert.match((await escribe(TEL.ana, "3"))!, /¿Me mandas una foto/);
+  assert.match((await escribe(TEL.ana, "no puedo"))!, /Le aviso a la jefa de obra para que cierre/);
+  const [e] = (await vista()).encargos;
+  assert.deepEqual([e!.estado, e!.con_foto], ["terminado", false]);
+  assert.match(aJefa().at(-1)!, /Ana Díaz dice que terminó/);
+  await revisar();
+  assert.deepEqual((await encargos()).map((x) => x[3]), ["terminado"], "no se le pasó a otra persona");
+  assert.equal((await estadoDe(h.id)).trabajador_id, "ana");
+});
+
 test("rojo: pide proteger al tiro, pero la reparación no parte sin la jefa", async () => {
   await escribe(TEL.rojas, "llegue");
   const h = await reportar("rojo");

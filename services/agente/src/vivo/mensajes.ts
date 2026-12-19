@@ -186,15 +186,19 @@ export async function recibirDeTrabajador(motor: Motor, base: Base, { empresa_id
       if (!actual) return suya.length === 0 ? textos.NADA : `Todavía no te toca nada. ${textos.lista(suya)}`.trim();
 
       const pesada = foto !== null && foto.datos.length > MAX_FOTO;
-      if (intencion === "termino" && actual.tipo_encargo === "reparar" && (!foto || pesada)) {
-        const [pedida] = await c.q<{ ya: boolean }>("select coalesce(respuesta = 'listo', false) as ya from public.encargo where empresa_id = $1 and id = $2", [empresa_id, actual.id]);
+      const fotoPedida = async () =>
+        (await c.q<{ ya: boolean }>("select coalesce(respuesta = 'listo', false) as ya from public.encargo where empresa_id = $1 and id = $2", [empresa_id, actual.id]))[0]?.ya ?? false;
+      // Ya dijo que terminó y se le pidió la foto: "no" o "no puedo" es que no puede sacarla, no que suelte el trabajo.
+      const sinFoto = intencion === "no_puede" && actual.tipo_encargo === "reparar" && actual.estado === "aceptado" && (await fotoPedida());
+      const respuesta = sinFoto ? "termino" : intencion;
+      if (respuesta === "termino" && actual.tipo_encargo === "reparar" && (!foto || pesada)) {
         // Se le pide la foto una vez. Si insiste, se le cree y decide la jefa.
-        if (!pedida?.ya) {
+        if (!sinFoto && !(await fotoPedida())) {
           await c.q("update public.encargo set estado = 'aceptado', respondido_en = coalesce(respondido_en, now()), respuesta = 'listo' where empresa_id = $1 and id = $2", [empresa_id, actual.id]);
-          return pesada ? "La foto es muy pesada. Mándala de nuevo como foto, no como archivo." : `¿Me mandas una foto de cómo quedó ${actual.codigo}? Si no puedes, responde *3* otra vez.`;
+          return pesada ? "La foto es muy pesada. Mándala de nuevo como foto, no como archivo." : `¿Me mandas una foto de cómo quedó ${actual.codigo}? Si no puedes sacarla, responde *3* otra vez.`;
         }
       }
-      const r = await responderEncargo(c, actual, intencion, { texto: texto.trim().slice(0, 300) || null, foto: pesada ? null : foto });
+      const r = await responderEncargo(c, actual, respuesta, { texto: texto.trim().slice(0, 300) || null, foto: pesada ? null : foto });
       revisar = r.revisar;
       return r.decir;
     };
