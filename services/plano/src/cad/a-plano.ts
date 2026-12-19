@@ -2,17 +2,18 @@
  * 3.23 · Pasa un plano CAD ya leído (`DibujoCad`) al `Plano` de MODUAR, para que el visor 2D/3D, los
  * hallazgos y el agente lo usen igual que uno generado desde la planilla o el IFC.
  *
- * - Cada capa del dibujo va a un destino (`destinoCapaCad` propone uno por el nombre; la persona lo cambia):
+ * - Cada capa del dibujo va a un destino (`destinosCapasCad` propone uno por el nombre; la persona lo cambia):
  *   muros (arquitectura y estructura) se extruyen; cañerías, canales eléctricos y ductos van como líneas a
  *   su altura típica; puertas y ventanas como líneas en el piso.
  * - Recintos: las polilíneas cerradas de las capas «recintos». Si no hay, se deducen de los muros y
  *   puertas (como en un IFC sin IfcSpace). El texto que cae dentro les da nombre y, si parece código, código.
- * - Todo queda en metros. Si el archivo no dice sus unidades, se usa `escala` o se adivina por el tamaño.
+ * - Todo queda en metros. Si el archivo no dice sus unidades, o las dice mal, se usa `escala` o se adivina por el tamaño.
  * - El plano queda como no validado ("Propuesta · validar con profesional").
  */
 import { randomUUID } from "node:crypto";
 import {
-  destinoCapaCad,
+  destinosCapasCad,
+  METROS_POR_UNIDAD,
   EntradaPlanoDesdeCad,
   Plano,
   type CapaPlano,
@@ -47,16 +48,46 @@ const ORDEN: CapaPlanoId[] = ["arquitectura", "estructura", "electrica", "sanita
 
 type Entrada = ReturnType<typeof EntradaPlanoDesdeCad.parse>;
 
-/** Metros por unidad del dibujo. */
+const NOMBRE_UNIDAD: [number, string][] = [
+  [1, "metros"],
+  [0.1, "decímetros"],
+  [0.01, "centímetros"],
+  [0.001, "milímetros"],
+  [0.0254, "pulgadas"],
+  [0.3048, "pies"],
+];
+const nombreUnidad = (m: number) => NOMBRE_UNIDAD.find(([v]) => Math.abs(v - m) / v < 0.01)?.[1] ?? `${m} m por unidad`;
+/** Una planta de edificio mide entre unos metros y unos cientos de metros. */
+const plausible = (lado: number) => lado >= 2 && lado <= 2000;
+
+/**
+ * Factor que se aplica a las coordenadas del `DibujoCad` para dejarlas en metros.
+ * - `pedida` (metros por unidad del archivo original) gana siempre.
+ * - Si el archivo dice sus unidades y con ellas la planta mide algo razonable, se usan.
+ * - Si no (sin unidades, o unidades mal puestas: es común un dibujo en metros marcado en mm), se elige la
+ *   unidad que deja la planta de un tamaño de edificio, y se avisa.
+ */
 function escalaDe(dibujo: DibujoCad, pedida: number | undefined, avisos: string[]): number {
-  if (dibujo.en_metros) return 1;
-  if (pedida) return pedida;
+  // Lo que el lector ya multiplicó a cada coordenada.
+  const aplicada = dibujo.en_metros ? (METROS_POR_UNIDAD[dibujo.unidades] ?? 1) : 1;
+  if (pedida) return pedida / aplicada;
   const lado = Math.max(dibujo.ancho, dibujo.largo);
-  // Una planta de un edificio mide entre unos metros y unos 200 m: se elige la unidad que cae ahí.
-  const escala = lado > 2000 ? 0.001 : lado > 300 ? 0.01 : 1;
-  const nombre = escala === 0.001 ? "milímetros" : escala === 0.01 ? "centímetros" : "metros";
-  avisos.push(`El archivo no dice sus unidades: se leyó en ${nombre} por su tamaño. Si las medidas no calzan, vuelve a pasarlo indicando la unidad.`);
-  return escala;
+  if (dibujo.en_metros && plausible(lado)) return 1;
+  if (!(lado > 0)) return 1;
+  // Unidades candidatas del archivo original; se queda la que deja la planta más cerca de 12 m (una casa o un piso típico).
+  const original = lado / aplicada;
+  // Pies y pulgadas no se adivinan (no se usan en Chile): esos se eligen a mano.
+  const [mejor] = [1, 0.01, 0.001]
+    .filter((m) => plausible(original * m))
+    .sort((a, b) => Math.abs(Math.log((original * a) / 12)) - Math.abs(Math.log((original * b) / 12)));
+  const elegida = mejor ?? aplicada;
+  const medida = `${Math.round(original * elegida * 10) / 10} m`;
+  avisos.push(
+    dibujo.en_metros
+      ? `El archivo dice que está en ${nombreUnidad(aplicada)}, pero así la planta mediría ${Math.round(lado * 1000) / 1000} m. Se leyó en ${nombreUnidad(elegida)} (${medida} de largo). Si no calza, elige la unidad a mano.`
+      : `El archivo no dice sus unidades: se leyó en ${nombreUnidad(elegida)} por su tamaño (${medida} de largo). Si no calza, elige la unidad a mano.`,
+  );
+  return elegida / aplicada;
 }
 
 function aPuntos(trazo: number[], k: number): Punto[] {
@@ -118,7 +149,8 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
   const k = escalaDe(dibujo, entrada.escala, avisos);
   const nivel = entrada.nivel;
   const altura = entrada.altura;
-  const destinoDe = (nombre: string): DestinoCapaCad => entrada.capas[nombre] ?? destinoCapaCad(nombre);
+  const propuestos = destinosCapasCad(dibujo.capas.map((c) => c.nombre));
+  const destinoDe = (nombre: string): DestinoCapaCad => entrada.capas[nombre] ?? propuestos[nombre] ?? "omitir";
 
   const textos = dibujo.capas.flatMap((c) => c.textos.map((t) => ({ ...t, p: { x: t.x * k, y: t.y * k } })));
   const elementos = new Map<CapaPlanoId, ElementoPlano[]>(ORDEN.map((c) => [c, []]));
@@ -136,7 +168,7 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
       lista.push(e);
       cuenta++;
     };
-    const esVano = /puerta|door|ventan|window/i.test(capa.nombre);
+    const esVano = /puerta|door|ventan|window|escal|stair/i.test(capa.nombre);
     for (const trazo of capa.trazos) {
       const ps = aPuntos(trazo, k);
       if (ps.length < 2) continue;

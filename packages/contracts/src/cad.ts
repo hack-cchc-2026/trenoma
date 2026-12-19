@@ -81,19 +81,38 @@ export type DestinoCapaCad = z.infer<typeof DestinoCapaCad>;
 
 /**
  * Destino que se propone por el nombre de la capa (nombres comunes en Chile y en inglés, y prefijos
- * de la norma AIA: A- arquitectura, S- estructura, E- eléctrica, P- sanitaria, M- clima). La persona lo cambia.
+ * de la norma AIA: A- arquitectura, S- estructura, E- eléctrica, P- sanitaria, M- clima), o null si el
+ * nombre no dice nada (por ejemplo "Z" o "CC1"). La persona lo cambia.
  */
-export function destinoCapaCad(nombre: string): DestinoCapaCad {
-  const n = nombre.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  if (/cota|dim|text|rotulo|eje|grid|achur|hatch|mueble|mobil|furn|defpoints|viewport|marco|norte|simbol|logo/.test(n)) return "omitir";
+export function destinoCapaCadConocido(nombre: string): DestinoCapaCad | null {
+  const n = nombre.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/cota|dim|text|rotulo|eje|grid|achur|hatch|mueble|mobil|furn|defpoints|viewport|marco|norte|simbol|logo|applian|artefac|electrodom|equipamiento|vegeta|arbol|tree|auto|car\b/.test(n)) return "omitir";
   if (/recint|room|espacio|space|area|zona|habit|local/.test(n)) return "recintos";
   if (/elec|ilumin|alumbr|enchuf|fuerza|corrient|tablero|canaliz|luminar|^e[-_ ]/.test(n)) return "electrica";
   if (/sanit|agua|alcant|desag|plum|hidra|cañer|caner|tuber|gas|pvc|^p[-_ ]|^ap[-_ ]|^ac[-_ ]|^ll[-_ ]/.test(n)) return "sanitaria";
   if (/clima|hvac|ventil|ducto|aire|calef|extrac|^m[-_ ]/.test(n)) return "clima";
   if (/estruc|struct|pilar|column|viga|losa|fundac|hormig|^s[-_ ]/.test(n)) return "estructura";
-  if (/muro|wall|tabiq|arq|puerta|door|ventan|window|^a[-_ ]|^0$/.test(n)) return "arquitectura";
-  return "arquitectura";
+  if (/muro|wall|tabiq|arq|puerta|door|ventan|window|escal|stair|^a[-_ ]|^0$/.test(n)) return "arquitectura";
+  return null;
 }
+
+/** Destino propuesto para una capa sola: lo que no se reconoce va a arquitectura. */
+export function destinoCapaCad(nombre: string): DestinoCapaCad {
+  return destinoCapaCadConocido(nombre) ?? "arquitectura";
+}
+
+/**
+ * Destinos propuestos para todas las capas de un dibujo. Las que no se reconocen van a arquitectura solo
+ * si el dibujo no tiene otra capa de muros; si la tiene, quedan en "omitir" (suelen ser ayudas de dibujo).
+ */
+export function destinosCapasCad(nombres: readonly string[]): Record<string, DestinoCapaCad> {
+  const conocidos = nombres.map((n) => [n, destinoCapaCadConocido(n)] as const);
+  const hayMuros = conocidos.some(([n, d]) => d === "arquitectura" && !/puerta|door|ventan|window|escal|stair/i.test(n));
+  return Object.fromEntries(conocidos.map(([n, d]) => [n, d ?? (hayMuros ? "omitir" : "arquitectura")]));
+}
+
+/** Metros que vale una unidad de cada `unidades` de `ResumenDibujoCad`. */
+export const METROS_POR_UNIDAD: Record<string, number> = { m: 1, dm: 0.1, cm: 0.01, mm: 0.001, pulgadas: 0.0254, pies: 0.3048 };
 
 export const EntradaPlanoDesdeCad = z.strictObject({
   obra_id: Id,
@@ -105,7 +124,7 @@ export const EntradaPlanoDesdeCad = z.strictObject({
   reemplazar: z.boolean().default(false),
   /** Destino de cada capa por nombre. Las que no vengan usan `destinoCapaCad`. */
   capas: z.record(z.string(), DestinoCapaCad).default({}),
-  /** Metros por unidad del dibujo, si el archivo no dice sus unidades (0.001 = mm). */
+  /** Metros por unidad del archivo original (0.001 = mm). Gana sobre lo que dice el archivo, que a veces viene mal. */
   escala: z.number().positive().max(10).optional(),
 });
 export type EntradaPlanoDesdeCad = z.input<typeof EntradaPlanoDesdeCad>;

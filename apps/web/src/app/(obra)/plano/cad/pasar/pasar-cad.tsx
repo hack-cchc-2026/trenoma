@@ -1,6 +1,6 @@
 "use client";
 
-import { destinoCapaCad, type DestinoCapaCad, type DibujoCad } from "@trenoma/contracts";
+import { destinosCapasCad, type DestinoCapaCad, type DibujoCad } from "@trenoma/contracts";
 import { Button, buttonVariants, Card, Field, Input } from "@trenoma/ui";
 import { capa as color } from "@trenoma/ui/tokens";
 import { ArrowRight, PencilRuler } from "lucide-react";
@@ -24,7 +24,7 @@ type Resultado = Awaited<ReturnType<typeof pasarPlanoCad>>;
 
 /** 3.23 · Elegir a qué capa del plano va cada capa del CAD, el piso, y pasarlo. */
 export function PasarCad({ dibujo, obraId, puede }: { dibujo: DibujoCad; obraId: string; puede: boolean }) {
-  const [capas, setCapas] = useState<Record<string, DestinoCapaCad>>(() => Object.fromEntries(dibujo.capas.map((c) => [c.nombre, destinoCapaCad(c.nombre)])));
+  const [capas, setCapas] = useState<Record<string, DestinoCapaCad>>(() => destinosCapasCad(dibujo.capas.map((c) => c.nombre)));
   const [nivel, setNivel] = useState("1");
   const [altura, setAltura] = useState("2,4");
   const [reemplazar, setReemplazar] = useState(false);
@@ -94,17 +94,16 @@ export function PasarCad({ dibujo, obraId, puede }: { dibujo: DibujoCad; obraId:
               {(p) => <Input {...p} inputMode="decimal" value={altura} onChange={(e) => setAltura(e.target.value)} className="dato" />}
             </Field>
           </div>
-          {!dibujo.en_metros && (
-            <label className="flex flex-col gap-1 text-sm font-semibold">
-              Unidades del dibujo
-              <select className="min-h-11 rounded-md border border-border bg-background px-3 text-base font-normal" value={escala} onChange={(e) => setEscala(e.target.value)}>
-                <option value="auto">Adivinar por el tamaño</option>
-                <option value="0.001">Milímetros</option>
-                <option value="0.01">Centímetros</option>
-                <option value="1">Metros</option>
-              </select>
-            </label>
-          )}
+          <label className="flex flex-col gap-1 text-sm font-semibold">
+            Unidades del dibujo
+            <select className="min-h-11 rounded-md border border-border bg-background px-3 text-base font-normal" value={escala} onChange={(e) => setEscala(e.target.value)}>
+              <option value="auto">{dibujo.en_metros ? `Lo que dice el archivo (${dibujo.unidades}), si calza` : "Adivinar por el tamaño"}</option>
+              <option value="1">Metros</option>
+              <option value="0.01">Centímetros</option>
+              <option value="0.001">Milímetros</option>
+            </select>
+            <span className="font-normal text-muted-foreground">Algunos archivos dicen mm y están dibujados en metros: si el plano queda chico o gigante, elige la unidad aquí.</span>
+          </label>
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input type="checkbox" className="size-5" checked={reemplazar} onChange={(e) => setReemplazar(e.target.checked)} />
             Borrar los otros pisos del plano (si no, este piso se agrega o reemplaza al mismo número)

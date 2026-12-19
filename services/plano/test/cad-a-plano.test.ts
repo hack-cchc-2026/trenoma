@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { destinoCapaCad, ErrorApi, Plano, ResultadoPlanoCad, type Rol, type Token } from "@trenoma/contracts";
+import { destinoCapaCad, destinosCapasCad, ErrorApi, Plano, ResultadoPlanoCad, type Rol, type Token } from "@trenoma/contracts";
 import { ErrorSesion } from "@trenoma/login";
 import { describe, expect, it } from "vitest";
 import { crearApp, type Autorizar } from "../src/app.ts";
@@ -43,6 +43,14 @@ describe("destino de capas por nombre", () => {
     expect(destinoCapaCad("RECINTOS")).toBe("recintos");
     expect(destinoCapaCad("COTAS")).toBe("omitir");
     expect(destinoCapaCad("MOBILIARIO")).toBe("omitir");
+    expect(destinoCapaCad("ARAPPLIANCE")).toBe("omitir");
+    expect(destinoCapaCad("STAIR")).toBe("arquitectura");
+  });
+
+  it("las capas sin nombre claro se omiten si ya hay una capa de muros", () => {
+    expect(destinosCapasCad(["Muro1", "Z", "CC1", "Puertas"])).toEqual({ Muro1: "arquitectura", Z: "omitir", CC1: "omitir", Puertas: "arquitectura" });
+    expect(destinosCapasCad(["0", "Z"])).toEqual({ "0": "arquitectura", Z: "omitir" });
+    expect(destinosCapasCad(["Puertas", "Z"])).toEqual({ Puertas: "arquitectura", Z: "arquitectura" });
   });
 });
 
@@ -76,6 +84,19 @@ describe("CAD a plano", () => {
     expect(avisos[0]).toContain("milímetros");
     expect(plano.capas.find((c) => c.id === "clima")!.elementos).toHaveLength(1);
     expect(plano.capas.find((c) => c.id === "sanitaria")).toBeUndefined();
+  });
+
+  it("corrige un archivo que dice mm pero está dibujado en metros, y respeta la unidad elegida", async () => {
+    // Casa de 6 × 4 en metros, marcada como milímetros (INSUNITS 4): pasa en DWG reales.
+    const dibujo = await leerArchivoCad(casa(4), datos);
+    expect(dibujo.ancho).toBeLessThan(0.01);
+    const { plano, avisos } = planoDesdeCad(dibujo, { obra_id: "obra-1" });
+    expect(plano.ancho).toBeCloseTo(6, 1);
+    expect(plano.recintos.map((r) => r.nombre).sort()).toEqual(["Baño", "Cocina"]);
+    expect(avisos[0]).toContain("dice que está en milímetros");
+    // Elegir metros a mano da lo mismo; elegir centímetros, una casa de 6 cm × 100.
+    expect(planoDesdeCad(dibujo, { obra_id: "obra-1", escala: 1 }).plano.ancho).toBeCloseTo(6, 1);
+    expect(planoDesdeCad(dibujo, { obra_id: "obra-1", escala: 0.01 }).plano.ancho).toBeLessThanOrEqual(1);
   });
 
   it("agrega un segundo piso al plano que ya hay", async () => {
