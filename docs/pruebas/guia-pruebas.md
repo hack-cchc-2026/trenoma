@@ -2,6 +2,8 @@
 
 Para probar MODUAR a mano, con datos de una obra en marcha. Los números y nombres son los de `datos/demo/obra-en-marcha.sql`; la obra es ficticia.
 
+Para editar el plano, «Añadir plano CAD», la burbuja de chat y el historial de reportes (3.23 y 3.24), ver [`guia-plano-y-chat.md`](guia-plano-y-chat.md).
+
 Hay tres formas, de menos a más preparación. Conviene hacerlas en orden: si la 2 sale mal, la 3 también.
 
 | | Qué prueba | Qué necesita |

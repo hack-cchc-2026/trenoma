@@ -166,3 +166,52 @@ export function departamentoEjemplo(): Dxf {
   d.linea("EJES", 4.06, -1, 4.06, 8).linea("EJES", -1, 3.46, 10, 3.46);
   return d;
 }
+
+/**
+ * 3.23 · Casa ficticia de 10 × 8 m con todas las capas que el paso de CAD a plano reconoce: muros, recintos
+ * con nombre (y un código), agua potable, alcantarillado, iluminación, ductos, pilares, y capas que se omiten.
+ * Es `ejemplos/casa-instalaciones.dxf` (scripts/crear-dxf-instalaciones.ts) y la usa la guía de pruebas.
+ */
+export function casaInstalaciones(): Dxf {
+  const d = new Dxf({ insunits: 6 })
+    .capa("A-MUROS", 7)
+    .capa("RECINTOS", 8)
+    .capa("AGUA POTABLE", 5)
+    .capa("ALCANTARILLADO", 3)
+    .capa("E-ILUMINACION", 1)
+    .capa("M-DUCTOS", 6)
+    .capa("S-PILARES", 7)
+    .capa("TEXTOS", 7)
+    .capa("COTAS", 2)
+    .capa("MOBILIARIO", 8);
+
+  // Muros: contorno y tabiques (una línea por muro).
+  d.rectangulo("A-MUROS", 0, 0, 10, 8);
+  d.linea("A-MUROS", 6, 0, 6, 8).linea("A-MUROS", 0, 5, 6, 5).linea("A-MUROS", 6, 5, 10, 5);
+
+  // Recintos: 4 piezas cerradas.
+  const pieza = (x: number, y: number, w: number, h: number) => d.polilinea("RECINTOS", [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true);
+  pieza(0, 0, 6, 5);
+  pieza(6, 0, 4, 5);
+  pieza(0, 5, 6, 3);
+  pieza(6, 5, 4, 3);
+  d.texto("TEXTOS", 2.5, 2.5, 0.3, "Estar comedor").texto("TEXTOS", 2.5, 2, 0.18, "30,0 m2");
+  d.texto("TEXTOS", 7.5, 2.5, 0.3, "Cocina");
+  d.texto("TEXTOS", 2.5, 6.5, 0.3, "Dormitorio");
+  d.texto("TEXTOS", 7.5, 6.8, 0.3, "Baño").texto("TEXTOS", 7.5, 6.2, 0.2, "B-01");
+
+  // Instalaciones.
+  d.polilinea("AGUA POTABLE", [[9.8, 0.3], [9.8, 4.6], [7, 4.6], [7, 7.5]]);
+  d.polilinea("ALCANTARILLADO", [[8.5, 7.5], [8.5, 5.4], [9.7, 5.4], [9.7, -0.5]]);
+  d.polilinea("E-ILUMINACION", [[0.3, 0.3], [3, 2.5], [8, 2.5]]).linea("E-ILUMINACION", 3, 2.5, 3, 6.5);
+  for (const [x, y] of [[3, 2.5], [8, 2.5], [3, 6.5]] as const) d.circulo("E-ILUMINACION", x, y, 0.15);
+  d.polilinea("M-DUCTOS", [[8, 6.5], [8, 7.9]]).polilinea("M-DUCTOS", [[8.5, 3], [9.9, 3]]);
+
+  // Pilares de 30 × 30 cm en las esquinas.
+  for (const [x, y] of [[0, 0], [9.7, 0], [0, 7.7], [9.7, 7.7]] as const) d.rectangulo("S-PILARES", x, y, 0.3, 0.3);
+
+  // Lo que no se usa: cotas y muebles.
+  d.linea("COTAS", 0, -0.8, 10, -0.8).texto("COTAS", 5, -1, 0.2, "10,00");
+  d.rectangulo("MOBILIARIO", 1, 5.5, 1.6, 2);
+  return d;
+}

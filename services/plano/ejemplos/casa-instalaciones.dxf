@@ -1,0 +1,1176 @@
+  0
+SECTION
+  2
+HEADER
+  9
+$ACADVER
+  1
+AC1009
+  9
+$INSUNITS
+ 70
+6.0
+  0
+ENDSEC
+  0
+SECTION
+  2
+TABLES
+  0
+TABLE
+  2
+LAYER
+ 70
+10.0
+  0
+LAYER
+  2
+A-MUROS
+ 70
+0.0
+ 62
+7.0
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+RECINTOS
+ 70
+0.0
+ 62
+8.0
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+AGUA POTABLE
+ 70
+0.0
+ 62
+5.0
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+ALCANTARILLADO
+ 70
+0.0
+ 62
+3.0
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+E-ILUMINACION
+ 70
+0.0
+ 62
+1.0
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+M-DUCTOS
+ 70
+0.0
+ 62
+6.0
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+S-PILARES
+ 70
+0.0
+ 62
+7.0
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+TEXTOS
+ 70
+0.0
+ 62
+7.0
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+COTAS
+ 70
+0.0
+ 62
+2.0
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+MOBILIARIO
+ 70
+0.0
+ 62
+8.0
+  6
+CONTINUOUS
+  0
+ENDTAB
+  0
+ENDSEC
+  0
+SECTION
+  2
+BLOCKS
+  0
+ENDSEC
+  0
+SECTION
+  2
+ENTITIES
+  0
+POLYLINE
+  8
+A-MUROS
+ 66
+1.0
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+ 70
+1.0
+  0
+VERTEX
+  8
+A-MUROS
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+  0
+VERTEX
+  8
+A-MUROS
+ 10
+10.0
+ 20
+0.0
+ 30
+0.0
+  0
+VERTEX
+  8
+A-MUROS
+ 10
+10.0
+ 20
+8.0
+ 30
+0.0
+  0
+VERTEX
+  8
+A-MUROS
+ 10
+0.0
+ 20
+8.0
+ 30
+0.0
+  0
+SEQEND
+  8
+A-MUROS
+  0
+LINE
+  8
+A-MUROS
+ 10
+6.0
+ 20
+0.0
+ 30
+0.0
+ 11
+6.0
+ 21
+8.0
+ 31
+0.0
+  0
+LINE
+  8
+A-MUROS
+ 10
+0.0
+ 20
+5.0
+ 30
+0.0
+ 11
+6.0
+ 21
+5.0
+ 31
+0.0
+  0
+LINE
+  8
+A-MUROS
+ 10
+6.0
+ 20
+5.0
+ 30
+0.0
+ 11
+10.0
+ 21
+5.0
+ 31
+0.0
+  0
+POLYLINE
+  8
+RECINTOS
+ 66
+1.0
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+ 70
+1.0
+  0
+VERTEX
+  8
+RECINTOS
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+  0
+VERTEX
+  8
+RECINTOS
+ 10
+6.0
+ 20
+0.0
+ 30
+0.0
+  0
+VERTEX
+  8
+RECINTOS
+ 10
+6.0
+ 20
+5.0
+ 30
+0.0
+  0
+VERTEX
+  8
+RECINTOS
+ 10
+0.0
+ 20
+5.0
+ 30
+0.0
+  0
+SEQEND
+  8
+RECINTOS
+  0
+POLYLINE
+  8
+RECINTOS
+ 66
+1.0
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+ 70
+1.0
+  0
+VERTEX
+  8
+RECINTOS
+ 10
+6.0
+ 20
+0.0
+ 30
+0.0
+  0
+VERTEX
+  8
+RECINTOS
+ 10
+10.0
+ 20
+0.0
+ 30
+0.0
+  0
+VERTEX
+  8
+RECINTOS
+ 10
+10.0
+ 20
+5.0
+ 30
+0.0
+  0
+VERTEX
+  8
+RECINTOS
+ 10
+6.0
+ 20
+5.0
+ 30
+0.0
+  0
+SEQEND
+  8
+RECINTOS
+  0
+POLYLINE
+  8
+RECINTOS
+ 66
+1.0
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+ 70
+1.0
+  0
+VERTEX
+  8
+RECINTOS
+ 10
+0.0
+ 20
+5.0
+ 30
+0.0
+  0
+VERTEX
+  8
+RECINTOS
+ 10
+6.0
+ 20
+5.0
+ 30
+0.0
+  0
+VERTEX
+  8
+RECINTOS
+ 10
+6.0
+ 20
+8.0
+ 30
+0.0
+  0
+VERTEX
+  8
+RECINTOS
+ 10
+0.0
+ 20
+8.0
+ 30
+0.0
+  0
+SEQEND
+  8
+RECINTOS
+  0
+POLYLINE
+  8
+RECINTOS
+ 66
+1.0
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+ 70
+1.0
+  0
+VERTEX
+  8
+RECINTOS
+ 10
+6.0
+ 20
+5.0
+ 30
+0.0
+  0
+VERTEX
+  8
+RECINTOS
+ 10
+10.0
+ 20
+5.0
+ 30
+0.0
+  0
+VERTEX
+  8
+RECINTOS
+ 10
+10.0
+ 20
+8.0
+ 30
+0.0
+  0
+VERTEX
+  8
+RECINTOS
+ 10
+6.0
+ 20
+8.0
+ 30
+0.0
+  0
+SEQEND
+  8
+RECINTOS
+  0
+TEXT
+  8
+TEXTOS
+ 10
+2.5
+ 20
+2.5
+ 30
+0.0
+ 40
+0.3
+  1
+Estar comedor
+  0
+TEXT
+  8
+TEXTOS
+ 10
+2.5
+ 20
+2.0
+ 30
+0.0
+ 40
+0.18
+  1
+30,0 m2
+  0
+TEXT
+  8
+TEXTOS
+ 10
+7.5
+ 20
+2.5
+ 30
+0.0
+ 40
+0.3
+  1
+Cocina
+  0
+TEXT
+  8
+TEXTOS
+ 10
+2.5
+ 20
+6.5
+ 30
+0.0
+ 40
+0.3
+  1
+Dormitorio
+  0
+TEXT
+  8
+TEXTOS
+ 10
+7.5
+ 20
+6.8
+ 30
+0.0
+ 40
+0.3
+  1
+Baño
+  0
+TEXT
+  8
+TEXTOS
+ 10
+7.5
+ 20
+6.2
+ 30
+0.0
+ 40
+0.2
+  1
+B-01
+  0
+POLYLINE
+  8
+AGUA POTABLE
+ 66
+1.0
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+ 70
+0.0
+  0
+VERTEX
+  8
+AGUA POTABLE
+ 10
+9.8
+ 20
+0.3
+ 30
+0.0
+  0
+VERTEX
+  8
+AGUA POTABLE
+ 10
+9.8
+ 20
+4.6
+ 30
+0.0
+  0
+VERTEX
+  8
+AGUA POTABLE
+ 10
+7.0
+ 20
+4.6
+ 30
+0.0
+  0
+VERTEX
+  8
+AGUA POTABLE
+ 10
+7.0
+ 20
+7.5
+ 30
+0.0
+  0
+SEQEND
+  8
+AGUA POTABLE
+  0
+POLYLINE
+  8
+ALCANTARILLADO
+ 66
+1.0
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+ 70
+0.0
+  0
+VERTEX
+  8
+ALCANTARILLADO
+ 10
+8.5
+ 20
+7.5
+ 30
+0.0
+  0
+VERTEX
+  8
+ALCANTARILLADO
+ 10
+8.5
+ 20
+5.4
+ 30
+0.0
+  0
+VERTEX
+  8
+ALCANTARILLADO
+ 10
+9.7
+ 20
+5.4
+ 30
+0.0
+  0
+VERTEX
+  8
+ALCANTARILLADO
+ 10
+9.7
+ 20
+-0.5
+ 30
+0.0
+  0
+SEQEND
+  8
+ALCANTARILLADO
+  0
+POLYLINE
+  8
+E-ILUMINACION
+ 66
+1.0
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+ 70
+0.0
+  0
+VERTEX
+  8
+E-ILUMINACION
+ 10
+0.3
+ 20
+0.3
+ 30
+0.0
+  0
+VERTEX
+  8
+E-ILUMINACION
+ 10
+3.0
+ 20
+2.5
+ 30
+0.0
+  0
+VERTEX
+  8
+E-ILUMINACION
+ 10
+8.0
+ 20
+2.5
+ 30
+0.0
+  0
+SEQEND
+  8
+E-ILUMINACION
+  0
+LINE
+  8
+E-ILUMINACION
+ 10
+3.0
+ 20
+2.5
+ 30
+0.0
+ 11
+3.0
+ 21
+6.5
+ 31
+0.0
+  0
+CIRCLE
+  8
+E-ILUMINACION
+ 10
+3.0
+ 20
+2.5
+ 30
+0.0
+ 40
+0.15
+  0
+CIRCLE
+  8
+E-ILUMINACION
+ 10
+8.0
+ 20
+2.5
+ 30
+0.0
+ 40
+0.15
+  0
+CIRCLE
+  8
+E-ILUMINACION
+ 10
+3.0
+ 20
+6.5
+ 30
+0.0
+ 40
+0.15
+  0
+POLYLINE
+  8
+M-DUCTOS
+ 66
+1.0
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+ 70
+0.0
+  0
+VERTEX
+  8
+M-DUCTOS
+ 10
+8.0
+ 20
+6.5
+ 30
+0.0
+  0
+VERTEX
+  8
+M-DUCTOS
+ 10
+8.0
+ 20
+7.9
+ 30
+0.0
+  0
+SEQEND
+  8
+M-DUCTOS
+  0
+POLYLINE
+  8
+M-DUCTOS
+ 66
+1.0
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+ 70
+0.0
+  0
+VERTEX
+  8
+M-DUCTOS
+ 10
+8.5
+ 20
+3.0
+ 30
+0.0
+  0
+VERTEX
+  8
+M-DUCTOS
+ 10
+9.9
+ 20
+3.0
+ 30
+0.0
+  0
+SEQEND
+  8
+M-DUCTOS
+  0
+POLYLINE
+  8
+S-PILARES
+ 66
+1.0
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+ 70
+1.0
+  0
+VERTEX
+  8
+S-PILARES
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+  0
+VERTEX
+  8
+S-PILARES
+ 10
+0.3
+ 20
+0.0
+ 30
+0.0
+  0
+VERTEX
+  8
+S-PILARES
+ 10
+0.3
+ 20
+0.3
+ 30
+0.0
+  0
+VERTEX
+  8
+S-PILARES
+ 10
+0.0
+ 20
+0.3
+ 30
+0.0
+  0
+SEQEND
+  8
+S-PILARES
+  0
+POLYLINE
+  8
+S-PILARES
+ 66
+1.0
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+ 70
+1.0
+  0
+VERTEX
+  8
+S-PILARES
+ 10
+9.7
+ 20
+0.0
+ 30
+0.0
+  0
+VERTEX
+  8
+S-PILARES
+ 10
+10.0
+ 20
+0.0
+ 30
+0.0
+  0
+VERTEX
+  8
+S-PILARES
+ 10
+10.0
+ 20
+0.3
+ 30
+0.0
+  0
+VERTEX
+  8
+S-PILARES
+ 10
+9.7
+ 20
+0.3
+ 30
+0.0
+  0
+SEQEND
+  8
+S-PILARES
+  0
+POLYLINE
+  8
+S-PILARES
+ 66
+1.0
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+ 70
+1.0
+  0
+VERTEX
+  8
+S-PILARES
+ 10
+0.0
+ 20
+7.7
+ 30
+0.0
+  0
+VERTEX
+  8
+S-PILARES
+ 10
+0.3
+ 20
+7.7
+ 30
+0.0
+  0
+VERTEX
+  8
+S-PILARES
+ 10
+0.3
+ 20
+8.0
+ 30
+0.0
+  0
+VERTEX
+  8
+S-PILARES
+ 10
+0.0
+ 20
+8.0
+ 30
+0.0
+  0
+SEQEND
+  8
+S-PILARES
+  0
+POLYLINE
+  8
+S-PILARES
+ 66
+1.0
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+ 70
+1.0
+  0
+VERTEX
+  8
+S-PILARES
+ 10
+9.7
+ 20
+7.7
+ 30
+0.0
+  0
+VERTEX
+  8
+S-PILARES
+ 10
+10.0
+ 20
+7.7
+ 30
+0.0
+  0
+VERTEX
+  8
+S-PILARES
+ 10
+10.0
+ 20
+8.0
+ 30
+0.0
+  0
+VERTEX
+  8
+S-PILARES
+ 10
+9.7
+ 20
+8.0
+ 30
+0.0
+  0
+SEQEND
+  8
+S-PILARES
+  0
+LINE
+  8
+COTAS
+ 10
+0.0
+ 20
+-0.8
+ 30
+0.0
+ 11
+10.0
+ 21
+-0.8
+ 31
+0.0
+  0
+TEXT
+  8
+COTAS
+ 10
+5.0
+ 20
+-1.0
+ 30
+0.0
+ 40
+0.2
+  1
+10,00
+  0
+POLYLINE
+  8
+MOBILIARIO
+ 66
+1.0
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+ 70
+1.0
+  0
+VERTEX
+  8
+MOBILIARIO
+ 10
+1.0
+ 20
+5.5
+ 30
+0.0
+  0
+VERTEX
+  8
+MOBILIARIO
+ 10
+2.6
+ 20
+5.5
+ 30
+0.0
+  0
+VERTEX
+  8
+MOBILIARIO
+ 10
+2.6
+ 20
+7.5
+ 30
+0.0
+  0
+VERTEX
+  8
+MOBILIARIO
+ 10
+1.0
+ 20
+7.5
+ 30
+0.0
+  0
+SEQEND
+  8
+MOBILIARIO
+  0
+ENDSEC
+  0
+EOF

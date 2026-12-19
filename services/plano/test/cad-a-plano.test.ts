@@ -164,3 +164,16 @@ describe("planos en carpeta", () => {
     }
   });
 });
+
+describe("casa de la guía de pruebas", () => {
+  it("ejemplos/casa-instalaciones.dxf da los números que dice la guía", async () => {
+    const archivo = new Uint8Array(readFileSync(new URL("../ejemplos/casa-instalaciones.dxf", import.meta.url)));
+    const { casaInstalaciones } = await import("./dxf-sintetico.ts");
+    expect(new TextDecoder().decode(archivo)).toBe(casaInstalaciones().toString());
+    const { plano, avisos } = planoDesdeCad(await leerArchivoCad(archivo, datos), { obra_id: "obra-1" });
+    expect(avisos).toEqual([]);
+    expect(plano.recintos.map((r) => `${r.codigo} ${r.nombre} ${r.m2}`).sort()).toEqual(["B-01 Baño 12", "R-101 Dormitorio 18", "R-103 Estar comedor 30", "R-104 Cocina 20"]);
+    const n = (id: string) => plano.capas.find((c) => c.id === id)?.elementos.length ?? 0;
+    expect([n("arquitectura"), n("estructura"), n("electrica"), n("sanitaria"), n("clima")]).toEqual([7, 4, 5, 2, 2]);
+  });
+});
