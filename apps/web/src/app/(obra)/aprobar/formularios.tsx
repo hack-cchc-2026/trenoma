@@ -99,8 +99,10 @@ export function FormularioCambiar({ hallazgo: h, guardada, cuadrillas, guardando
           </Selector>
         )}
       </Field>
-      <Field label="Motivo" ayuda="Queda en el registro de la obra." error={errores.motivo}>
-        {(campo) => <Textarea {...campo} value={motivo} onChange={(e) => setMotivo(e.target.value)} />}
+      <Field label="Motivo (obligatorio)" ayuda="Queda en el registro de la obra." error={errores.motivo}>
+        {(campo) => (
+          <Textarea {...campo} aria-required value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: la cuadrilla eléctrica está en la torre B" />
+        )}
       </Field>
       {errores.general && (
         <p role="alert" className="text-destructive">
@@ -136,8 +138,8 @@ export function FormularioRechazar({ hallazgo: h, guardando, onVolver, onEnviar 
       <h2 ref={titulo} tabIndex={-1} className="scroll-mt-4 text-xl outline-none">
         Rechazar {h.codigo}
       </h2>
-      <Field label="Motivo" ayuda="Queda en el registro de la obra." error={error}>
-        {(campo) => <Textarea {...campo} value={motivo} onChange={(e) => setMotivo(e.target.value)} />}
+      <Field label="Motivo (obligatorio)" ayuda="Queda en el registro de la obra." error={error}>
+        {(campo) => <Textarea {...campo} aria-required value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: ya se reparó ayer" />}
       </Field>
       <div className="flex flex-wrap gap-2">
         {/* Rechazar es `secondary`, nunca `destructive` ni principal (DISENO.md). */}

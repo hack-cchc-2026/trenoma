@@ -1,8 +1,9 @@
 "use client";
 
 import type { Encargo, EntradaDecision, EntradaEncargo, Hallazgo } from "@trenoma/contracts";
-import { Button, HallazgoCard, HallazgoFila } from "@trenoma/ui";
+import { Button, buttonVariants, HallazgoCard, HallazgoFila } from "@trenoma/ui";
 import { HardHat, Sparkles, X } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { encargo as decidirEncargo } from "@/app/(obra)/reportar/acciones";
@@ -99,6 +100,7 @@ export function BandejaAprobar({ propuestas, reemplazos, cuadrillas, obraId, avi
 
   /** Con una propuesta abierta, el plano la muestra elegida: su piso, su capa y su color. */
   const verPlano = () => router.push(urlPlano(obraId, actual?.id));
+  const registro = obraId ? `/registro?${new URLSearchParams({ obra: obraId })}` : "/registro";
 
   if (error) return <NoSePudo error={error} />;
 
@@ -116,11 +118,22 @@ export function BandejaAprobar({ propuestas, reemplazos, cuadrillas, obraId, avi
       </div>
 
       <Avisos resultado={resultado} />
+      {/* Después de decidir, el paso siguiente: queda en el registro (el guion va de Aprobar a Registro). */}
+      {resultado?.ok && actual && (
+        <Link href={registro} className={buttonVariants({ variant: "secondary", className: "self-start" })}>
+          Ver en registro
+        </Link>
+      )}
 
       {!actual && (
-        <Button variant="secondary" onClick={verPlano} className="self-start">
-          Ver plano
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={verPlano}>
+            Ver plano
+          </Button>
+          <Link href={registro} className={buttonVariants({ variant: "secondary" })}>
+            Ver registro
+          </Link>
+        </div>
       )}
 
       {propuesta && actual && (
