@@ -9,6 +9,7 @@ import {
   centroide,
   elementosDelNivel,
   formatoM2,
+  nivelesDeAbajo,
   ORDEN_CAPAS,
   puntosSvg,
   recintosDelNivel,
@@ -37,6 +38,8 @@ export interface PlanoSvgProps {
   plano: Plano;
   nivel: number;
   capas: Record<CapaPlanoId | "hallazgos", boolean>;
+  /** Dibujar el piso de abajo punteado, de referencia. */
+  conAbajo?: boolean;
   marcadores: MarcadorHallazgo[];
   /** Semáforo por zona: recinto_id → prioridad más urgente. */
   semaforoZonas: Map<string, Prioridad>;
@@ -48,7 +51,10 @@ export interface PlanoSvgProps {
 }
 
 /** Lienzo 2D de un nivel. No guarda estado de capas ni de piso: lo recibe del visor. */
-export function PlanoSvg({ plano, nivel, capas, marcadores, semaforoZonas, seleccionado, onSeleccionar, escala, className }: PlanoSvgProps) {
+/** "D-304 · Baño" → "Baño": el código ya va en su propia línea. */
+const nombreCorto = (nombre: string) => nombre.split(" · ").at(-1) ?? nombre;
+
+export function PlanoSvg({ plano, nivel, capas, conAbajo = true, marcadores, semaforoZonas, seleccionado, onSeleccionar, escala, className }: PlanoSvgProps) {
   const [enfocado, setEnfocado] = useState<string | null>(null);
   const ancho = plano.ancho * ESCALA;
   const largo = plano.largo * ESCALA;
@@ -62,14 +68,21 @@ export function PlanoSvg({ plano, nivel, capas, marcadores, semaforoZonas, selec
     const altoPx = caja.alto * ESCALA;
     const fuente = anchoPx >= r.codigo.length * 6.8 + 10 ? 11 : 9;
     const cabeCodigo = anchoPx >= r.codigo.length * fuente * 0.62 + 6 && altoPx >= 16;
-    const cabeM2 = cabeCodigo && altoPx >= 42;
-    // Si un marcador cae sobre el rótulo, el rótulo se corre.
-    const tapado =
-      capas.hallazgos &&
-      marcadores.some((m) => m.recinto.id === r.id && Math.hypot(m.punto.x - c.x, m.punto.y - c.y) * ESCALA < 28);
-    const dy = tapado ? (altoPx >= 110 ? 34 : -26) : 0;
-    return { r, p, c, fuente, cabeCodigo, cabeM2, dy };
+    const nombre = nombreCorto(r.nombre);
+    const cabeNombre = cabeCodigo && altoPx >= 42 && anchoPx >= nombre.length * 6.4 + 8;
+    const cabeM2 = cabeCodigo && altoPx >= (cabeNombre ? 58 : 42);
+    // Si un marcador cae sobre el rótulo, el rótulo se corre hacia el lado contrario al marcador.
+    const tapa = capas.hallazgos
+      ? marcadores.find((m) => m.recinto.id === r.id && Math.hypot(m.punto.x - c.x, m.punto.y - c.y) * ESCALA < (cabeNombre ? 40 : 28))
+      : undefined;
+    const salto = cabeNombre ? 40 : 30;
+    const dy = !tapa ? 0 : tapa.punto.y >= c.y ? -Math.min(salto, altoPx / 2 - 14) : Math.min(salto, altoPx / 2 - 14);
+    return { r, p, c, fuente, cabeCodigo, nombre, cabeNombre, cabeM2, dy };
   });
+  const pisoAbajo = conAbajo ? nivelesDeAbajo(plano, nivel)[0] : undefined;
+  const fantasmas = pisoAbajo
+    ? recintosDelNivel(plano, pisoAbajo.numero).map((r) => ({ r, c: centroide(r.poligono), nombre: nombreCorto(r.nombre) }))
+    : [];
   const nombreNivel = plano.niveles.find((n) => n.numero === nivel)?.nombre ?? `Nivel ${nivel}`;
 
   return (
@@ -96,6 +109,29 @@ export function PlanoSvg({ plano, nivel, capas, marcadores, semaforoZonas, selec
         ))}
       </g>
 
+      {pisoAbajo && (
+        <g data-capa="piso-abajo" pointerEvents="none" aria-hidden>
+          {fantasmas.map(({ r }) => (
+            <polygon
+              key={r.id}
+              points={puntosSvg(r.poligono, ESCALA)}
+              fill="none"
+              stroke={neutro.tintaSuave}
+              strokeWidth={1.25}
+              strokeDasharray="6 4"
+              strokeOpacity={0.75}
+            />
+          ))}
+          <g fontSize={11} textAnchor="middle" fill={neutro.tintaSuave} fillOpacity={0.9} style={{ fontFamily: "var(--font-sans)" }}>
+            {fantasmas.map(({ r, c, nombre }) => (
+              <text key={r.id} x={c.x * ESCALA} y={c.y * ESCALA + 22}>
+                {`${nombre} ↓`}
+              </text>
+            ))}
+          </g>
+        </g>
+      )}
+
       {ORDEN_CAPAS.map((id) =>
         capas[id] ? (
           <g key={id} data-capa={id}>
@@ -108,18 +144,23 @@ export function PlanoSvg({ plano, nivel, capas, marcadores, semaforoZonas, selec
 
       {/* Rótulos encima de las capas, con halo para leerse sobre cañerías y cables. */}
       <g data-capa="rotulos" pointerEvents="none" fontFamily={MONO} textAnchor="middle">
-        {zonas.map(({ r, p, c, fuente, cabeCodigo, cabeM2, dy }) => {
+        {zonas.map(({ r, p, c, fuente, cabeCodigo, nombre, cabeNombre, cabeM2, dy }) => {
           const tinta = p ? semaforo[p].tinta : color.arquitectura;
           const halo = { stroke: p ? semaforo[p].suave : color.recinto, strokeWidth: 3.5, paintOrder: "stroke" as const, strokeLinejoin: "round" as const };
           return (
             <g key={r.id} fill={tinta}>
               {cabeCodigo && (
-                <text x={c.x * ESCALA} y={c.y * ESCALA + dy + (cabeM2 ? -3 : 4)} fontSize={fuente} fontWeight={600} {...halo}>
+                <text x={c.x * ESCALA} y={c.y * ESCALA + dy + (cabeNombre ? (cabeM2 ? -10 : -3) : cabeM2 ? -3 : 4)} fontSize={fuente} fontWeight={600} {...halo}>
                   {r.codigo}
                 </text>
               )}
+              {cabeNombre && (
+                <text x={c.x * ESCALA} y={c.y * ESCALA + dy + (cabeM2 ? 4 : 11)} fontSize={11} fontWeight={500} style={{ fontFamily: "var(--font-sans)" }} {...halo}>
+                  {nombre}
+                </text>
+              )}
               {cabeM2 && (
-                <text x={c.x * ESCALA} y={c.y * ESCALA + dy + 11} fontSize={10} {...halo}>
+                <text x={c.x * ESCALA} y={c.y * ESCALA + dy + (cabeNombre ? 18 : 11)} fontSize={10} {...halo}>
                   {formatoM2(r.m2)}
                 </text>
               )}
@@ -134,6 +175,14 @@ export function PlanoSvg({ plano, nivel, capas, marcadores, semaforoZonas, selec
         <text x={escala * ESCALA + 8} y={7} fontFamily={MONO} fontSize={11} stroke="none">
           {`${escala.toLocaleString("es-CL")} m`}
         </text>
+        {pisoAbajo && (
+          <g transform={`translate(${escala * ESCALA + 64} 0)`} stroke={neutro.tintaSuave}>
+            <path d="M0 2 H24" strokeWidth={1.25} strokeDasharray="6 4" fill="none" />
+            <text x={30} y={7} fontFamily={MONO} fontSize={11} stroke="none" fill={neutro.tintaSuave}>
+              {`${pisoAbajo.nombre} (abajo)`}
+            </text>
+          </g>
+        )}
       </g>
 
       {capas.hallazgos && (

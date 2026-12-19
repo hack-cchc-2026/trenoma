@@ -7,7 +7,7 @@
  */
 import type { CapaPlanoId, Plano, Prioridad, Punto, Recinto } from "@trenoma/contracts";
 import { capa as color, plano3d, semaforo } from "@trenoma/ui/tokens";
-import { elementosDelNivel, ORDEN_CAPAS, recintosDelNivel, type MarcadorHallazgo } from "./geometria.ts";
+import { elementosDelNivel, nivelesDeAbajo, ORDEN_CAPAS, recintosDelNivel, type MarcadorHallazgo } from "./geometria.ts";
 
 /** Grosor de la losa de cada recinto. */
 export const GROSOR_LOSA = 0.06;
@@ -49,6 +49,18 @@ export interface Zona {
   volumen: { altura: number; color: string; opacidad: number } | null;
 }
 
+/**
+ * Un piso de abajo, de referencia: losas y muros en gris claro, sin instalaciones ni hallazgos.
+ * `desnivel` es su cota menos la del piso elegido (negativo): se dibuja bajo él, donde está de verdad.
+ */
+export interface PisoDeAbajo {
+  numero: number;
+  nombre: string;
+  desnivel: number;
+  recintos: Recinto[];
+  solidos: Solido[];
+}
+
 export interface EscenaNivel {
   zonas: Zona[];
   solidos: Solido[];
@@ -59,7 +71,12 @@ export interface EscenaNivel {
   alturaMarcador: number;
   /** Altura de piso a cielo del nivel. */
   alturaNivel: number;
+  /** Pisos bajo el elegido, del más cercano al más profundo. Vacío si `conAbajo` es false. */
+  abajo: PisoDeAbajo[];
 }
+
+/** Muros de los pisos de abajo: gris del tema, translúcidos para que no tapen el piso elegido. */
+const OPACIDAD_ABAJO = 0.35;
 
 /** Centro del plano en metros: ahí queda el (0, 0) de la escena. */
 export function centroPlano(plano: Plano): Punto {
@@ -81,6 +98,7 @@ export function escenaDelNivel(
   capas: Record<CapaPlanoId | "hallazgos", boolean>,
   marcadores: MarcadorHallazgo[],
   semaforoZonas: Map<string, Prioridad>,
+  conAbajo = true,
 ): EscenaNivel {
   const alturaNivel = plano.niveles.find((n) => n.numero === nivel)?.altura ?? plano3d.alturaPiso;
   const conSemaforo = capas.hallazgos ? semaforoZonas : new Map<string, Prioridad>();
@@ -109,8 +127,24 @@ export function escenaDelNivel(
     }
   }
 
+  const cota = plano.niveles.find((n) => n.numero === nivel)?.cota ?? 0;
+  const abajo: PisoDeAbajo[] = conAbajo
+    ? nivelesDeAbajo(plano, nivel).map((n) => ({
+        numero: n.numero,
+        nombre: n.nombre,
+        desnivel: n.cota - cota,
+        recintos: recintosDelNivel(plano, n.numero),
+        solidos: (["arquitectura", "estructura"] as const).flatMap((capa) =>
+          elementosDelNivel(plano, capa, n.numero)
+            .filter((e) => e.forma === "poligono")
+            .map((e) => ({ id: e.id, capa, contorno: e.puntos, base: e.base, altura: e.altura, color: color.estructura, opacidad: OPACIDAD_ABAJO })),
+        ),
+      }))
+    : [];
+
   const techo = Math.max(alturaNivel, ...solidos.map((s) => s.base + s.altura));
   return {
+    abajo,
     zonas,
     solidos,
     lineas,

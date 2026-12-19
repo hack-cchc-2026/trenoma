@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { planosEjemplo } from "../src/ejemplos/planos.ts";
 import { aTres, centroPlano, encuadre, escalaMarcador, escenaDelNivel, GROSOR_LOSA, RADIO_LINEA } from "../src/lib/plano/escena3d.ts";
-import { hallazgosDelNivel, recintosDelNivel, semaforoPorRecinto } from "../src/lib/plano/geometria.ts";
+import { hallazgosDelNivel, nivelesDeAbajo, recintosDelNivel, semaforoPorRecinto } from "../src/lib/plano/geometria.ts";
 
 const TODAS = { arquitectura: true, estructura: true, electrica: true, sanitaria: true, clima: true, hallazgos: true };
 const NINGUNA = { arquitectura: false, estructura: false, electrica: false, sanitaria: false, clima: false, hallazgos: false };
@@ -81,4 +81,17 @@ test("la cámara parte afuera del plano mirando su centro, y los marcadores crec
   assert.ok(distanciaMax > Math.hypot(...posicion));
   assert.equal(escalaMarcador({ ...plano, ancho: 10, largo: 8 }), 1);
   assert.equal(escalaMarcador({ ...plano, ancho: 60, largo: 20 }), 3);
+});
+
+test("pisos de abajo: la galería de la casa muestra el piso 1 debajo, y se pueden apagar", () => {
+  const casa = planosEjemplo.find((p) => p.id === "casa")!.plano;
+  assert.deepEqual(nivelesDeAbajo(casa, 2).map((n) => n.numero), [1]);
+  assert.deepEqual(nivelesDeAbajo(casa, 1), []);
+  const capas = { arquitectura: true, estructura: true, electrica: true, sanitaria: true, clima: true, hallazgos: true };
+  const arriba = escenaDelNivel(casa, 2, capas, [], new Map());
+  assert.equal(arriba.abajo.length, 1);
+  assert.equal(arriba.abajo[0]!.desnivel, -2.5);
+  assert.equal(arriba.abajo[0]!.recintos.length, 6);
+  assert.ok(arriba.abajo[0]!.solidos.length > 0 && arriba.abajo[0]!.solidos.every((s) => s.opacidad < 1));
+  assert.equal(escenaDelNivel(casa, 2, capas, [], new Map(), false).abajo.length, 0);
 });

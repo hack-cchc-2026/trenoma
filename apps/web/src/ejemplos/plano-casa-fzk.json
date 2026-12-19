@@ -1,0 +1,824 @@
+{
+  "id": "pla-casa-fzk",
+  "empresa_id": "emp-andes",
+  "obra_id": "obra-casa-fzk",
+  "ancho": 11.6,
+  "largo": 9.6,
+  "niveles": [
+    {
+      "numero": 1,
+      "nombre": "Piso 1",
+      "cota": 0,
+      "altura": 2.5
+    },
+    {
+      "numero": 2,
+      "nombre": "Piso 2",
+      "cota": 2.5,
+      "altura": 3.39
+    }
+  ],
+  "recintos": [
+    {
+      "id": "rec-c1-coc",
+      "codigo": "C1-COC",
+      "nombre": "Cocina",
+      "nivel": 1,
+      "m2": 16.3,
+      "poligono": [
+        {
+          "x": 0.1,
+          "y": 0.1
+        },
+        {
+          "x": 4.5,
+          "y": 0.1
+        },
+        {
+          "x": 4.5,
+          "y": 3.81
+        },
+        {
+          "x": 0.1,
+          "y": 3.81
+        }
+      ]
+    },
+    {
+      "id": "rec-c1-est",
+      "codigo": "C1-EST",
+      "nombre": "Estar",
+      "nivel": 1,
+      "m2": 25.2,
+      "poligono": [
+        {
+          "x": 4.5,
+          "y": 0.1
+        },
+        {
+          "x": 11.5,
+          "y": 0.1
+        },
+        {
+          "x": 11.5,
+          "y": 3.81
+        },
+        {
+          "x": 4.5,
+          "y": 3.81
+        }
+      ]
+    },
+    {
+      "id": "rec-c1-pas",
+      "codigo": "C1-PAS",
+      "nombre": "Pasillo",
+      "nivel": 1,
+      "m2": 12.4,
+      "poligono": [
+        {
+          "x": 0.1,
+          "y": 3.81
+        },
+        {
+          "x": 7.21,
+          "y": 3.81
+        },
+        {
+          "x": 7.21,
+          "y": 5.55
+        },
+        {
+          "x": 0.1,
+          "y": 5.55
+        }
+      ]
+    },
+    {
+      "id": "rec-c1-ofi",
+      "codigo": "C1-OFI",
+      "nombre": "Oficina",
+      "nivel": 1,
+      "m2": 12.6,
+      "poligono": [
+        {
+          "x": 0.1,
+          "y": 5.79
+        },
+        {
+          "x": 3.6,
+          "y": 5.79
+        },
+        {
+          "x": 3.6,
+          "y": 9.5
+        },
+        {
+          "x": 0.1,
+          "y": 9.5
+        }
+      ]
+    },
+    {
+      "id": "rec-c1-ban",
+      "codigo": "C1-BAN",
+      "nombre": "Baño",
+      "nivel": 1,
+      "m2": 12.1,
+      "poligono": [
+        {
+          "x": 3.84,
+          "y": 5.79
+        },
+        {
+          "x": 7.21,
+          "y": 5.79
+        },
+        {
+          "x": 7.21,
+          "y": 9.5
+        },
+        {
+          "x": 3.84,
+          "y": 9.5
+        }
+      ]
+    },
+    {
+      "id": "rec-c1-dor",
+      "codigo": "C1-DOR",
+      "nombre": "Dormitorio",
+      "nivel": 1,
+      "m2": 21.4,
+      "poligono": [
+        {
+          "x": 7.45,
+          "y": 4.05
+        },
+        {
+          "x": 11.5,
+          "y": 4.05
+        },
+        {
+          "x": 11.5,
+          "y": 9.5
+        },
+        {
+          "x": 7.45,
+          "y": 9.5
+        }
+      ]
+    },
+    {
+      "id": "rec-c2-gal",
+      "codigo": "C2-GAL",
+      "nombre": "Galería",
+      "nivel": 2,
+      "m2": 107.2,
+      "poligono": [
+        {
+          "x": 0.1,
+          "y": 0.1
+        },
+        {
+          "x": 11.5,
+          "y": 0.1
+        },
+        {
+          "x": 11.5,
+          "y": 9.5
+        },
+        {
+          "x": 0.1,
+          "y": 9.5
+        }
+      ]
+    }
+  ],
+  "capas": [
+    {
+      "id": "arquitectura",
+      "elementos": [
+        {
+          "id": "arquitectura-1-2",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 0.04,
+              "y": 3.75
+            },
+            {
+              "x": 7.27,
+              "y": 3.75
+            },
+            {
+              "x": 7.27,
+              "y": 3.87
+            },
+            {
+              "x": 0.04,
+              "y": 3.87
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "arquitectura-1-17",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 4.44,
+              "y": 0.04
+            },
+            {
+              "x": 4.56,
+              "y": 0.04
+            },
+            {
+              "x": 4.56,
+              "y": 3.87
+            },
+            {
+              "x": 4.44,
+              "y": 3.87
+            }
+          ],
+          "altura": 2.5
+        }
+      ]
+    },
+    {
+      "id": "estructura",
+      "elementos": [
+        {
+          "id": "estructura-1-1",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 11.6,
+              "y": 0
+            },
+            {
+              "x": 11.6,
+              "y": 0.2
+            },
+            {
+              "x": 0,
+              "y": 0.2
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-1-3",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 7.11,
+              "y": 3.71
+            },
+            {
+              "x": 11.6,
+              "y": 3.71
+            },
+            {
+              "x": 11.6,
+              "y": 3.91
+            },
+            {
+              "x": 7.11,
+              "y": 3.91
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-1-4",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 7.35,
+              "y": 3.95
+            },
+            {
+              "x": 11.6,
+              "y": 3.95
+            },
+            {
+              "x": 11.6,
+              "y": 4.15
+            },
+            {
+              "x": 7.35,
+              "y": 4.15
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-1-5",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 0,
+              "y": 5.45
+            },
+            {
+              "x": 7.31,
+              "y": 5.45
+            },
+            {
+              "x": 7.31,
+              "y": 5.65
+            },
+            {
+              "x": 0,
+              "y": 5.65
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-1-6",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 0,
+              "y": 5.69
+            },
+            {
+              "x": 3.7,
+              "y": 5.69
+            },
+            {
+              "x": 3.7,
+              "y": 5.89
+            },
+            {
+              "x": 0,
+              "y": 5.89
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-1-7",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 3.74,
+              "y": 5.69
+            },
+            {
+              "x": 7.31,
+              "y": 5.69
+            },
+            {
+              "x": 7.31,
+              "y": 5.89
+            },
+            {
+              "x": 3.74,
+              "y": 5.89
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-1-8",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 0,
+              "y": 9.4
+            },
+            {
+              "x": 3.7,
+              "y": 9.4
+            },
+            {
+              "x": 3.7,
+              "y": 9.6
+            },
+            {
+              "x": 0,
+              "y": 9.6
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-1-9",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 3.74,
+              "y": 9.4
+            },
+            {
+              "x": 7.31,
+              "y": 9.4
+            },
+            {
+              "x": 7.31,
+              "y": 9.6
+            },
+            {
+              "x": 3.74,
+              "y": 9.6
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-1-10",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 7.35,
+              "y": 9.4
+            },
+            {
+              "x": 11.6,
+              "y": 9.4
+            },
+            {
+              "x": 11.6,
+              "y": 9.6
+            },
+            {
+              "x": 7.35,
+              "y": 9.6
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-1-11",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0.2,
+              "y": 0
+            },
+            {
+              "x": 0.2,
+              "y": 5.65
+            },
+            {
+              "x": 0,
+              "y": 5.65
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-1-12",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 0,
+              "y": 5.69
+            },
+            {
+              "x": 0.2,
+              "y": 5.69
+            },
+            {
+              "x": 0.2,
+              "y": 9.6
+            },
+            {
+              "x": 0,
+              "y": 9.6
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-1-13",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 11.4,
+              "y": 0
+            },
+            {
+              "x": 11.6,
+              "y": 0
+            },
+            {
+              "x": 11.6,
+              "y": 3.91
+            },
+            {
+              "x": 11.4,
+              "y": 3.91
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-1-14",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 11.4,
+              "y": 3.95
+            },
+            {
+              "x": 11.6,
+              "y": 3.95
+            },
+            {
+              "x": 11.6,
+              "y": 9.6
+            },
+            {
+              "x": 11.4,
+              "y": 9.6
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-1-15",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 3.5,
+              "y": 5.69
+            },
+            {
+              "x": 3.7,
+              "y": 5.69
+            },
+            {
+              "x": 3.7,
+              "y": 9.6
+            },
+            {
+              "x": 3.5,
+              "y": 9.6
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-1-16",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 3.74,
+              "y": 5.69
+            },
+            {
+              "x": 3.94,
+              "y": 5.69
+            },
+            {
+              "x": 3.94,
+              "y": 9.6
+            },
+            {
+              "x": 3.74,
+              "y": 9.6
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-1-18",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 7.11,
+              "y": 3.71
+            },
+            {
+              "x": 7.31,
+              "y": 3.71
+            },
+            {
+              "x": 7.31,
+              "y": 5.65
+            },
+            {
+              "x": 7.11,
+              "y": 5.65
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-1-19",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 7.11,
+              "y": 5.69
+            },
+            {
+              "x": 7.31,
+              "y": 5.69
+            },
+            {
+              "x": 7.31,
+              "y": 9.6
+            },
+            {
+              "x": 7.11,
+              "y": 9.6
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-1-20",
+          "nivel": 1,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 7.35,
+              "y": 3.95
+            },
+            {
+              "x": 7.55,
+              "y": 3.95
+            },
+            {
+              "x": 7.55,
+              "y": 9.6
+            },
+            {
+              "x": 7.35,
+              "y": 9.6
+            }
+          ],
+          "altura": 2.5
+        },
+        {
+          "id": "estructura-2-1",
+          "nivel": 2,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 11.6,
+              "y": 0
+            },
+            {
+              "x": 11.6,
+              "y": 0.2
+            },
+            {
+              "x": 0,
+              "y": 0.2
+            }
+          ],
+          "altura": 3.39
+        },
+        {
+          "id": "estructura-2-2",
+          "nivel": 2,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 0,
+              "y": 9.4
+            },
+            {
+              "x": 11.6,
+              "y": 9.4
+            },
+            {
+              "x": 11.6,
+              "y": 9.6
+            },
+            {
+              "x": 0,
+              "y": 9.6
+            }
+          ],
+          "altura": 3.39
+        },
+        {
+          "id": "estructura-2-3",
+          "nivel": 2,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0.2,
+              "y": 0
+            },
+            {
+              "x": 0.2,
+              "y": 9.6
+            },
+            {
+              "x": 0,
+              "y": 9.6
+            }
+          ],
+          "altura": 3.39
+        },
+        {
+          "id": "estructura-2-4",
+          "nivel": 2,
+          "base": 0,
+          "forma": "poligono",
+          "puntos": [
+            {
+              "x": 11.4,
+              "y": 0
+            },
+            {
+              "x": 11.6,
+              "y": 0
+            },
+            {
+              "x": 11.6,
+              "y": 9.6
+            },
+            {
+              "x": 11.4,
+              "y": 9.6
+            }
+          ],
+          "altura": 3.39
+        }
+      ]
+    },
+    {
+      "id": "electrica",
+      "elementos": []
+    },
+    {
+      "id": "sanitaria",
+      "elementos": []
+    },
+    {
+      "id": "clima",
+      "elementos": []
+    }
+  ],
+  "validado": false,
+  "creado_en": "2026-12-19T03:00:00.000Z"
+}

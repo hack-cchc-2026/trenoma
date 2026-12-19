@@ -1,21 +1,15 @@
 import "server-only";
-import type { Registro, Token } from "@trenoma/contracts";
-import * as ejemplos from "@trenoma/contracts/ejemplos";
+import type { Token } from "@trenoma/contracts";
 import type { RegistroVista } from "@trenoma/ui";
 import { urlAgente } from "@/lib/chat/agente";
 import { fechaChile } from "@/lib/chat/ejemplo";
 import { jwtSesion } from "@/lib/chat/sesion-api";
+import { guardarPausa, memoriaEjemplo } from "@/lib/ejemplo/memoria";
 import { modoEjemplo } from "@/lib/entorno";
 import { obraActual } from "@/lib/obra";
 import { enviarPausa, ErrorRegistro, pedirAgente, pedirRegistro } from "./api.ts";
 import { masNuevoPrimero } from "./cuando.ts";
 import { vistaDeRegistro } from "./vista.ts";
-
-// Modo de ejemplo: el estado del agente y lo que se agrega viven en memoria y se pierden al reiniciar.
-const memoria = ((globalThis as { __registroEjemplo?: { activo: boolean; agregado: Registro[] } }).__registroEjemplo ??= {
-  activo: true,
-  agregado: [],
-});
 
 export interface Bitacora {
   items: RegistroVista[];
@@ -33,7 +27,8 @@ const conError = (error: string): Bitacora => ({ items: [], activo: null, obraId
 export async function bitacoraDePantalla(token: Token, obraPedida?: string | string[]): Promise<Bitacora> {
   const ahora = new Date();
   if (modoEjemplo()) {
-    const registro = [...memoria.agregado, ...ejemplos.registro].filter((r) => r.empresa_id === token.empresa_id);
+    const memoria = memoriaEjemplo();
+    const registro = memoria.registro.filter((r) => r.empresa_id === token.empresa_id);
     return {
       items: masNuevoPrimero(registro).map((r) => vistaDeRegistro(r, ahora)),
       activo: memoria.activo,
@@ -67,20 +62,7 @@ export async function bitacoraDePantalla(token: Token, obraPedida?: string | str
 /** Pausa o reanuda. Quien llama ya revisó la sesión y el rol. Lanza ErrorRegistro si no se puede. */
 export async function cambiarAgente(token: Token, activo: boolean, obraPedida?: string, motivo?: string): Promise<boolean> {
   if (modoEjemplo()) {
-    if (memoria.activo === activo) return activo;
-    memoria.activo = activo;
-    const { obra } = ejemplos;
-    memoria.agregado.unshift({
-      id: `reg-ejemplo-${Date.now()}`,
-      empresa_id: token.empresa_id,
-      obra_id: obra.id,
-      hallazgo_id: null,
-      quien: { tipo: "persona", id: token.sub, nombre: token.nombre, rol: token.rol },
-      accion: activo ? "reanudar_agente" : "pausar_agente",
-      que: activo ? "reanudó el agente" : "pausó el agente",
-      cuando: fechaChile(new Date()),
-      por_que: motivo?.trim() || null,
-    });
+    guardarPausa(memoriaEjemplo(), activo, token, fechaChile(new Date()), motivo);
     return activo;
   }
   const base = urlAgente();

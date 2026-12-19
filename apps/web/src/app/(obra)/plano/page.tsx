@@ -1,6 +1,7 @@
 import { cn } from "@trenoma/ui";
 import Link from "next/link";
 import { PlanoConLista } from "@/components/plano";
+import { Refrescar } from "@/components/refrescar";
 import { planosEjemplo } from "@/ejemplos/planos";
 import { exigirSeccion } from "@/lib/sesion";
 import { planoDePantalla } from "@/lib/plano/servidor";
@@ -33,6 +34,8 @@ export default async function PlanoObra({ searchParams }: { searchParams: Promis
           </nav>
         )}
       </div>
+      {/* Lo que reporta el capataz aparece solo. */}
+      <Refrescar />
       <PlanoConLista key={plano.id} plano={plano} hallazgos={hallazgos} aviso={aviso} />
     </div>
   );

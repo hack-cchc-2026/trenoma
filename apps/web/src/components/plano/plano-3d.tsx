@@ -5,7 +5,7 @@
  * con three.js. Recibe del visor el mismo piso, capas, hallazgos y selección que el 2D.
  * Se carga solo en el navegador (ver `visor-plano-obra.tsx`): three.js no corre en el servidor.
  */
-import type { Hallazgo, Prioridad, Punto } from "@trenoma/contracts";
+import type { Hallazgo, Prioridad, Punto, Recinto } from "@trenoma/contracts";
 import { PRIORIDAD } from "@trenoma/ui";
 import { capa as color, neutro, plano as azul, semaforo } from "@trenoma/ui/tokens";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
@@ -23,19 +23,22 @@ import {
   type Linea,
   type Solido,
 } from "../../lib/plano/escena3d.ts";
-import { hallazgosDelNivel, semaforoPorRecinto } from "../../lib/plano/geometria.ts";
+import { cajaDe, centroide, hallazgosDelNivel, semaforoPorRecinto } from "../../lib/plano/geometria.ts";
 import type { EstadoVisor } from "./visor-plano.tsx";
 
 /** Un toque que mueve el dedo más que esto es un giro de cámara, no una selección. */
 const ARRASTRE_PX = 6;
 
-export function Plano3D({ plano, nivel, capas, hallazgos, seleccionado, onSeleccionar }: EstadoVisor) {
+export function Plano3D({ plano, nivel, capas, conAbajo, hallazgos, seleccionado, onSeleccionar }: EstadoVisor) {
   const { marcadores } = useMemo(() => hallazgosDelNivel(plano, hallazgos, nivel), [plano, hallazgos, nivel]);
   const semaforoZonas = useMemo(() => semaforoPorRecinto(marcadores), [marcadores]);
   const escena = useMemo(
-    () => escenaDelNivel(plano, nivel, capas, marcadores, semaforoZonas),
-    [plano, nivel, capas, marcadores, semaforoZonas],
+    () => escenaDelNivel(plano, nivel, capas, marcadores, semaforoZonas, conAbajo),
+    [plano, nivel, capas, marcadores, semaforoZonas, conAbajo],
   );
+  // Con pisos abajo, la losa del piso elegido se ve a través: así se ven las piezas de abajo.
+  const opacidadLosa = escena.abajo.length > 0 ? 0.55 : 1;
+  const fondo = Math.min(0, ...escena.abajo.map((a) => a.desnivel));
   const centro = useMemo(() => centroPlano(plano), [plano]);
   // La cámara parte encuadrando el plano; al cambiar de piso no se mueve.
   const [camara] = useState(() => encuadre(plano, escena.alturaNivel));
@@ -80,12 +83,27 @@ export function Plano3D({ plano, nivel, capas, hallazgos, seleccionado, onSelecc
 
         <gridHelper
           args={[Math.ceil(Math.max(plano.ancho, plano.largo) + 6), Math.ceil(Math.max(plano.ancho, plano.largo) + 6), color.cuadricula, color.cuadricula]}
-          position={[0, -0.005, 0]}
+          position={[0, fondo - 0.005, 0]}
         />
+
+        {escena.abajo.map((piso) => (
+          <group key={piso.numero} position-y={piso.desnivel}>
+            {piso.recintos.map((r) => (
+              <group key={r.id}>
+                <Prisma contorno={r.poligono} centro={centro} base={0} altura={GROSOR_LOSA} color={color.recinto} bordes={0.25} />
+                <Rotulo recinto={r} centro={centro} tenue />
+              </group>
+            ))}
+            {piso.solidos.map((s) => (
+              <Muro key={s.id} solido={s} centro={centro} />
+            ))}
+          </group>
+        ))}
 
         {escena.zonas.map((z) => (
           <group key={z.recinto.id}>
-            <Prisma contorno={z.recinto.poligono} centro={centro} base={0} altura={GROSOR_LOSA} color={z.colorLosa} bordes={0.35} />
+            <Prisma contorno={z.recinto.poligono} centro={centro} base={0} altura={GROSOR_LOSA} color={z.colorLosa} opacidad={opacidadLosa} bordes={0.35} />
+            <Rotulo recinto={z.recinto} centro={centro} />
             {z.volumen && (
               <Prisma
                 contorno={z.recinto.poligono}
@@ -238,6 +256,50 @@ function Cañeria({ linea, centro }: { linea: Linea; centro: Punto }) {
   return (
     <mesh geometry={geometria}>
       <meshStandardMaterial color={linea.color} roughness={0.6} />
+    </mesh>
+  );
+}
+
+/**
+ * Nombre y código de un recinto, impresos sobre su losa como en un plano de papel.
+ * `tenue`: piso de abajo, en gris. El texto usa la fuente del tema (ya cargada por la página).
+ */
+function Rotulo({ recinto: r, centro, tenue = false }: { recinto: Recinto; centro: Punto; tenue?: boolean }) {
+  const nombre = r.nombre.split(" · ").at(-1) ?? r.nombre;
+  const caja = cajaDe(r.poligono);
+  const c = centroide(r.poligono);
+  const { textura, ancho, alto } = useMemo(() => {
+    const lienzo = document.createElement("canvas");
+    const px = 64;
+    const ctx = lienzo.getContext("2d")!;
+    const fuenteNombre = `600 ${px}px "Inter Variable", Inter, sans-serif`;
+    const fuenteCodigo = `500 ${px * 0.6}px "JetBrains Mono Variable", "JetBrains Mono", monospace`;
+    ctx.font = fuenteNombre;
+    const anchoNombre = ctx.measureText(nombre).width;
+    ctx.font = fuenteCodigo;
+    const anchoTexto = Math.max(anchoNombre, ctx.measureText(r.codigo).width);
+    lienzo.width = Math.ceil(anchoTexto + px * 0.5);
+    lienzo.height = Math.ceil(px * 1.9);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = neutro.tinta;
+    ctx.font = fuenteNombre;
+    ctx.fillText(nombre, lienzo.width / 2, px * 0.6);
+    ctx.fillStyle = neutro.tintaSuave;
+    ctx.font = fuenteCodigo;
+    ctx.fillText(r.codigo, lienzo.width / 2, px * 1.45);
+    const t = new THREE.CanvasTexture(lienzo);
+    t.anisotropy = 4;
+    // Que quepa en el recinto: a lo más 80 % del ancho y 45 % del largo. Los de abajo, más chicos.
+    const proporcion = lienzo.height / lienzo.width;
+    const anchoM = Math.min(caja.ancho * 0.8, (caja.alto * 0.45) / proporcion, tenue ? 1.7 : 1.9);
+    return { textura: t, ancho: anchoM, alto: anchoM * proporcion };
+  }, [nombre, r.codigo, caja.ancho, caja.alto, tenue]);
+  useEffect(() => () => textura.dispose(), [textura]);
+  return (
+    <mesh position={aTres(c, GROSOR_LOSA + 0.012, centro)} rotation-x={-Math.PI / 2} renderOrder={1}>
+      <planeGeometry args={[ancho, alto]} />
+      <meshBasicMaterial map={textura} transparent opacity={tenue ? 0.7 : 1} depthWrite={false} />
     </mesh>
   );
 }

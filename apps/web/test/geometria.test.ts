@@ -17,7 +17,7 @@ import {
 } from "../src/lib/plano/geometria.ts";
 
 test("los planos de ejemplo cumplen el contrato y traen recintos en cada piso", () => {
-  assert.equal(planosEjemplo.length, 3);
+  assert.equal(planosEjemplo.length, 4);
   for (const { plano: p } of planosEjemplo) {
     for (const n of p.niveles) assert.ok(p.recintos.some((r) => r.nivel === n.numero), `${p.id} sin recintos en ${n.nombre}`);
   }

@@ -12,6 +12,8 @@ docker compose -f infra/docker-compose.yml up --build
 ```
 
 - App: <http://localhost:8080> · Salud de nginx: <http://localhost:8080/salud>
+- **Sin llaves:** con `MODO_EJEMPLO=1` en el `.env` y `SUPABASE_PUBLISHABLE_KEY` vacía, se entra eligiendo un
+  rol, con datos ficticios. El agente se reinicia en bucle sin sus llaves; en este modo la app no lo usa.
 - Con Postgres local en vez de Supabase (sin internet, o para probar RLS):
   `docker compose -f infra/docker-compose.yml --profile local up --build`.
   Queda en `localhost:54322` (usuario `postgres`, clave `moduar-local`).
