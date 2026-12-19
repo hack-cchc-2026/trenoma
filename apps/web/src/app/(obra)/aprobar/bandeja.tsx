@@ -10,6 +10,7 @@ import { OtrosCandidatos, PorAprobar } from "@/components/agente/encargo";
 import { Avisos, NoSePudo } from "@/components/aprobar/avisos";
 import { SIN_CONFIRMAR } from "@/lib/agente/api";
 import { vistaDeHallazgo } from "@/lib/chat/vista";
+import { urlPlano } from "@/lib/enlaces";
 import { SIN_RESPUESTA } from "@/lib/hallazgos/decidir";
 import type { Propuesta } from "@/lib/hallazgos/propuestas";
 import type { CuadrillaOpcion } from "@/lib/hallazgos/servidor";
@@ -96,7 +97,8 @@ export function BandejaAprobar({ propuestas, reemplazos, cuadrillas, obraId, avi
     enviarEncargo(encargo.id, { accion: "aprobar" }, `Aprobaste ${h.codigo}: ${trabajador.nombre}, ${h.asignacion_propuesta!.cuadrilla.nombre}. El agente le avisa.`);
   }
 
-  const verPlano = () => router.push(obraId ? `/plano?${new URLSearchParams({ obra: obraId })}` : "/plano");
+  /** Con una propuesta abierta, el plano la muestra elegida: su piso, su capa y su color. */
+  const verPlano = () => router.push(urlPlano(obraId, actual?.id));
 
   if (error) return <NoSePudo error={error} />;
 

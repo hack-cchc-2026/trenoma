@@ -6,6 +6,7 @@ import { CheckCheck, HardHat, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { decidir, type Resultado } from "@/app/(obra)/aprobar/acciones";
+import { urlAprobar } from "@/lib/enlaces";
 
 /** Qué hay que hacer y quién lo hace. Si falta que la jefa decida, se ve como propuesta del agente. */
 export function SolucionHallazgo({ hallazgo: h }: { hallazgo: Hallazgo }) {
@@ -53,7 +54,7 @@ export function AccionesJefa({ hallazgo: h, obraId }: { hallazgo: Hallazgo; obra
       <Button
         variant="secondary"
         className="mt-3 w-full"
-        onClick={() => router.push(obraId ? `/aprobar?obra=${encodeURIComponent(obraId)}` : "/aprobar")}
+        onClick={() => router.push(urlAprobar(obraId, h.id))}
       >
         Revisar en Aprobar
       </Button>

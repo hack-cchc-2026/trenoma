@@ -11,11 +11,11 @@ import { exigirSeccion } from "@/lib/sesion";
 import { planoDePantalla } from "@/lib/plano/servidor";
 
 /** 1.2, 1.7 y 2.3: visor 2D y 3D con capas y semáforo, y la lista priorizada del día. */
-export default async function PlanoObra({ searchParams }: { searchParams: Promise<{ obra?: string; ejemplo?: string }> }) {
+export default async function PlanoObra({ searchParams }: { searchParams: Promise<{ obra?: string; ejemplo?: string; ver?: string }> }) {
   const token = await exigirSeccion("/plano");
   const falta = await faltaObra(token);
   if (falta) return <SinObra seccion="Plano de la obra" falta={falta} />;
-  const { obra, ejemplo } = await searchParams;
+  const { obra, ejemplo, ver } = await searchParams;
   const { plano, hallazgos, aviso, ejemplo: elegido, conDecisiones, obraId } = await planoDePantalla({ obraId: obra, ejemplo });
 
   return (
@@ -66,6 +66,7 @@ export default async function PlanoObra({ searchParams }: { searchParams: Promis
         aviso={aviso}
         marco={elegido ? marcoEjemplos : undefined}
         obraId={obraId}
+        inicial={typeof ver === "string" ? ver : null}
         puedeDecidir={conDecisiones && API.decidir.roles.includes(token.rol)}
       />
     </div>

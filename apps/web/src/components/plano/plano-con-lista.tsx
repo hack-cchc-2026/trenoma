@@ -17,14 +17,17 @@ export function PlanoConLista({
   className,
   puedeDecidir = false,
   obraId = null,
+  inicial = null,
   ...visor
 }: Omit<VisorPlanoProps, "vista3d" | "seleccionado" | "onSeleccionarHallazgo" | "detalle"> & {
   /** La jefa de obra cierra trabajos terminados y va a aprobar propuestas desde el detalle. */
   puedeDecidir?: boolean;
   /** Obra que se está viendo, para abrirla en Aprobar. null en modo de ejemplo. */
   obraId?: string | null;
+  /** Hallazgo elegido al entrar (`/plano?ver=`), por ejemplo desde «Ver en plano» de Aprobar. */
+  inicial?: string | null;
 }) {
-  const [seleccionado, setSeleccionado] = useState<string | null>(null);
+  const [seleccionado, setSeleccionado] = useState<string | null>(() => (inicial && visor.hallazgos?.some((h) => h.id === inicial) ? inicial : null));
   const lienzo = useRef<HTMLDivElement>(null);
   const abajo = useRef<HTMLElement>(null);
   const elegido = visor.hallazgos?.find((h) => h.id === seleccionado);
