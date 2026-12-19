@@ -30,13 +30,14 @@ export interface PlanoPantalla {
 export const planosEditadosEjemplo = (): Map<string, Plano> =>
   ((globalThis as { __planosEditadosModuar?: Map<string, Plano> }).__planosEditadosModuar ??= new Map());
 
-export async function planoDePantalla({ obraId, ejemplo }: { obraId?: string; ejemplo?: string }): Promise<PlanoPantalla> {
+export async function planoDePantalla({ obraId, ejemplo, empresaId }: { obraId?: string; ejemplo?: string; empresaId?: string }): Promise<PlanoPantalla> {
   const elegido = planosEjemplo.find((p) => p.id === ejemplo) ?? planosEjemplo[0]!;
   if (modoEjemplo()) {
     // Los Aromos es la obra del modo de ejemplo: muestra lo reportado y decidido en la app. Los otros, sus datos fijos.
     const viva = elegido.id === "aromos";
     const editado = planosEditadosEjemplo().get(elegido.id);
-    const hallazgos = viva ? [...memoriaEjemplo().hallazgos.values()] : elegido.hallazgos;
+    // Igual que Aprobar: solo los hallazgos de la empresa de la sesión.
+    const hallazgos = viva ? [...memoriaEjemplo().hallazgos.values()].filter((h) => !empresaId || h.empresa_id === empresaId) : elegido.hallazgos;
     return { plano: editado ?? elegido.plano, hallazgos, aviso: "Plano de ejemplo con datos ficticios.", ejemplo: elegido.id, conDecisiones: viva, obraId: null };
   }
 

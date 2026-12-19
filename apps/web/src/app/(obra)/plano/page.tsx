@@ -16,7 +16,7 @@ export default async function PlanoObra({ searchParams }: { searchParams: Promis
   const falta = await faltaObra(token);
   if (falta) return <SinObra seccion="Plano de la obra" falta={falta} />;
   const { obra, ejemplo, ver } = await searchParams;
-  const { plano, hallazgos, aviso, ejemplo: elegido, conDecisiones, obraId } = await planoDePantalla({ obraId: obra, ejemplo });
+  const { plano, hallazgos, aviso, ejemplo: elegido, conDecisiones, obraId } = await planoDePantalla({ obraId: obra, ejemplo, empresaId: token.empresa_id });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 sm:p-4">
