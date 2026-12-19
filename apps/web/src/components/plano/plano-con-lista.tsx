@@ -1,8 +1,9 @@
 "use client";
 
 import type { Hallazgo } from "@trenoma/contracts";
-import { cn } from "@trenoma/ui";
+import { Button, cn } from "@trenoma/ui";
 import { useRef, useState } from "react";
+import { AccionesJefa, SolucionHallazgo } from "./detalle-hallazgo.tsx";
 import { ListaDia } from "./lista-dia.tsx";
 import { VisorPlanoObra } from "./visor-plano-obra.tsx";
 import type { VisorPlanoProps } from "./visor-plano.tsx";
@@ -12,9 +13,27 @@ import type { VisorPlanoProps } from "./visor-plano.tsx";
  * Tocar un hallazgo de la lista lo ubica en el plano; tocarlo en el plano lo marca en la lista.
  * En el celular la lista va debajo y el plano sube a la vista al elegir uno.
  */
-export function PlanoConLista({ className, ...visor }: Omit<VisorPlanoProps, "vista3d" | "seleccionado" | "onSeleccionarHallazgo">) {
+export function PlanoConLista({
+  className,
+  puedeDecidir = false,
+  obraId = null,
+  ...visor
+}: Omit<VisorPlanoProps, "vista3d" | "seleccionado" | "onSeleccionarHallazgo" | "detalle"> & {
+  /** La jefa de obra cierra trabajos terminados y va a aprobar propuestas desde el detalle. */
+  puedeDecidir?: boolean;
+  /** Obra que se está viendo, para abrirla en Aprobar. null en modo de ejemplo. */
+  obraId?: string | null;
+}) {
   const [seleccionado, setSeleccionado] = useState<string | null>(null);
   const lienzo = useRef<HTMLDivElement>(null);
+  const abajo = useRef<HTMLElement>(null);
+  const elegido = visor.hallazgos?.find((h) => h.id === seleccionado);
+  const detalle = (h: Hallazgo) => (
+    <>
+      <SolucionHallazgo hallazgo={h} />
+      {puedeDecidir && <AccionesJefa key={h.id} hallazgo={h} obraId={obraId} />}
+    </>
+  );
 
   const verEnPlano = (h: Hallazgo) => {
     setSeleccionado(h.id);
@@ -28,8 +47,28 @@ export function PlanoConLista({ className, ...visor }: Omit<VisorPlanoProps, "vi
           {...visor}
           seleccionado={seleccionado}
           onSeleccionarHallazgo={(h) => setSeleccionado(h?.id ?? null)}
+          detalle={(h) => (
+            <>
+              <div className="hidden sm:block">{detalle(h)}</div>
+              {/* En el celular la solución va debajo: dentro de la ficha taparía el plano. */}
+              <Button
+                variant="secondary"
+                className="mt-3 w-full sm:hidden"
+                onClick={() => abajo.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
+              >
+                Ver solución
+              </Button>
+            </>
+          )}
           className="min-h-[560px] flex-1"
         />
+        {elegido && (
+          <section ref={abajo} aria-label={`Solución de ${elegido.codigo}`} className="mt-3 rounded-lg border border-border bg-card p-3 sm:hidden">
+            <p className="dato text-xs text-muted-foreground">{elegido.codigo}</p>
+            <h2 className="text-lg leading-tight">{elegido.tipo}</h2>
+            {detalle(elegido)}
+          </section>
+        )}
       </div>
       <ListaDia
         hallazgos={visor.hallazgos ?? []}

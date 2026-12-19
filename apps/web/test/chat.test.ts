@@ -45,7 +45,7 @@ test("ubica por depto o pasillo aunque falte la letra del recinto, y avisa si no
 
 test("cada palabra clave lleva a su tipo, prioridad y una cuadrilla de la especialidad", () => {
   const casos: [string, string, string][] = [
-    ["falta baranda en la losa", "Falta protección de borde", "rojo"],
+    ["falta baranda en la losa", "Falta baranda", "rojo"],
     ["chispea el tablero", "Instalación eléctrica", "amarillo"],
     ["la ventana no tiene sello", "Sello de ventana", "amarillo"],
     ["fisura en el muro", "Detalle de terminación", "verde"],

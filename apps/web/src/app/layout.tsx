@@ -5,6 +5,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "MODUAR",
   description: "Reporta desde terreno, aprueba con el plano a la vista.",
+  appleWebApp: { capable: true, title: "MODUAR" },
+  icons: { icon: "/icono/192", apple: "/icono/180" },
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
