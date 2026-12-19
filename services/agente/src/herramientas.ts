@@ -82,7 +82,13 @@ export function crearHerramientas(
              where empresa_id = $1 and obra_id = $2 and ($3::text is null or especialidad::text = $3) order by codigo`,
             [...ids, especialidad],
           );
-          return recortar("partidas", filas.filter((p) => calza(texto, `${p.codigo} ${p.nombre}`)));
+          const calzan = filas.filter((p) => calza(texto, `${p.codigo} ${p.nombre}`));
+          // Los nombres del presupuesto no son los de terreno ("baranda" es "Protecciones colectivas"):
+          // si ninguna calza, se muestran las de la especialidad para que el modelo elija.
+          if (calzan.length === 0 && texto.trim() !== "" && filas.length > 0) {
+            return { ...recortar("partidas", filas), aviso: `Ninguna partida tiene las palabras "${texto}". Estas son ${especialidad === null ? "todas" : `las de ${especialidad}`}: elige la que corresponde al trabajo o deja null.` };
+          }
+          return recortar("partidas", calzan);
         }),
     }),
 
@@ -157,6 +163,24 @@ export function crearHerramientas(
           p.codigo_partida === null && !vioResultado(messages, "buscar_partidas") && "buscar_partidas",
         ].filter(Boolean);
         if (falta.length) throw new ErrorHerramienta(`Usa primero ${falta.join(" y ")}, espera el resultado y después guarda el hallazgo`);
+
+        // Si la última búsqueda encontró uno solo, dejarlo en null es un descuido del modelo, no una decisión (#5).
+        const unico = (herramienta: string, lista: string) => {
+          const codigos = ultimosCodigos(messages, herramienta, lista);
+          return codigos?.length === 1 ? codigos[0] : null;
+        };
+        const sinUsar = [
+          p.codigo_recinto === null && unico("buscar_recintos", "recintos"),
+          p.codigo_partida === null && unico("buscar_partidas", "partidas"),
+        ];
+        if (sinUsar.some(Boolean)) {
+          const [recinto, partida] = sinUsar;
+          throw new ErrorHerramienta(
+            [recinto && `buscar_recintos encontró solo ${recinto}: ponlo en codigo_recinto`, partida && `buscar_partidas encontró solo ${partida}: ponla en codigo_partida`]
+              .filter(Boolean)
+              .join(". ") + ". Si no corresponde, busca de nuevo con otras palabras y después guarda.",
+          );
+        }
 
         if (propuestas >= MAX_PROPUESTAS) throw new ErrorHerramienta(`Máximo ${MAX_PROPUESTAS} hallazgos por mensaje`);
         propuestas++; // Antes de esperar a la base, porque el modelo puede llamar varias veces a la vez.
@@ -277,6 +301,19 @@ const vioResultado = (mensajes: ModelMessage[], herramienta: string): boolean =>
       m.role === "tool" &&
       m.content.some((c) => c.type === "tool-result" && c.toolName === herramienta && !c.output.type.startsWith("error")),
   );
+
+/** Códigos que devolvió la última llamada a esa búsqueda en este mensaje, o null si no hubo. */
+function ultimosCodigos(mensajes: ModelMessage[], herramienta: string, lista: string): string[] | null {
+  for (const m of [...mensajes].reverse()) {
+    if (m.role !== "tool") continue;
+    for (const c of [...m.content].reverse()) {
+      if (c.type !== "tool-result" || c.toolName !== herramienta || c.output.type !== "json") continue;
+      const filas = (c.output.value as Record<string, unknown> | null)?.[lista];
+      return Array.isArray(filas) ? filas.map((f) => String((f as { codigo: unknown }).codigo)) : null;
+    }
+  }
+  return null;
+}
 
 const normalizar = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
 
