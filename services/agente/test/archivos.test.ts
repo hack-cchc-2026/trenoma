@@ -142,6 +142,10 @@ test("el chat encuentra archivos con los permisos de quien pregunta", async () =
   const r = await usar({ trabajador: "reyes", texto: "contrato" });
   assert.deepEqual(r.archivos.map((a: { nombre: string; carpeta: string }) => [a.nombre, a.carpeta]), [["Contrato firmado.pdf", "Trabajadores › J. Reyes"]]);
   assert.match((await usar({ texto: "contrato firmado" }, andes)).aviso, /no digas que no existe/);
+  // A la jefa no se le dice que la jefa se lo comparta.
+  const jefaSinNada = (await usar({ texto: "licencia de grúa" })).aviso;
+  assert.match(jefaSinNada, /subir en DB/);
+  assert.doesNotMatch(jefaSinNada, /compart/);
   assert.equal((await usar({ texto: "H-001", carpeta: "documentos" }, andes)).archivos[0].nombre, "Propuesta H-001 · Filtración");
   assert.equal((await usar({ texto: "torre", carpeta: "planos" }, jefa, base, async () => [cad(jefa, "torre.dwg")])).total, 1);
   // Aunque la base no filtrara, la consulta solo pide los de la empresa del token.

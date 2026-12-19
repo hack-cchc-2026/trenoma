@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import type { Rol, Token } from "@trenoma/contracts";
 import { ErrorSesion } from "@trenoma/login";
-import { simulateReadableStream } from "ai";
+import { APICallError, simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { crearApp } from "../src/app.ts";
 import { claims, claimsAgente, ZONA_HORARIA, type Alcance, type Base, type Consultar } from "../src/base.ts";
@@ -91,6 +91,18 @@ export function modeloPegado(...pasos: Paso[]) {
       n++ < pasos.length
         ? antes.doStream(opciones)
         : new Promise((_, rechazar) => opciones.abortSignal?.addEventListener("abort", () => rechazar(opciones.abortSignal!.reason))),
+  });
+}
+
+/** Modelo que responde estos pasos y después devuelve 429, como el plan gratuito de Gemini al pasar las 15 llamadas por minuto. */
+export function modeloLimitado(...pasos: Paso[]) {
+  const antes = modeloCon(...pasos);
+  let n = 0;
+  return new MockLanguageModelV4({
+    doStream: async (opciones) => {
+      if (n++ < pasos.length) return antes.doStream(opciones);
+      throw new APICallError({ message: "Too Many Requests", url: "https://modelo.example", requestBodyValues: {}, statusCode: 429, isRetryable: false });
+    },
   });
 }
 

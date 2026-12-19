@@ -6,7 +6,7 @@ import { MAX_PASOS } from "../src/agente.ts";
 import type { Alcance, Base } from "../src/base.ts";
 import { crearHerramientas } from "../src/herramientas.ts";
 import { INSTRUCCIONES } from "../src/instrucciones.ts";
-import { andes, biobio, bodeguero, chatear, crearBase, dice, modeloCon, modeloPegado } from "./apoyo.ts";
+import { andes, biobio, bodeguero, chatear, crearBase, dice, modeloCon, modeloLimitado, modeloPegado } from "./apoyo.ts";
 
 const { pg, base, sinRls } = await crearBase();
 
@@ -398,6 +398,19 @@ test("si se acaba el tiempo después de guardar, el chat dice que la propuesta q
   assert.equal((await hallazgos()).length, 1);
   assert.match(textoDelChat(r.texto), /propuesta lista/);
   assert.doesNotMatch(textoDelChat(r.texto), /ntenta de nuevo/);
+});
+
+test("si el proveedor corta por límite de llamadas, el chat lo dice como respuesta y no como falla", async () => {
+  // El chat y WhatsApp no muestran el texto de los errores: tiene que llegar como texto.
+  const r = await chatear(base, modeloLimitado(), andes, [dice("¿Qué planos hay?")]);
+  assert.match(textoDelChat(r.texto), /límite de uso\. Espera un minuto/);
+  assert.doesNotMatch(r.texto, /"type":"error"/);
+  // También si alcanzó a buscar antes del corte.
+  const a_medias = await chatear(base, modeloLimitado([{ herramienta: "buscar_recintos", entrada: { texto: "baño 204" } }]), andes, [dice("Filtración en el 204")]);
+  assert.match(textoDelChat(a_medias.texto), /límite de uso/);
+  // Y si ya guardó, dice que quedó.
+  const guardado = await chatear(base, modeloLimitado(proponer()), andes, [dice("Hay filtración en el baño del 204")]);
+  assert.match(textoDelChat(guardado.texto), /propuesta lista/);
 });
 
 test("en una obra sin datos cargados, las búsquedas le dicen al modelo que no insista", async () => {

@@ -35,6 +35,8 @@ export async function queSigue(q: Consultar, ids: string[], prioridad: Prioridad
     : "Ahora el agente le asigna el trabajo a la persona más indicada y le avisa por WhatsApp, sin esperar a la jefa de obra. Puede no ser la misma que se propuso";
 }
 
+const NO_LE_LLEGO = "todavía no sabe: el WhatsApp no le llegó. Hay que avisarle en persona";
+
 const EN_QUE: Record<FilaPersona["estado"], string> = { en_fila: "en su lista", enviado: "se le pidió y no ha respondido", aceptado: "lo está haciendo" };
 
 /** La lista de cada persona, en el orden en que le toca, y lo que está detenido. `calza` filtra por persona o código. */
@@ -57,18 +59,21 @@ export async function verTrabajos(q: Consultar, { token, obra_id }: Alcance, cal
   const aviso = (p: FilaPersona) => {
     const t = avisos.get(p.trabajador_id);
     if (!t?.con_celular) return "no tiene celular cargado: hay que avisarle en persona";
-    if (t.estado === "sin_whatsapp" || t.estado === "fallido") return "no le llegó el último mensaje: hay que avisarle en persona";
+    if (t.estado === "sin_whatsapp" || t.estado === "fallido") return NO_LE_LLEGO;
     if (t.estado === "pendiente") return "el mensaje está por salir";
     return t.estado === "enviado" ? "se le mandó por WhatsApp" : "todavía no se le escribe";
   };
   const personas = [...filas.values()]
-    .map((fila) => ({
+    .map((fila) => ({ fila, dicho: aviso(fila[0]!) }))
+    .map(({ fila, dicho }) => ({
       nombre: fila[0]!.nombre,
       en_obra: fila[0]!.en_obra,
-      aviso: aviso(fila[0]!),
+      aviso: dicho,
       lista: fila.map((e, i) => ({
         orden: i + 1, codigo: e.codigo, tipo: e.tipo, lugar: e.lugar, prioridad: e.prioridad,
-        que: e.tipo_encargo === "proteger" ? "proteger la zona" : "reparar", estado: EN_QUE[e.estado], vence_en: e.vence_en,
+        que: e.tipo_encargo === "proteger" ? "proteger la zona" : "reparar",
+        // Sin esto decía a la vez que se le pidió y que no le llegó.
+        estado: e.estado === "enviado" && dicho === NO_LE_LLEGO ? "falta avisarle" : EN_QUE[e.estado], vence_en: e.vence_en,
       })),
     }))
     .filter((p) => calza(`${p.nombre} ${p.lista.map((e) => e.codigo).join(" ")}`))
@@ -154,7 +159,14 @@ export async function avisarTrabajos(motor: Motor, base: Base, alcance: Alcance,
        where p.empresa_id = $1 and p.obra_id = $2 and p.cuando >= $3::timestamptz and ($4::text is null or h.codigo = $4) order by p.cuando limit 20`,
       [...ids, antes, codigo],
     );
+    // El paso se anota antes de mandar: si el mensaje no salió, el agente no puede contar que avisó.
+    const sinLlegar = await q<{ nombre: string }>(
+      `select distinct t.nombre from public.mensaje_agente m join public.trabajador t on t.id = m.trabajador_id and t.empresa_id = m.empresa_id
+       where m.empresa_id = $1 and m.obra_id = $2 and m.direccion = 'sale' and m.creado_en >= $3::timestamptz and m.estado in ('sin_whatsapp', 'fallido') order by 1`,
+      [...ids, antes],
+    );
     return {
+      ...(sinLlegar.length > 0 && { no_le_llego: `${sinLlegar.map((t) => t.nombre).join(", ")}: se intentó, pero el WhatsApp no salió. No digas que se le avisó. Hay que avisarle en persona` }),
       hizo_ahora: hizo.length > 0 ? hizo : "Nada nuevo: lo que se podía asignar y avisar ya estaba hecho",
       ...(detalle !== null && { detalle }),
       ...(await verTrabajos(q, alcance, codigo === null ? undefined : (texto) => texto.split(" ").includes(codigo))),

@@ -1,4 +1,4 @@
-import { streamText, type LanguageModel, type ModelMessage, type ToolSet } from "ai";
+import { APICallError, RetryError, streamText, type LanguageModel, type ModelMessage, type ToolSet } from "ai";
 import { INSTRUCCIONES } from "./instrucciones.ts";
 
 /** Lo que se le pide al modelo cuando terminó sin escribir. Lo agrega el código, no la persona. */
@@ -15,6 +15,16 @@ export const AVISO_SIN_TEXTO = {
 /** Cuando el modelo no contestó dentro del tiempo máximo. Sin esto, el chat quedaba en blanco. */
 export const AVISO_SIN_TIEMPO = "El modelo de IA está muy lento y no alcanzó a responder. Intenta de nuevo en un minuto.";
 
+/** Cuando el proveedor corta por cantidad de llamadas, como el plan gratuito de Gemini (15 por minuto). */
+export const AVISO_LIMITE =
+  "El modelo de IA llegó a su límite de uso. Espera un minuto y vuelve a intentar. Si sigue igual, la jefa de obra puede cambiar el modelo en Ajustes.";
+
+/** El proveedor respondió 429: demasiadas llamadas, aun después de reintentar. */
+export function esLimite(e: unknown): boolean {
+  if (RetryError.isInstance(e)) return esLimite(e.lastError);
+  return APICallError.isInstance(e) && e.statusCode === 429;
+}
+
 const TIEMPO_CIERRE_MS = 30_000;
 
 /**
@@ -30,8 +40,10 @@ export async function textoDeCierre(opciones: {
   tools: ToolSet;
   propuestos: number;
   abortSignal?: AbortSignal;
+  /** Qué decir si tampoco así contesta y no quedó nada guardado. */
+  siNoContesta?: string;
 }): Promise<string> {
-  const aviso = opciones.propuestos > 0 ? AVISO_SIN_TEXTO.conHallazgo : AVISO_SIN_TEXTO.sinHallazgo;
+  const aviso = opciones.propuestos > 0 ? AVISO_SIN_TEXTO.conHallazgo : (opciones.siNoContesta ?? AVISO_SIN_TEXTO.sinHallazgo);
   try {
     // Sin `execute`: aunque el modelo insista en llamar una herramienta, no corre ni guarda nada.
     const tools = Object.fromEntries(Object.entries(opciones.tools).map(([nombre, t]) => [nombre, { ...t, execute: undefined }]));

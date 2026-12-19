@@ -117,6 +117,21 @@ test("si no le llega el WhatsApp, dice que hay que avisarle en persona", async (
   const r = await usar("avisar_trabajos", { codigo });
   assert.match(r.personas[0].aviso, /no le llegó/);
   assert.match(r.detalle, /hay que avisarle en persona/);
+  // No puede decir a la vez que se le pidió y que no le llegó, ni contar que avisó.
+  assert.deepEqual(lista(r), [[codigo, "falta avisarle"]]);
+  assert.match(r.no_le_llego, /^Ana Díaz: .*no salió/);
+});
+
+test("si insiste y tampoco sale, no dice que le avisó", async () => {
+  const codigo = await reportar("amarillo");
+  resultado = "sin_whatsapp";
+  await usar("avisar_trabajos");
+  await pg.query("update public.mensaje_agente set creado_en = creado_en - interval '1 hour'");
+  const r = await usar("avisar_trabajos", { codigo });
+  assert.match(r.no_le_llego, /No digas que se le avisó/);
+  resultado = "enviado";
+  await pg.query("update public.mensaje_agente set creado_en = creado_en - interval '1 hour'");
+  assert.equal((await usar("avisar_trabajos", { codigo })).no_le_llego, undefined);
 });
 
 test("ver_trabajos filtra por persona o código, y otra empresa no ve ni avisa nada", async () => {

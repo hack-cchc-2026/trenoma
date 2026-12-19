@@ -7,7 +7,7 @@ import { bodyLimit } from "hono/body-limit";
 import { prepararAgente } from "./agente.ts";
 import { listarArchivos, verDocumento, type LeerPlanos } from "./archivos.ts";
 import type { Base } from "./base.ts";
-import { AVISO_SIN_TEXTO, AVISO_SIN_TIEMPO, textoDeCierre } from "./cierre.ts";
+import { AVISO_LIMITE, AVISO_SIN_TEXTO, AVISO_SIN_TIEMPO, esLimite, textoDeCierre } from "./cierre.ts";
 import { activarCredencial, anularCredencial, crearCredencial, escanearCredencial, verCredencial } from "./credencial.ts";
 import { ErrorAgente, ErrorHerramienta } from "./errores.ts";
 import { decidir, listarHallazgos, listarRegistro, pausarAgente, verAgente } from "./hallazgos.ts";
@@ -95,7 +95,13 @@ export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto, 
       motor,
       planos: misPlanos(c, entrada.data.obra_id),
     });
+    let limitado = false;
     const onError = (e: unknown) => {
+      if (esLimite(e)) {
+        limitado = true;
+        console.warn("El modelo de IA llegó a su límite de llamadas (429)");
+        return AVISO_LIMITE;
+      }
       if (e instanceof ErrorHerramienta) return e.message;
       // El SDK le manda el detalle al modelo, que puede corregirse. No es una falla del servicio.
       if (InvalidToolInputError.isInstance(e) || NoSuchToolError.isInstance(e)) {
@@ -126,6 +132,8 @@ export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto, 
               cortado = true;
               continue;
             }
+            // El chat y WhatsApp no muestran el texto de un error: el límite se cuenta como respuesta, más abajo.
+            if (parte.type === "error" && limitado) continue;
             writer.write(parte);
           }
           const escribir = (texto: string) => {
@@ -140,9 +148,11 @@ export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto, 
             if (propuestos > 0) escribir(AVISO_SIN_TEXTO.conHallazgo);
             else escribir(escribio ? ` ${AVISO_SIN_TIEMPO}` : AVISO_SIN_TIEMPO);
           }
-          if (pasos && !abortSignal.aborted && !pasos.some((p) => p.text.trim())) {
+          if (limitado && !pasos?.length && !abortSignal.aborted) {
+            escribir(propuestos > 0 ? AVISO_SIN_TEXTO.conHallazgo : AVISO_LIMITE);
+          } else if (pasos && !abortSignal.aborted && !pasos.some((p) => p.text.trim())) {
             const respuesta = await Promise.resolve(resultado.responseMessages).catch(() => []);
-            const texto = await textoDeCierre({ modelo: elegido, mensajes: [...mensajes, ...respuesta], tools: agente.tools, propuestos, abortSignal });
+            const texto = await textoDeCierre({ modelo: elegido, mensajes: [...mensajes, ...respuesta], tools: agente.tools, propuestos, abortSignal, ...(limitado && { siNoContesta: AVISO_LIMITE }) });
             escribir(texto);
           }
           writer.write({ type: "finish" });
