@@ -181,6 +181,6 @@ Llegamos sin código. Antes del evento solo definimos la idea y el plan de traba
 
 ## Demo
 
-- Demo final de 5 minutos (láminas, guion, roles, preparación y video): [docs/demo-final.md](docs/demo-final.md).
+- Demo final de 5 minutos (láminas, guion, roles, preparación y video): [docs/demo-final.md](docs/demo-final.md) · manual de uso: [docs/manual-plataforma.md](docs/manual-plataforma.md).
 - Detalle de cada pantalla, plan B y preguntas del jurado: [docs/guion-demo.md](docs/guion-demo.md).
 - Base limpia para cada ensayo y para la demo: [`datos/demo/demo-limpia.sql`](datos/demo/demo-limpia.sql).
