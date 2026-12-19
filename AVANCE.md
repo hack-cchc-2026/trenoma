@@ -44,7 +44,7 @@ Fuera del canvas: el sistema de diseño `@trenoma/ui` está listo en `packages/u
 | 1.3 | AGENTE | P | Harness del agente con herramientas y filtro por empresa | sáb 10:30 | 0.2 | Miguel | Por probar | En `services/agente`: 5 herramientas, solo `proponer_hallazgo` escribe. 14 pruebas OK y probado con un Postgres real. Falta probarlo con el modelo de 0.2 y guardar la foto |
 | 1.4 | AGENTE | L | Armar el harness sobre el tool calling del AI SDK de Vercel (mismo SDK que el chat) | sáb 10:30 | 0.2 | Miguel | Por probar | Junto con 1.3. `POST /api/chat` responde el stream de `useChat`. Variables en `services/agente/README.md` |
 | 1.5 | WEB | L | Chat en la app con AI SDK y subida de foto desde el celular | sáb 11:00 | 0.9 | Basti | En curso | |
-| 1.6 | AGENTE | P | Clasificar la foto: tipo, zona y partida | sáb 12:00 | 1.3 | — | Libre | |
+| 1.6 | AGENTE | P | Clasificar la foto: tipo, zona y partida | sáb 12:00 | 1.3 | Miguel | En curso | |
 | 1.7 | WEB | P | Vista 3D del plano (extruir muros con three.js) | sáb 12:30 | 0.9 | — | Libre | |
 | 1.8 | ENTREGA | L | Probar foto → agente → hallazgo en el plano con los datos ficticios | sáb 12:45 | 1.2, 1.5, 1.6 | — | Libre | |
 | 1.9 | ENTREGA | — | **Integración 1:** foto al plano funcionando | sáb 13:00 | 1.8 | — | Libre | |
