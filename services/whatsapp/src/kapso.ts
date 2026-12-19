@@ -128,12 +128,12 @@ export function crearKapso(opciones: OpcionesKapso) {
     if (!res.ok) throw new Error(`Kapso respondió ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
   }
 
-  async function consultar(ruta: string, cuerpo?: object): Promise<Record<string, unknown>> {
+  async function consultar(ruta: string, cuerpo?: object, esperaMs = 4_000): Promise<Record<string, unknown>> {
     const res = await pedir(`${base}${ruta}`, {
       method: cuerpo ? "POST" : "GET",
       headers: { "X-API-Key": opciones.apiKey, ...(cuerpo && { "Content-Type": "application/json" }) },
       ...(cuerpo && { body: JSON.stringify(cuerpo) }),
-      signal: AbortSignal.timeout(4_000),
+      signal: AbortSignal.timeout(esperaMs),
     });
     if (!res.ok) throw new Error(`Kapso respondió ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
     return (await res.json()) as Record<string, unknown>;
@@ -165,7 +165,8 @@ export function crearKapso(opciones: OpcionesKapso) {
     const { data } = await consultar(`${ruta}?name=${PLANTILLA.name}&limit=50`);
     if (!Array.isArray(data)) throw new Error("no se pudo leer la lista de plantillas");
     const actual = (data as { name?: string; language?: string; status?: string }[]).find((t) => t.name === PLANTILLA.name && t.language === PLANTILLA.language);
-    const estado = String((actual ?? (await consultar(ruta, PLANTILLA))).status ?? "PENDING").toUpperCase();
+    // Crearla pasa por Meta y demora más que una consulta.
+    const estado = String((actual ?? (await consultar(ruta, PLANTILLA, 30_000))).status ?? "PENDING").toUpperCase();
     if (estado !== previa?.estado) log(`[kapso] plantilla ${PLANTILLA.name}: ${actual ? "" : "recién creada, "}${estado}`);
     plantillas.set(numero.id, { lista: estado === "APPROVED", estado, revisada: ahora() });
   }
