@@ -62,6 +62,23 @@ Qué dibuja el chat de la respuesta del agente: el texto en burbujas, cada herra
 | `src/lib/chat/fotos.ts` | Guardar la foto en Storage o en memoria |
 | `test/chat.test.ts` | Pruebas de la propuesta de ejemplo, la foto y los mensajes |
 
+## Marcar la zona en el plano (tarea 3.31)
+
+Al reportar, la persona toca el recinto en el plano de la obra. Es la misma pantalla en el computador y en el celular, y también está en la burbuja del chat. El mapa sale en tres momentos:
+
+- **Al elegir la foto**, en una ventana. Se puede cerrar y seguir sin marcar.
+- **Con el botón «Marcar zona en el plano»**, sobre la caja de texto.
+- **Dentro del chat, cuando el agente necesita el lugar** (herramienta `pedir_zona`). Se responde tocando el recinto o con «No sé el lugar».
+
+El recinto va en `metadata.zona` del mensaje (`ZonaMarcada` del contrato) y el agente lo busca por código en la base. El plano se pide a `/reportar/plano?obra=` al abrir el mapa. Si la obra no tiene plano lo dice: aquí nunca se muestra el de ejemplo, porque se marcaría un lugar que no existe.
+
+| Archivo | Qué hace |
+|---|---|
+| `src/components/plano/elegir-zona.tsx` | El mapa con pisos, acercar y lista; la ventana y la tarjeta del chat |
+| `src/app/(obra)/reportar/plano/route.ts` | Entrega el plano de la obra con la sesión de la persona |
+| `src/lib/chat/zona.ts` | Reglas, sin React |
+| `test/zona.test.ts` | Pruebas |
+
 ## El agente en la obra (tarea 3.28)
 
 Va en `/reportar`, al lado del chat. En pantallas de menos de 1280 px son dos vistas, **Chat** y **En la obra**, y la segunda muestra cuántas cosas esperan. Se actualiza sola cada 7 segundos (cada 30 si solo se ve el chat).

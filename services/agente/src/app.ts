@@ -101,6 +101,7 @@ export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto, 
       alProponer: (h) => mostrar(h),
       motor,
       planos: misPlanos(c, entrada.data.obra_id),
+      mapa: entrada.data.mapa,
     });
     // Si el proveedor rechaza la llamada (llave, cuota, modelo retirado), la persona lee la causa como respuesta.
     let delProveedor: string | null = null;

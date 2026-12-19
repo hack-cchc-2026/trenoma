@@ -24,13 +24,15 @@ export interface OpcionesAgente {
   motor?: Motor;
   /** Los planos CAD de la obra, para encontrarlos en el chat. */
   planos?: MisPlanos;
+  /** La persona puede marcar el recinto en el plano (la web). Sin esto no existe `pedir_zona`. */
+  mapa?: boolean;
 }
 
 /**
  * Arma el agente para un mensaje de un usuario en una obra. Se crea uno por petición, porque sus
  * herramientas quedan atadas a esa empresa y esa obra.
  */
-export async function prepararAgente({ modelo, base, alcance, mensajes, alProponer, motor, planos }: OpcionesAgente) {
+export async function prepararAgente({ modelo, base, alcance, mensajes, alProponer, motor, planos, mapa = false }: OpcionesAgente) {
   const conversacion = leerMensajes(mensajes);
 
   const obra = await base.comoUsuario(alcance.token, (consultar) => exigirObra(consultar, alcance));
@@ -39,7 +41,7 @@ export async function prepararAgente({ modelo, base, alcance, mensajes, alPropon
   const agente = new ToolLoopAgent({
     model: modelo,
     instructions: INSTRUCCIONES,
-    tools: crearHerramientas(base, alcance, conversacion, alProponer, motor, planos),
+    tools: crearHerramientas(base, alcance, conversacion, alProponer, motor, planos, mapa),
     stopWhen: isStepCount(MAX_PASOS),
   });
   return { agente, mensajes: conversacion.mensajes };

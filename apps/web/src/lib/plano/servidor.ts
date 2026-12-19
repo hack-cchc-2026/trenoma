@@ -4,8 +4,8 @@ import { planosEjemplo, type PlanoEjemplo } from "@/ejemplos/planos";
 import { memoriaEjemplo } from "@/lib/ejemplo/memoria";
 import { configSupabase, modoEjemplo } from "@/lib/entorno";
 import { crearSupabase } from "@/lib/supabase";
-import { obraActual } from "@/lib/obra";
-import { pedirHallazgos, pedirPlano } from "./api.ts";
+import { obraActual, obrasDeSesion } from "@/lib/obra";
+import { ErrorPlano, pedirHallazgos, pedirPlano } from "./api.ts";
 
 export interface PlanoPantalla {
   plano: Plano;
@@ -67,3 +67,17 @@ export async function planoDePantalla({ obraId, ejemplo, empresaId }: { obraId?:
   }
 }
 
+
+/**
+ * 3.31 · El plano para marcar la zona de un reporte. A diferencia de `/plano`, nunca cae en el de ejemplo:
+ * marcar un recinto que no es de la obra dejaría el hallazgo en otro lugar. Si no hay plano, lanza `ErrorPlano`.
+ */
+export async function planoParaMarcar(obraId: string): Promise<Plano> {
+  if (modoEjemplo()) return planosEditadosEjemplo().get("aromos") ?? planosEjemplo[0]!.plano;
+  if (!(await obrasDeSesion()).obras.some((o) => o.id === obraId)) throw new ErrorPlano("Esta construcción no está entre las tuyas.", "no_existe");
+  const base = process.env.PLANO_URL;
+  if (!base) throw new ErrorPlano("El servicio de planos no está conectado en este sitio.", "interno");
+  const { data } = await (await crearSupabase()).auth.getSession();
+  if (!data.session) throw new ErrorPlano("Tu sesión venció. Vuelve a entrar.", "sin_sesion");
+  return pedirPlano({ obraId, token: data.session.access_token, base });
+}

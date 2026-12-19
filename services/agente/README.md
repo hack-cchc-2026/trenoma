@@ -59,6 +59,8 @@ useChat({
 
 La foto va en el mensaje como `data:` en JPG, PNG o WebP, hasta 7 MB. No se aceptan enlaces. Si la app ya la subió a Storage, manda su ruta en `metadata.foto_id` del mismo mensaje.
 
+Si la app muestra el plano, manda `mapa: true` en el cuerpo, y en `metadata.zona` del mensaje el recinto que marcó la persona (`ZonaMarcada`, 3.31). Con `mapa` existe la herramienta `pedir_zona`: si falta el lugar, el agente no guarda el hallazgo hasta mostrarle el plano a la persona. Si ella marca un recinto y el modelo lo olvida, el código lo pone. Si responde que no sabe, se guarda sin ubicar. WhatsApp no manda `mapa` y sigue igual.
+
 Cada hallazgo guardado llega como una parte `data-hallazgo`, con el `Hallazgo` del contrato y su código (`H-001`). `foto_url` va en `null`: en la base queda la ruta de Storage, que no sirve como enlace, y la foto ya se ve en el chat.
 
 Si una herramienta falla, su parte queda en `output-error`, con el motivo. En ese caso no hay `data-hallazgo`.

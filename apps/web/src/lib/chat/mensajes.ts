@@ -1,12 +1,17 @@
 /**
  * Mensajes del chat de terreno. Se comparten entre la pantalla y el servidor, sin React ni Next.
  */
-import type { Hallazgo } from "@trenoma/contracts";
+import type { Hallazgo, ZonaMarcada } from "@trenoma/contracts";
 import type { FileUIPart, UIMessage } from "ai";
 
-/** Metadatos del mensaje del capataz: el id de la foto subida, para que el agente cree el hallazgo con ella. */
+/** Metadatos del mensaje del capataz. */
 export interface MetaMensaje {
+  /** El id de la foto subida, para que el agente cree el hallazgo con ella. */
   foto_id?: string;
+  /** 3.31 · Recinto que marcó en el plano. */
+  zona?: ZonaMarcada;
+  /** 3.31 · Respondió tocando el mapa que pidió el agente: el texto lo puso la app. */
+  solo_zona?: boolean;
 }
 
 /** Partes de datos que puede mandar el agente además del texto. */
@@ -46,10 +51,11 @@ export function ultimoDelUsuario<M extends Pick<UIMessage, "role" | "parts">>(me
 /**
  * URL de la foto que mandó el capataz antes de la respuesta `i`. El agente real devuelve el hallazgo con
  * `foto_url: null`, y sin esto la tarjeta diría «Sin foto» justo al lado de la foto recién enviada.
+ * Si la persona respondió tocando el mapa (3.31), la foto va en su mensaje de antes.
  */
-export function fotoAntesDe(mensajes: readonly Pick<UIMessage, "role" | "parts">[], i: number): string | undefined {
+export function fotoAntesDe(mensajes: readonly Pick<UIMessage<MetaMensaje>, "role" | "parts" | "metadata">[], i: number): string | undefined {
   for (let j = i - 1; j >= 0; j--) {
-    if (mensajes[j]!.role === "user") return fotoDe(mensajes[j]!)?.url;
+    if (mensajes[j]!.role === "user" && !mensajes[j]!.metadata?.solo_zona) return fotoDe(mensajes[j]!)?.url;
   }
   return undefined;
 }

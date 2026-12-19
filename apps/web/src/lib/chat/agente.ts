@@ -52,7 +52,7 @@ export async function reenviarAlAgente(
     res = await fetch(`${base}${API.chat.ruta}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}) },
-      body: JSON.stringify({ obra_id: entrada.obra_id, messages }),
+      body: JSON.stringify({ obra_id: entrada.obra_id, messages, mapa: entrada.mapa }),
       signal,
     });
   } catch (e) {

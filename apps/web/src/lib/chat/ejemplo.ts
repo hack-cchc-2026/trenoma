@@ -3,7 +3,7 @@
  * No clasifica de verdad: busca palabras de la frase y arma un hallazgo propuesto con datos ficticios.
  * Cuando el agente esté conectado (AGENTE_URL), esto no se usa.
  */
-import type { Hallazgo, PersonaRef, Prioridad, Token } from "@trenoma/contracts";
+import type { Hallazgo, PersonaRef, Prioridad, Token, ZonaMarcada } from "@trenoma/contracts";
 import { cuadrillas, partidas, plano } from "@trenoma/contracts/ejemplos";
 
 interface Regla {
@@ -115,6 +115,8 @@ export interface EntradaEjemplo {
   ahora: string;
   /** Número para el código "H-1xx". */
   numero: number;
+  /** 3.31 · Recinto que la persona marcó en el plano: manda sobre lo que dice la frase. */
+  marcada?: ZonaMarcada | null;
 }
 
 export interface RespuestaEjemplo {
@@ -124,9 +126,9 @@ export interface RespuestaEjemplo {
 
 const PLAZO: Record<Prioridad, string> = { rojo: "Rojo · Hoy", amarillo: "Amarillo · Esta semana", verde: "Verde · Leve" };
 
-export function respuestaEjemplo({ texto, fotoUrl, autor, obraId, ahora, numero }: EntradaEjemplo): RespuestaEjemplo {
+export function respuestaEjemplo({ texto, fotoUrl, autor, obraId, ahora, numero, marcada }: EntradaEjemplo): RespuestaEjemplo {
   const regla = REGLAS.find((r) => r.palabras.test(texto)) ?? OTRO;
-  const zona = zonaDe(texto);
+  const zona = marcada ? { ...marcada, punto: null } : zonaDe(texto);
   const p = partidas.find((x) => x.codigo === regla.partida)!;
   const c = cuadrillas.find((x) => x.id === regla.cuadrilla)!;
   const disponible = c.trabajadores.find((t) => t.disponible);

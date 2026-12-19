@@ -5,7 +5,7 @@ import { buscarArchivos, type MisPlanos } from "./archivos.ts";
 import type { Alcance, Base, Consultar } from "./base.ts";
 import { ErrorHerramienta } from "./errores.ts";
 import { leerAsignacion } from "./hallazgos.ts";
-import type { Conversacion } from "./mensajes.ts";
+import { PEDIR_ZONA, type Conversacion } from "./mensajes.ts";
 import { conNormativa, reglasDe, sinNormativa } from "./normativa.ts";
 import { revisarPrioridad } from "./prioridad.ts";
 import { conProteccion, fallaDeSolucion, PAUTAS } from "./soluciones.ts";
@@ -98,14 +98,16 @@ const opcional = <T extends z.ZodType>(esquema: T) =>
  * @param alProponer recibe cada hallazgo guardado, para mostrarlo en el chat
  * @param motor el agente de fondo (3.28). Sin él no hay a quién pedirle que avise
  * @param planos los planos CAD de la obra (3.30), con la sesión de la persona
+ * @param mapa la persona puede marcar el recinto en el plano (3.31): existe `pedir_zona`
  */
 export function crearHerramientas(
   base: Base,
   alcance: Alcance,
-  { frases, fotos }: Pick<Conversacion, "frases" | "fotos">,
+  { frases, fotos, zona: marcada = null, zonaPedida = false }: Pick<Conversacion, "frases" | "fotos" | "zona" | "zonaPedida">,
   alProponer: (hallazgo: Hallazgo) => void = () => {},
   motor?: Motor,
   planos: MisPlanos = null,
+  mapa = false,
 ) {
   const ids = [alcance.token.empresa_id, alcance.obra_id];
   let propuestas = 0;
@@ -498,6 +500,15 @@ export function crearHerramientas(
       },
     }),
 
+    ...(mapa && {
+      [PEDIR_ZONA]: tool({
+        description:
+          "Le muestra el plano de la obra a la persona para que marque dónde es. Úsala cuando reporta un problema y no se sabe en qué recinto está, o calzan varios. Después escribe una sola pregunta corta y espera su respuesta.",
+        inputSchema: z.strictObject({}),
+        execute: async () => ({ mapa: "a la vista", que_sigue: "Pídele en una frase que marque el recinto en el plano. No guardes el hallazgo hasta que responda." }),
+      }),
+    }),
+
     proponer_hallazgo: tool({
       description:
         "Guarda el hallazgo como propuesta para que la jefa de obra lo apruebe, cambie o rechace. Úsala una vez por problema, con códigos e ids que hayan devuelto las otras herramientas.",
@@ -513,9 +524,18 @@ export function crearHerramientas(
         trabajador_id: opcional(z.string()).describe("De esa cuadrilla y disponible. null solo si no hay nadie"),
       }),
       execute: async (p, { messages }) => {
+        // Con el plano a la vista, el lugar lo marca la persona antes de guardar sin ubicar (3.31).
+        const sinLugar = p.codigo_recinto === null && marcada === null;
+        if (mapa && sinLugar && !zonaPedida && !sinRecintosCargados(messages)) {
+          throw new ErrorHerramienta(
+            vioResultado(messages, PEDIR_ZONA)
+              ? "La persona todavía no marca el recinto. Pregúntale dónde es y espera su respuesta"
+              : `Falta el lugar. Usa buscar_recintos si la persona lo dijo, o ${PEDIR_ZONA} para que lo marque en el plano`,
+          );
+        }
         // Dejar la zona o la partida en null vale después de buscarlas, no en vez de buscarlas.
         const falta = [
-          p.codigo_recinto === null && !vioResultado(messages, "buscar_recintos") && "buscar_recintos",
+          sinLugar && !vioResultado(messages, "buscar_recintos") && "buscar_recintos",
           p.codigo_partida === null && !vioResultado(messages, "buscar_partidas") && "buscar_partidas",
         ].filter(Boolean);
         if (falta.length) throw new ErrorHerramienta(`Usa primero ${falta.join(" y ")}, espera el resultado y después guarda el hallazgo`);
@@ -526,7 +546,7 @@ export function crearHerramientas(
           return codigos?.length === 1 ? codigos[0] : null;
         };
         const sinUsar = [
-          p.codigo_recinto === null && unico("buscar_recintos", "recintos"),
+          sinLugar && unico("buscar_recintos", "recintos"),
           p.codigo_partida === null && unico("buscar_partidas", "partidas"),
         ];
         if (sinUsar.some(Boolean)) {
@@ -552,7 +572,7 @@ export function crearHerramientas(
         const { agregado } = protegida;
         // Normativa del tipo (3.5): la cita el código al final, el modelo no la elige.
         const { solucion, citadas } = conNormativa(p.tipo, protegida.solucion);
-        const { hallazgo, sigue } = await correr(async (consultar) => {
+        const { hallazgo, sigue, perdida } = await correr(async (consultar) => {
           const buscarId = async (tabla: "recinto" | "partida", codigo: string | null) => {
             if (codigo === null) return null;
             const [fila] = await consultar<{ id: string }>(
@@ -562,7 +582,12 @@ export function crearHerramientas(
             if (!fila) throw new ErrorHerramienta(`No hay ${tabla} con código ${codigo} en esta obra`);
             return fila.id;
           };
-          const recinto_id = await buscarId("recinto", p.codigo_recinto);
+          // Si el modelo olvidó el recinto que marcó la persona, va ese. El plano puede tener códigos que la base no.
+          const deLaMarca = p.codigo_recinto === null ? marcada : null;
+          const recinto_id = await buscarId("recinto", p.codigo_recinto ?? deLaMarca).catch((e) => {
+            if (deLaMarca === null) throw e;
+            return null;
+          });
           const partida_id = await buscarId("partida", p.codigo_partida);
 
           const foto = p.foto === null ? null : fotos[p.foto - 1];
@@ -589,7 +614,7 @@ export function crearHerramientas(
             "select dato from public.hallazgo_contrato where empresa_id = $1 and obra_id = $2 and id = $3",
             [...ids, guardado.id],
           );
-          return { hallazgo: fila!.dato, sigue: motor ? await queSigue(consultar, ids, revisada.prioridad) : null };
+          return { hallazgo: fila!.dato, sigue: motor ? await queSigue(consultar, ids, revisada.prioridad) : null, perdida: deLaMarca !== null && recinto_id === null };
         }).catch((e) => {
           propuestas--; // No se guardó: puede corregir e intentar de nuevo.
           throw e;
@@ -599,6 +624,7 @@ export function crearHerramientas(
         const { codigo, estado, tipo, prioridad, zona, partida, asignacion_propuesta, foto_url } = hallazgo;
         const avisos = [
           revisada.subida && `La prioridad se subió de ${p.prioridad} a ${prioridad} porque "${tipo}" siempre es al menos ${prioridad}`,
+          perdida && `El recinto ${marcada} está en el plano, pero no en la lista de recintos de la obra: quedó sin ubicar. Díselo a la persona`,
           agregado && `Se agregó al principio de la solución: "${agregado}"`,
         ].filter(Boolean);
         return {
@@ -673,6 +699,9 @@ const vioResultado = (mensajes: ModelMessage[], herramienta: string): boolean =>
       m.role === "tool" &&
       m.content.some((c) => c.type === "tool-result" && c.toolName === herramienta && !c.output.type.startsWith("error")),
   );
+
+/** La búsqueda ya avisó que la obra no tiene recintos: marcar uno en el plano no serviría. */
+const sinRecintosCargados = (mensajes: ModelMessage[]): boolean => JSON.stringify(mensajes.filter((m) => m.role === "tool")).includes(OBRA_SIN.recinto);
 
 /** Códigos que devolvió la última llamada a esa búsqueda en este mensaje, o null si no hubo. */
 function ultimosCodigos(mensajes: ModelMessage[], herramienta: string, lista: string): string[] | null {

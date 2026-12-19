@@ -1,11 +1,12 @@
 "use client";
 
 import { AgentePensando, buttonVariants, HallazgoCard, MensajeChat } from "@trenoma/ui";
-import { Check, FileText, Sparkles } from "lucide-react";
+import { Check, FileText, MapPin, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { archivosDeRespuesta, sinMarkdown } from "@/lib/chat/archivos";
 import { fotoDe, textoDe, type MensajeObra } from "@/lib/chat/mensajes";
 import { vistaDeHallazgo } from "@/lib/chat/vista";
+import { etiquetaZona } from "@/lib/chat/zona";
 import { urlAprobar } from "@/lib/enlaces";
 
 /** Qué hace cada herramienta del agente (services/agente), dicho para el capataz. */
@@ -23,6 +24,7 @@ const HERRAMIENTAS: Record<string, string> = {
   ver_trabajos: "ver qué tiene cada persona",
   avisar_trabajos: "repartir y avisar el trabajo",
   proponer_hallazgo: "proponer el hallazgo",
+  pedir_zona: "mostrar el plano",
 };
 
 /** Lo que se ve mientras la herramienta trabaja: en gerundio, que «Usando ubicar…» no suena a español. */
@@ -40,6 +42,7 @@ const TRABAJANDO: Record<string, string> = {
   ver_trabajos: "Viendo qué tiene cada persona",
   avisar_trabajos: "Repartiendo y avisando el trabajo",
   proponer_hallazgo: "Proponiendo el hallazgo",
+  pedir_zona: "Buscando el plano",
 };
 
 /** Nombre legible de una herramienta: el de la tabla, o "clasificar_foto" → "clasificar foto". */
@@ -94,6 +97,13 @@ export function Mensaje({ mensaje, nombre, fotoPrevia, puedeDecidir = false, obr
     return (
       <MensajeChat autor="persona" nombre={nombre} fotoUrl={fotoDe(mensaje)?.url}>
         {texto && <p className="whitespace-pre-wrap">{texto}</p>}
+        {mensaje.metadata?.zona && (
+          <p className="dato mt-1 flex items-center gap-1.5 text-sm">
+            <MapPin className="size-4 shrink-0" aria-hidden />
+            <span className="sr-only">Marcado en el plano: </span>
+            {etiquetaZona(mensaje.metadata.zona)}
+          </p>
+        )}
       </MensajeChat>
     );
   }

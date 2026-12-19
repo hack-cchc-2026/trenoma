@@ -17,9 +17,24 @@ import { EntradaWhatsApp, EstadoWhatsApp, VinculoWhatsApp } from "./whatsapp.ts"
 
 const Motivo = z.string().trim().min(1);
 
-/** `messages` son los UIMessage del AI SDK; el servicio los valida con el SDK. */
-export const EntradaChat = z.object({ obra_id: Id, messages: z.array(z.unknown()).min(1) });
+/**
+ * `messages` son los UIMessage del AI SDK; el servicio los valida con el SDK.
+ * `mapa`: quien habla tiene el plano a la vista y puede marcar el recinto (la web sí, WhatsApp no).
+ */
+export const EntradaChat = z.object({ obra_id: Id, messages: z.array(z.unknown()).min(1), mapa: z.boolean().optional() });
 export type EntradaChat = z.infer<typeof EntradaChat>;
+
+/**
+ * Recinto que la persona marcó en el plano. Va en `metadata.zona` de su mensaje.
+ * `recinto_id` es el del plano, que puede no ser el de la base: el agente lo busca por `codigo`.
+ */
+export const ZonaMarcada = z.object({
+  recinto_id: Id,
+  codigo: z.string().trim().min(1).max(60).regex(/^[^\r\n]+$/),
+  nombre: z.string().trim().min(1).max(120),
+  nivel: z.int(),
+});
+export type ZonaMarcada = z.infer<typeof ZonaMarcada>;
 
 export const FotoSubida = z.object({ foto_id: Id, foto_url: z.string().min(1) });
 export type FotoSubida = z.infer<typeof FotoSubida>;
