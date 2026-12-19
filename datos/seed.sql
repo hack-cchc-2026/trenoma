@@ -13,8 +13,8 @@ insert into public.empresa (id, nombre) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 'Constructora Andes Sur (ficticia)')
 on conflict do nothing;
 
-insert into public.obra (id, empresa_id, nombre, direccion) values
-  ('aaaaaaaa-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000001', 'Edificio Los Aromos', 'Av. Los Aromos 1200, Ñuñoa (ficticia)')
+insert into public.obra (id, empresa_id, nombre) values
+  ('aaaaaaaa-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000001', 'Edificio Los Aromos')
 on conflict do nothing;
 
 insert into public.usuario (id, empresa_id, nombre, email, rol) values
@@ -26,40 +26,40 @@ insert into public.usuario (id, empresa_id, nombre, email, rol) values
   ('aaaaaaaa-0000-4000-8000-000000000106', 'aaaaaaaa-0000-4000-8000-000000000001', 'Raúl Cortés', 'raul@andes-sur.example', 'bodeguero')
 on conflict do nothing;
 
-insert into public.partida (id, empresa_id, obra_id, codigo, descripcion, unidad, capa) values
-  ('aaaaaaaa-0000-4000-8000-000000000201', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '1.4.2', 'Protecciones colectivas', 'ml', 'estructura'),
-  ('aaaaaaaa-0000-4000-8000-000000000202', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '2.1.3', 'Reparación de hormigón', 'm2', 'estructura'),
-  ('aaaaaaaa-0000-4000-8000-000000000203', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '3.2.1', 'Impermeabilización', 'm2', 'sanitaria'),
-  ('aaaaaaaa-0000-4000-8000-000000000204', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '3.3.2', 'Redes de agua y alcantarillado', 'ml', 'sanitaria'),
-  ('aaaaaaaa-0000-4000-8000-000000000205', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '4.1.3', 'Cajas y enchufes', 'un', 'electrica'),
-  ('aaaaaaaa-0000-4000-8000-000000000206', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '4.2.1', 'Tableros eléctricos', 'un', 'electrica'),
-  ('aaaaaaaa-0000-4000-8000-000000000207', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '5.2.4', 'Sellos de ventanas', 'ml', 'arquitectura'),
-  ('aaaaaaaa-0000-4000-8000-000000000208', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '5.3.1', 'Pintura interior', 'm2', 'arquitectura'),
-  ('aaaaaaaa-0000-4000-8000-000000000209', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '6.1.1', 'Ductos de extracción', 'ml', 'clima')
+insert into public.partida (id, empresa_id, obra_id, codigo, nombre, especialidad) values
+  ('aaaaaaaa-0000-4000-8000-000000000201', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '1.4.2', 'Protecciones colectivas', 'obra_gruesa'),
+  ('aaaaaaaa-0000-4000-8000-000000000202', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '2.1.3', 'Reparación de hormigón', 'obra_gruesa'),
+  ('aaaaaaaa-0000-4000-8000-000000000203', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '3.2.1', 'Impermeabilización', 'sanitaria'),
+  ('aaaaaaaa-0000-4000-8000-000000000204', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '3.3.2', 'Redes de agua y alcantarillado', 'sanitaria'),
+  ('aaaaaaaa-0000-4000-8000-000000000205', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '4.1.3', 'Cajas y enchufes', 'electrica'),
+  ('aaaaaaaa-0000-4000-8000-000000000206', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '4.2.1', 'Tableros eléctricos', 'electrica'),
+  ('aaaaaaaa-0000-4000-8000-000000000207', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '5.2.4', 'Sellos de ventanas', 'terminaciones'),
+  ('aaaaaaaa-0000-4000-8000-000000000208', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '5.3.1', 'Pintura interior', 'terminaciones'),
+  ('aaaaaaaa-0000-4000-8000-000000000209', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', '6.1.1', 'Ductos de extracción', 'clima')
 on conflict do nothing;
 
 insert into public.cuadrilla (id, empresa_id, obra_id, nombre, especialidad) values
-  ('aaaaaaaa-0000-4000-8000-000000000301', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'Cuadrilla Obra gruesa 2', 'estructura'),
+  ('aaaaaaaa-0000-4000-8000-000000000301', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'Cuadrilla Obra gruesa 2', 'obra_gruesa'),
   ('aaaaaaaa-0000-4000-8000-000000000302', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'Cuadrilla Sanitaria 1', 'sanitaria'),
   ('aaaaaaaa-0000-4000-8000-000000000303', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'Cuadrilla Eléctrica', 'electrica'),
-  ('aaaaaaaa-0000-4000-8000-000000000304', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'Cuadrilla Terminaciones', 'arquitectura'),
+  ('aaaaaaaa-0000-4000-8000-000000000304', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'Cuadrilla Terminaciones', 'terminaciones'),
   ('aaaaaaaa-0000-4000-8000-000000000305', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'Cuadrilla Clima', 'clima')
 on conflict do nothing;
 
-insert into public.trabajador (id, empresa_id, cuadrilla_id, nombre, oficio) values
-  ('aaaaaaaa-0000-4000-8000-000000000401', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000301', 'J. Reyes', 'Carpintero de obra gruesa'),
-  ('aaaaaaaa-0000-4000-8000-000000000402', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000301', 'H. Paredes', 'Enfierrador'),
-  ('aaaaaaaa-0000-4000-8000-000000000403', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000302', 'M. Rojas', 'Gásfiter'),
-  ('aaaaaaaa-0000-4000-8000-000000000404', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000302', 'S. Fuentes', 'Impermeabilizador'),
-  ('aaaaaaaa-0000-4000-8000-000000000405', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000303', 'L. Vega', 'Electricista'),
-  ('aaaaaaaa-0000-4000-8000-000000000406', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000303', 'C. Núñez', 'Electricista'),
-  ('aaaaaaaa-0000-4000-8000-000000000407', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000304', 'P. Salas', 'Pintor'),
-  ('aaaaaaaa-0000-4000-8000-000000000408', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000304', 'V. Tapia', 'Instalador de ventanas'),
-  ('aaaaaaaa-0000-4000-8000-000000000409', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000305', 'G. Molina', 'Ductero')
+insert into public.trabajador (id, empresa_id, cuadrilla_id, nombre) values
+  ('aaaaaaaa-0000-4000-8000-000000000401', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000301', 'J. Reyes'),
+  ('aaaaaaaa-0000-4000-8000-000000000402', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000301', 'H. Paredes'),
+  ('aaaaaaaa-0000-4000-8000-000000000403', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000302', 'M. Rojas'),
+  ('aaaaaaaa-0000-4000-8000-000000000404', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000302', 'S. Fuentes'),
+  ('aaaaaaaa-0000-4000-8000-000000000405', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000303', 'L. Vega'),
+  ('aaaaaaaa-0000-4000-8000-000000000406', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000303', 'C. Núñez'),
+  ('aaaaaaaa-0000-4000-8000-000000000407', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000304', 'P. Salas'),
+  ('aaaaaaaa-0000-4000-8000-000000000408', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000304', 'V. Tapia'),
+  ('aaaaaaaa-0000-4000-8000-000000000409', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000305', 'G. Molina')
 on conflict do nothing;
 
 -- Igual que datos/planilla-los-aromos.csv
-insert into public.recinto (id, empresa_id, obra_id, codigo, nombre, piso, m2) values
+insert into public.recinto (id, empresa_id, obra_id, codigo, nombre, nivel, m2) values
   ('aaaaaaaa-0000-4000-8000-000000000501', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-201-E', 'D-201 · Estar', 2, 20),
   ('aaaaaaaa-0000-4000-8000-000000000502', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-201-B', 'D-201 · Baño', 2, 8),
   ('aaaaaaaa-0000-4000-8000-000000000503', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'D-202-D1', 'D-202 · Dormitorio 1', 2, 20),
@@ -88,8 +88,8 @@ insert into public.empresa (id, nombre) values
   ('bbbbbbbb-0000-4000-8000-000000000001', 'Constructora Biobío Norte (ficticia)')
 on conflict do nothing;
 
-insert into public.obra (id, empresa_id, nombre, direccion) values
-  ('bbbbbbbb-0000-4000-8000-000000000002', 'bbbbbbbb-0000-4000-8000-000000000001', 'Condominio El Roble', 'Camino El Roble 450, Concepción (ficticia)')
+insert into public.obra (id, empresa_id, nombre) values
+  ('bbbbbbbb-0000-4000-8000-000000000002', 'bbbbbbbb-0000-4000-8000-000000000001', 'Condominio El Roble')
 on conflict do nothing;
 
 insert into public.usuario (id, empresa_id, nombre, email, rol) values
@@ -98,36 +98,36 @@ insert into public.usuario (id, empresa_id, nombre, email, rol) values
   ('bbbbbbbb-0000-4000-8000-000000000103', 'bbbbbbbb-0000-4000-8000-000000000001', 'Marta Saavedra', 'marta@biobio-norte.example', 'oficina_tecnica')
 on conflict do nothing;
 
-insert into public.partida (id, empresa_id, obra_id, codigo, descripcion, unidad, capa) values
-  ('bbbbbbbb-0000-4000-8000-000000000201', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '1.2.1', 'Barandas de escalera', 'ml', 'estructura'),
-  ('bbbbbbbb-0000-4000-8000-000000000202', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '2.3.1', 'Sobrecimientos', 'ml', 'estructura'),
-  ('bbbbbbbb-0000-4000-8000-000000000203', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '3.2.1', 'Alcantarillado domiciliario', 'ml', 'sanitaria'),
-  ('bbbbbbbb-0000-4000-8000-000000000204', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '4.1.1', 'Canalización eléctrica', 'ml', 'electrica'),
-  ('bbbbbbbb-0000-4000-8000-000000000205', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '5.1.2', 'Cerámica de baños', 'm2', 'arquitectura'),
-  ('bbbbbbbb-0000-4000-8000-000000000206', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '5.4.1', 'Puertas interiores', 'un', 'arquitectura'),
-  ('bbbbbbbb-0000-4000-8000-000000000207', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '6.2.1', 'Calefacción', 'un', 'clima')
+insert into public.partida (id, empresa_id, obra_id, codigo, nombre, especialidad) values
+  ('bbbbbbbb-0000-4000-8000-000000000201', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '1.2.1', 'Barandas de escalera', 'obra_gruesa'),
+  ('bbbbbbbb-0000-4000-8000-000000000202', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '2.3.1', 'Sobrecimientos', 'obra_gruesa'),
+  ('bbbbbbbb-0000-4000-8000-000000000203', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '3.2.1', 'Alcantarillado domiciliario', 'sanitaria'),
+  ('bbbbbbbb-0000-4000-8000-000000000204', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '4.1.1', 'Canalización eléctrica', 'electrica'),
+  ('bbbbbbbb-0000-4000-8000-000000000205', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '5.1.2', 'Cerámica de baños', 'terminaciones'),
+  ('bbbbbbbb-0000-4000-8000-000000000206', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '5.4.1', 'Puertas interiores', 'terminaciones'),
+  ('bbbbbbbb-0000-4000-8000-000000000207', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '6.2.1', 'Calefacción', 'clima')
 on conflict do nothing;
 
 insert into public.cuadrilla (id, empresa_id, obra_id, nombre, especialidad) values
-  ('bbbbbbbb-0000-4000-8000-000000000301', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'Cuadrilla Albañilería', 'estructura'),
+  ('bbbbbbbb-0000-4000-8000-000000000301', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'Cuadrilla Albañilería', 'obra_gruesa'),
   ('bbbbbbbb-0000-4000-8000-000000000302', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'Cuadrilla Gasfitería', 'sanitaria'),
   ('bbbbbbbb-0000-4000-8000-000000000303', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'Cuadrilla Electricidad', 'electrica'),
-  ('bbbbbbbb-0000-4000-8000-000000000304', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'Cuadrilla Terminaciones', 'arquitectura'),
+  ('bbbbbbbb-0000-4000-8000-000000000304', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'Cuadrilla Terminaciones', 'terminaciones'),
   ('bbbbbbbb-0000-4000-8000-000000000305', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'Cuadrilla Calefacción', 'clima')
 on conflict do nothing;
 
-insert into public.trabajador (id, empresa_id, cuadrilla_id, nombre, oficio) values
-  ('bbbbbbbb-0000-4000-8000-000000000401', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000301', 'F. Henríquez', 'Albañil'),
-  ('bbbbbbbb-0000-4000-8000-000000000402', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000301', 'N. Cárdenas', 'Carpintero'),
-  ('bbbbbbbb-0000-4000-8000-000000000403', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000302', 'R. Alarcón', 'Gásfiter'),
-  ('bbbbbbbb-0000-4000-8000-000000000404', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000303', 'D. Sepúlveda', 'Electricista'),
-  ('bbbbbbbb-0000-4000-8000-000000000405', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000304', 'K. Inostroza', 'Ceramista'),
-  ('bbbbbbbb-0000-4000-8000-000000000406', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000304', 'B. Ulloa', 'Carpintero de terminaciones'),
-  ('bbbbbbbb-0000-4000-8000-000000000407', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000305', 'E. Burgos', 'Instalador de calefacción')
+insert into public.trabajador (id, empresa_id, cuadrilla_id, nombre) values
+  ('bbbbbbbb-0000-4000-8000-000000000401', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000301', 'F. Henríquez'),
+  ('bbbbbbbb-0000-4000-8000-000000000402', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000301', 'N. Cárdenas'),
+  ('bbbbbbbb-0000-4000-8000-000000000403', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000302', 'R. Alarcón'),
+  ('bbbbbbbb-0000-4000-8000-000000000404', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000303', 'D. Sepúlveda'),
+  ('bbbbbbbb-0000-4000-8000-000000000405', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000304', 'K. Inostroza'),
+  ('bbbbbbbb-0000-4000-8000-000000000406', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000304', 'B. Ulloa'),
+  ('bbbbbbbb-0000-4000-8000-000000000407', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000305', 'E. Burgos')
 on conflict do nothing;
 
 -- Igual que datos/planilla-el-roble.csv
-insert into public.recinto (id, empresa_id, obra_id, codigo, nombre, piso, m2) values
+insert into public.recinto (id, empresa_id, obra_id, codigo, nombre, nivel, m2) values
   ('bbbbbbbb-0000-4000-8000-000000000501', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C1-E', 'Casa 1 · Estar-comedor', 1, 20),
   ('bbbbbbbb-0000-4000-8000-000000000502', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C1-C', 'Casa 1 · Cocina', 1, 16),
   ('bbbbbbbb-0000-4000-8000-000000000503', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C1-B1', 'Casa 1 · Baño de visitas', 1, 6),
