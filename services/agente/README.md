@@ -107,6 +107,28 @@ La cuadrilla tiene que ser de la especialidad de la partida, y el trabajador, de
 2. Escribe la solución para ese caso, en dos o tres frases: proteger, reparar y comprobar.
 3. El código la revisa antes de guardar. Devuelve las que no dicen qué hacer ("Reparar la filtración") y las que traen normas, costos, medidas o plazos que la persona no dio. Después de 2 correcciones en un mensaje la guarda igual: es peor perder el reporte.
 4. Si es rojo y la solución no parte por proteger, el código agrega ese paso al principio.
+5. El código agrega al final la normativa del tipo (ver la sección siguiente).
+
+## Normativa (3.5)
+
+`src/normativa.ts` tiene 9 reglas de normativa chilena escritas a mano, cada una con su fuente, lo que exige en palabras de obra y los tipos de hallazgo a los que aplica. Cada fuente se revisó en la web; si no se pudo confirmar el número de artículo, se cita solo la norma.
+
+| Regla | Exige | Tipos |
+|---|---|---|
+| NCh 998 | Andamios: requisitos generales de seguridad para calcularlos, armarlos, inspeccionarlos y usarlos | Andamio inseguro |
+| NCh 2501/1 | Andamio metálico modular: requisitos de piezas, uniones y bases de apoyo | Andamio inseguro |
+| DS 8/2019 de Energía, pliego RIC N°02, puntos 6.1.3 y 6.1.11 | Tablero con cubierta cubre equipos y puerta cerrada; las partes con tensión solo se alcanzan sacando la cubierta, por personal calificado | Tablero sin tapa |
+| NCh 350 | Instalaciones eléctricas provisionales de la obra con requisitos mínimos de seguridad | Tablero sin tapa, Cable expuesto |
+| NCh 1258 | Arnés, líneas de vida y conectores para detener caídas según esta norma | Falta baranda, Vano sin tapar, Andamio inseguro |
+| DS 594, art. 7 | Pisos y pasillos de tránsito libres de obstáculos, también para una emergencia | Paso obstruido |
+| DS 594, art. 37 | Vías de evacuación y salidas señalizadas y libres de obstrucciones | Paso obstruido |
+| DS 594, art. 37 | Eliminar todo factor de peligro y señalizar las zonas de peligro | Falta baranda, Vano sin tapar, Tablero sin tapa, Cable expuesto |
+| DS 594, art. 53 | El empleador entrega sin costo los elementos de protección personal y enseña a usarlos; el trabajador los usa | Falta baranda, Vano sin tapar, Andamio inseguro |
+
+- **La decide el código, no el modelo.** Depende solo del tipo, que es una lista fija. `proponer_hallazgo` agrega al final de la solución guardada `Normativa: <norma> (<qué exige>)`, con las dos reglas más específicas del tipo, y la devuelve en `normativa`. Lo que el modelo escriba después de la marca `Normativa:` se reemplaza.
+- **El modelo no escribe normas.** La revisión de la solución sigue rechazando números de normas que escriba el modelo. `ver_soluciones` le muestra todas las reglas del tipo para que las nombre en el chat si se lo preguntan, y le devuelve las soluciones anteriores sin la cita, para que no la copie.
+- **No cambia nada más:** la prioridad, la asignación y el filtro por empresa son los mismos. Los tipos sin regla (filtración, grietas, terminaciones…) guardan la solución igual que antes. `evaluar` mide la solución sin la cita.
+- Para agregar o corregir una regla, se edita `REGLAS`. Las pruebas exigen entre 5 y 10 reglas y al menos una para cada tipo que siempre es rojo.
 
 ## Modelos chicos
 

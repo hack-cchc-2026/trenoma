@@ -14,6 +14,7 @@ import { Prioridad } from "@trenoma/contracts";
 import type { LanguageModel } from "ai";
 import { z } from "zod";
 import { prepararAgente } from "../src/agente.ts";
+import { sinNormativa } from "../src/normativa.ts";
 import { fallaDeSolucion } from "../src/soluciones.ts";
 import { NOMBRES_TIPOS } from "../src/tipos.ts";
 import { andes, crearBase, DEMO } from "../test/apoyo.ts";
@@ -126,7 +127,8 @@ function puntuar(caso: Caso, guardados: Guardado[], respuesta: string, fallo: bo
     partida: h !== null && caso.partida.includes(h.partida),
     prioridad: h !== null && caso.prioridad.includes(h.prioridad),
     "a quién": h !== null && h.cuadrilla !== null && h.trabajador === caso.trabajador,
-    solución: h !== null && fallaDeSolucion(h.tipo as (typeof NOMBRES_TIPOS)[number], h.solucion, caso.texto) === null && diceTodo(h.solucion, caso.solucion),
+    // La normativa la agrega el código (3.5): se mide solo lo que escribió el modelo.
+    solución: h !== null && fallaDeSolucion(h.tipo as (typeof NOMBRES_TIPOS)[number], sinNormativa(h.solucion), caso.texto) === null && diceTodo(sinNormativa(h.solucion), caso.solucion),
   };
 }
 

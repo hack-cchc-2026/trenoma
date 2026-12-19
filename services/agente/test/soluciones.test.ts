@@ -68,5 +68,5 @@ test("proponer_hallazgo: devuelve la solución vaga con la pauta, agrega la prot
   // Un modelo que no sabe corregirse: a la tercera se guarda igual, con la protección adelante.
   const terco = armar();
   for (let i = 0; i < 2; i++) await assert.rejects(usar(terco, "proponer_hallazgo", { ...BARANDA, solucion: "Reparar" }));
-  assert.match((await usar(terco, "proponer_hallazgo", { ...BARANDA, solucion: "Reparar" })).solucion, /^Cerrar el paso.*Reparar$/);
+  assert.match((await usar(terco, "proponer_hallazgo", { ...BARANDA, solucion: "Reparar" })).solucion, /^Cerrar el paso.*Reparar\. Normativa: NCh 1258/);
 });

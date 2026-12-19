@@ -5,6 +5,7 @@ import type { Alcance, Base, Consultar } from "./base.ts";
 import { ErrorHerramienta } from "./errores.ts";
 import { leerAsignacion } from "./hallazgos.ts";
 import type { Conversacion } from "./mensajes.ts";
+import { conNormativa, reglasDe, sinNormativa } from "./normativa.ts";
 import { revisarPrioridad } from "./prioridad.ts";
 import { conProteccion, fallaDeSolucion, PAUTAS } from "./soluciones.ts";
 import { NOMBRES_TIPOS } from "./tipos.ts";
@@ -222,22 +223,25 @@ export function crearHerramientas(
 
     ver_soluciones: tool({
       description:
-        "Cómo resolver un tipo de problema: la pauta (qué hacer primero, los pasos y cómo comprobar) y cómo se resolvió antes en esta obra, con lo que cambió o rechazó la jefa de obra y por qué. Úsala antes de proponer la solución.",
+        "Cómo resolver un tipo de problema: la pauta (qué hacer primero, los pasos y cómo comprobar), la normativa chilena que aplica y cómo se resolvió antes en esta obra, con lo que cambió o rechazó la jefa de obra y por qué. Úsala antes de proponer la solución.",
       inputSchema: z.strictObject({
         tipo: z.enum(NOMBRES_TIPOS).describe("El mismo que vas a usar en proponer_hallazgo"),
       }),
       execute: ({ tipo }) =>
         leer(async (consultar) => {
           // Solo lo que ya decidió una persona: una propuesta sin revisar no enseña nada.
-          const anteriores = await consultar(
+          const anteriores = await consultar<{ solucion: string } & Record<string, unknown>>(
             `select h.codigo, h.estado, r.codigo as codigo_recinto, left(h.texto, ${MAX_TEXTO}) as texto,
-                    left(h.solucion_propuesta, ${MAX_TEXTO * 2}) as solucion, left(h.motivo_decision, ${MAX_TEXTO}) as motivo_jefa
+                    h.solucion_propuesta as solucion, left(h.motivo_decision, ${MAX_TEXTO}) as motivo_jefa
              ${HALLAZGOS_CON_DATOS}
                and h.tipo = $3 and h.estado <> 'propuesto'
              order by (h.estado = 'cerrado') desc, h.creado_en desc limit ${MAX_ANTERIORES}`,
             [...ids, tipo],
           );
-          return { tipo, pauta: PAUTAS[tipo], anteriores };
+          // Sin la normativa que agregó el código: el modelo no escribe normas en la solución, las pone el código.
+          const conSolucion = anteriores.map((h) => ({ ...h, solucion: sinNormativa(h.solucion).slice(0, MAX_TEXTO * 2) }));
+          const normativa = reglasDe(tipo).map(({ norma, exige }) => ({ norma, exige }));
+          return { tipo, pauta: PAUTAS[tipo], normativa, anteriores: conSolucion };
         }),
     }),
 
@@ -451,7 +455,10 @@ export function crearHerramientas(
         propuestas++; // Antes de esperar a la base, porque el modelo puede llamar varias veces a la vez.
         // Piso de prioridad según el tipo (2.2): un riesgo para las personas nunca queda bajo rojo.
         const revisada = revisarPrioridad(p.tipo, p.prioridad);
-        const { solucion, agregado } = conProteccion(p.tipo, revisada.prioridad, p.solucion.trim());
+        const protegida = conProteccion(p.tipo, revisada.prioridad, sinNormativa(p.solucion.trim()) || p.solucion.trim());
+        const { agregado } = protegida;
+        // Normativa del tipo (3.5): la cita el código al final, el modelo no la elige.
+        const { solucion, citadas } = conNormativa(p.tipo, protegida.solucion);
         const hallazgo = await correr(async (consultar) => {
           const buscarId = async (tabla: "recinto" | "partida", codigo: string | null) => {
             if (codigo === null) return null;
@@ -509,6 +516,7 @@ export function crearHerramientas(
           trabajador: asignacion_propuesta?.trabajador?.nombre ?? null,
           con_foto: foto_url !== null,
           plazo: revisada.plazo,
+          normativa: citadas.map((r) => r.norma),
           ...(avisos.length > 0 && { aviso: avisos.join(". ") }),
         };
       },
