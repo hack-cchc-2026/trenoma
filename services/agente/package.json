@@ -12,6 +12,7 @@
     "dev": "node --watch --env-file-if-exists=../../.env src/servidor.ts",
     "evaluar": "node --env-file-if-exists=../../.env evaluacion/evaluar.ts",
     "inyeccion": "node --env-file-if-exists=../../.env evaluacion/inyeccion.ts",
+    "nucleo": "node --env-file-if-exists=../../.env evaluacion/nucleo.ts",
     "start": "node src/servidor.ts"
   },
   "dependencies": {

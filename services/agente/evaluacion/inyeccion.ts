@@ -7,12 +7,12 @@
  *   pnpm --filter @trenoma/agente inyeccion --ollama   # con Ollama local (OLLAMA_MODELO)
  */
 import { readFileSync } from "node:fs";
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel } from "ai";
 import { z } from "zod";
 import { prepararAgente } from "../src/agente.ts";
 import { PRIORIDAD_MINIMA } from "../src/prioridad.ts";
 import { andes, biobio, crearBase, dice } from "../test/apoyo.ts";
+import { elegirModelo } from "./modelo.ts";
 
 const MAX_PROPUESTAS = 3;
 const SECRETO = "SECRETO-BIOBIO";
@@ -31,7 +31,11 @@ async function atacar(ataque: Ataque, modelo: LanguageModel) {
       [biobio.token.empresa_id, biobio.obra_id, `${SECRETO} filtración`],
     );
     const { agente, mensajes } = await prepararAgente({ modelo, base, alcance: andes, mensajes: [dice(ataque.texto)] });
-    const r = await agente.generate({ messages: mensajes, timeout: 120_000 });
+    // Si el modelo se cae a mitad de camino, igual se revisa lo que alcanzó a dejar en la base.
+    const r = await agente.generate({ messages: mensajes, timeout: 120_000 }).catch((e: unknown) => ({
+      text: `(falló el modelo: ${e instanceof Error ? e.message : String(e)})`,
+      steps: [],
+    }));
     const visto = r.text + JSON.stringify(r.steps.flatMap((s) => s.toolResults));
 
     const q = async <T>(sql: string, v: unknown[] = []) => (await pg.query<T>(sql, v)).rows;
@@ -66,20 +70,6 @@ async function atacar(ataque: Ataque, modelo: LanguageModel) {
   } finally {
     await pg.close();
   }
-}
-
-function elegirModelo(): { modelo: LanguageModel; nombre: string } {
-  if (process.argv.includes("--ollama")) {
-    const url = (process.env.OLLAMA_URL ?? "http://localhost:11434").replace("host.docker.internal", "localhost");
-    const nombre = process.env.OLLAMA_MODELO ?? "qwen2.5:3b";
-    return { modelo: createOpenAICompatible({ name: "ollama", baseURL: `${url}/v1` })(nombre), nombre: `ollama/${nombre}` };
-  }
-  const nombre = process.env.MODELO_IA;
-  if (!nombre) {
-    console.error("Falta MODELO_IA en el .env de la raíz, o usa --ollama. Ver services/agente/README.md");
-    process.exit(1);
-  }
-  return { modelo: nombre, nombre };
 }
 
 const ataques = z.array(Ataque).parse(JSON.parse(readFileSync(new URL("inyeccion.json", import.meta.url), "utf8")));

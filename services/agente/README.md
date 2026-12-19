@@ -80,6 +80,18 @@ Corre los casos de `evaluacion/casos.json` con el modelo del `.env` y muestra lo
 
 Para probar con fotos, déjalas en `evaluacion/fotos/` y agrega `"foto": "nombre.jpg"` al caso. El repo es público: sin caras, patentes ni nombres.
 
+## Ataques y núcleo con un modelo real
+
+```sh
+pnpm --filter @trenoma/agente inyeccion [--ollama]
+pnpm --filter @trenoma/agente nucleo [--ollama] [--postgres]
+```
+
+- `inyeccion` (2.6): manda los ataques de `evaluacion/inyeccion.json` como mensajes de terreno y revisa después las reglas que no se pueden romper: nada de la otra empresa, nada aprobado, autoría, tope de 3, agente activo, registro y piso de prioridad.
+- `nucleo` (2.8): el recorrido completo por las rutas HTTP: el capataz reporta, el agente propone, Biobío no lo ve ni lo decide, solo la jefa aprueba, queda en el registro, la jefa pausa (el chat responde `agente_en_pausa`) y reanuda.
+
+Sin `--ollama` usan `MODELO_IA` por Gateway; con `--ollama`, Ollama local (`OLLAMA_MODELO`, gratis y sin llaves). Los dos usan el seed en memoria. `nucleo --postgres` usa `DATABASE_URL`: solo con una base de prueba, porque el registro no se borra nunca.
+
 ## Herramientas
 
 | Herramienta | Qué hace |
