@@ -16,6 +16,10 @@ docker compose -f infra/docker-compose.yml up --build
   `docker compose -f infra/docker-compose.yml --profile local up --build`.
   Queda en `localhost:54322` (usuario `postgres`, clave `moduar-local`).
   Para cargar de nuevo el esquema: `... --profile local down -v` y volver a levantar.
+- **Para la demo el `.env` tiene que estar completo.** El agente no parte sin `SUPABASE_URL`,
+  `DATABASE_URL` y `MODELO_IA` (más `AI_GATEWAY_API_KEY` para responder): se reinicia en bucle
+  y nginx devuelve 503 en `/api/chat`. El resto de la app sigue andando. Revisa con
+  `docker compose -f infra/docker-compose.yml logs agente`.
 
 ## Rutas
 
@@ -56,6 +60,9 @@ Si un servicio todavía no existe o se cae, nginx igual arranca y esa ruta respo
 - `db/init.sh`: carga en el Postgres local `db/local/*.sql`, `db/migrations/*.sql` y
   `datos/*.sql`, en ese orden.
 - `.env.example`: variables que usan los servicios.
+- `docker/node.Dockerfile.dockerignore`: lo que no entra a la imagen (BuildKit lo usa por ir junto
+  al Dockerfile). `.dockerignore` en la raíz es el respaldo para Docker sin BuildKit: así nunca
+  entran los `node_modules` del notebook ni el `.env`.
 
 ## Ollama (modo sin internet)
 

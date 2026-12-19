@@ -1,0 +1,12 @@
+# Respaldo para el constructor antiguo de Docker (sin BuildKit), que no lee los
+# <Dockerfile>.dockerignore de infra/docker/ ni de services/plano/. Con BuildKit mandan esos.
+# Solo lo que ningún build necesita: dependencias del notebook, salidas y secretos.
+**/node_modules
+**/.next
+**/dist
+**/dist-playground
+**/*.log
+.git
+.env
+.env.*
+!.env.example
