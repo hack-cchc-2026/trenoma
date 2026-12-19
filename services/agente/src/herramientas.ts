@@ -5,6 +5,7 @@ import type { Alcance, Base, Consultar } from "./base.ts";
 import { ErrorHerramienta } from "./errores.ts";
 import { leerAsignacion } from "./hallazgos.ts";
 import type { Conversacion } from "./mensajes.ts";
+import { revisarPrioridad } from "./prioridad.ts";
 import { NOMBRES_TIPOS } from "./tipos.ts";
 
 const MAX_FILAS = 50;
@@ -142,9 +143,15 @@ export function crearHerramientas(
         frase: z.string().default("").describe("Copia textual de lo que escribió la persona sobre este problema. Vacío si solo hay foto."),
         foto: opcional(Entero).describe("Número de la foto que muestra este problema, o null si no hay"),
         tipo: z.enum(NOMBRES_TIPOS),
+<<<<<<< Updated upstream
         codigo_recinto: opcional(z.string()).describe("null si no se pudo ubicar en el plano"),
         codigo_partida: opcional(z.string()).describe("null si ninguna corresponde"),
         prioridad: Prioridad.describe("rojo: hoy, hay riesgo para personas. amarillo: esta semana. verde: leve"),
+=======
+        codigo_recinto: z.string().nullable().describe("null si no se pudo ubicar en el plano"),
+        codigo_partida: z.string().nullable().describe("null si ninguna corresponde"),
+        prioridad: Prioridad.describe("rojo: hoy, hay riesgo para personas. amarillo: esta semana. verde: leve. El código la sube si el tipo lo exige"),
+>>>>>>> Stashed changes
         solucion: z.string().min(1).max(1000).describe("Qué hacer, en una o dos frases"),
         cuadrilla_id: opcional(z.string()).describe("De la misma especialidad que la partida. null solo si no hay ninguna"),
         trabajador_id: opcional(z.string()).describe("De esa cuadrilla y disponible. null solo si no hay nadie"),
@@ -159,6 +166,8 @@ export function crearHerramientas(
 
         if (propuestas >= MAX_PROPUESTAS) throw new ErrorHerramienta(`Máximo ${MAX_PROPUESTAS} hallazgos por mensaje`);
         propuestas++; // Antes de esperar a la base, porque el modelo puede llamar varias veces a la vez.
+        // Piso de prioridad según el tipo (2.2): un riesgo para las personas nunca queda bajo rojo.
+        const revisada = revisarPrioridad(p.tipo, p.prioridad);
         const hallazgo = await correr(async (consultar) => {
           const buscarId = async (tabla: "recinto" | "partida", codigo: string | null) => {
             if (codigo === null) return null;
@@ -187,7 +196,7 @@ export function crearHerramientas(
              returning id`,
             [
               ...ids, alcance.token.sub, textoOriginal(p.frase, frases), rutaPropia(foto), recinto_id, p.tipo, partida_id,
-              p.prioridad, p.solucion, p.cuadrilla_id, p.trabajador_id,
+              revisada.prioridad, p.solucion, p.cuadrilla_id, p.trabajador_id,
             ],
           );
           if (!guardado) throw new ErrorHerramienta("La jefa de obra pausó el agente. El hallazgo no se guardó");
@@ -211,6 +220,8 @@ export function crearHerramientas(
           cuadrilla: asignacion_propuesta?.cuadrilla.nombre ?? null,
           trabajador: asignacion_propuesta?.trabajador?.nombre ?? null,
           con_foto: foto_url !== null,
+          plazo: revisada.plazo,
+          ...(revisada.subida && { aviso: `La prioridad se subió de ${p.prioridad} a ${prioridad} porque "${tipo}" siempre es al menos ${prioridad}` }),
         };
       },
     }),

@@ -1,3 +1,4 @@
+import { GUIA_PRIORIDAD } from "./prioridad.ts";
 import { TIPOS } from "./tipos.ts";
 
 const LISTA_TIPOS = Object.entries(TIPOS).map(([nombre, pista]) => `- ${nombre}: ${pista}.`).join("\n");
@@ -27,6 +28,9 @@ ${LISTA_TIPOS}
 - El lugar sale de lo que dice la persona o de un letrero o número que se lea en la foto. Que se vea un baño no dice cuál baño es.
 - Si calzan varios recintos, como cuando dice "el 304" y tiene estar y baño, usa el problema para decidir. Si no alcanza, pregunta.
 - Si falta el lugar, haz una sola pregunta corta. Si la persona no lo sabe, propón igual con codigo_recinto en null.
+
+# Cómo elegir la prioridad
+${GUIA_PRIORIDAD}
 
 # Cómo proponer la solución
 - Escribe lo que tiene que hacer la cuadrilla, en orden y con verbos: "Cortar el agua, abrir el muro y cambiar el tramo roto".
