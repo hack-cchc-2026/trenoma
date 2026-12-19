@@ -16,13 +16,14 @@ import {
   type CapaVisible,
 } from "@trenoma/ui";
 import type { Prioridad } from "@trenoma/contracts";
-import { AlarmClock, Layers, X } from "lucide-react";
+import { AlarmClock, Eye, EyeOff, Layers, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   abiertosPorNivel,
   contarElementos,
   hallazgosDelNivel,
   largoEscala,
+  nivelesDeAbajo,
   nivelesOrdenados,
   nivelInicial,
   semaforoPorRecinto,
@@ -48,6 +49,8 @@ export interface EstadoVisor {
   plano: Plano;
   nivel: number;
   capas: CapasVisor;
+  /** Dibujar los pisos de abajo como referencia (gris y punteado). */
+  conAbajo: boolean;
   hallazgos: Hallazgo[];
   seleccionado: string | null;
   onSeleccionar: (id: string | null) => void;
@@ -95,6 +98,7 @@ export function VisorPlano({
   const [vista, setVista] = useState<"2d" | "3d">("2d");
   const [panelAbierto, setPanelAbierto] = useState(false);
   const [filtro, setFiltro] = useState<FiltroSemaforo>({ ...TODAS_PRIORIDADES });
+  const [conAbajo, setConAbajo] = useState(true);
 
   // Otro plano: vuelve al piso inicial y suelta la selección.
   useEffect(() => {
@@ -133,6 +137,7 @@ export function VisorPlano({
   const cuenta = useMemo(() => contarElementos(plano, nivel), [plano, nivel]);
   const escala = largoEscala(plano.ancho);
   const nivelActual = niveles.find((n) => n.numero === nivel);
+  const abajo = useMemo(() => nivelesDeAbajo(plano, nivel), [plano, nivel]);
   const elegido = hallazgos.find((h) => h.id === seleccionado) ?? null;
 
   const seleccionar = (id: string | null) => {
@@ -144,7 +149,7 @@ export function VisorPlano({
     setFiltro({ ...filtro, [p]: prendido });
     if (!prendido && elegido?.prioridad === p) seleccionar(null);
   };
-  const estado: EstadoVisor = { plano, nivel, capas, hallazgos: visibles, seleccionado, onSeleccionar: seleccionar };
+  const estado: EstadoVisor = { plano, nivel, capas, conAbajo, hallazgos: visibles, seleccionado, onSeleccionar: seleccionar };
   const servicio = elegido ? nivelDeServicio(elegido) : null;
 
   return (
@@ -156,6 +161,7 @@ export function VisorPlano({
           plano={plano}
           nivel={nivel}
           capas={capas}
+          conAbajo={conAbajo}
           marcadores={marcadores}
           semaforoZonas={semaforoZonas}
           seleccionado={seleccionado}
@@ -220,6 +226,23 @@ export function VisorPlano({
               cantidad={c === "hallazgos" ? marcadores.length : cuenta[c]}
             />
           ))}
+          {abajo.length > 0 && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={conAbajo}
+              onClick={() => setConAbajo((v) => !v)}
+              className={cn(
+                "flex min-h-11 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors hover:bg-muted",
+                !conAbajo && "text-muted-foreground",
+              )}
+            >
+              <span className={cn("size-3.5 shrink-0 rounded-[3px] border border-dashed border-muted-foreground", !conAbajo && "opacity-30")} aria-hidden />
+              <span className={cn("flex-1 font-medium", !conAbajo && "line-through decoration-1")}>Pisos de abajo</span>
+              <span className="dato text-xs text-muted-foreground">{abajo.length}</span>
+              {conAbajo ? <Eye className="size-4 shrink-0 opacity-70" aria-hidden /> : <EyeOff className="size-4 shrink-0 opacity-70" aria-hidden />}
+            </button>
+          )}
           {sinUbicar.length > 0 && (
             <p className="px-2.5 pt-1 text-xs text-muted-foreground">
               {sinUbicar.length === 1 ? "1 hallazgo sin ubicar" : `${sinUbicar.length} hallazgos sin ubicar`} en el plano

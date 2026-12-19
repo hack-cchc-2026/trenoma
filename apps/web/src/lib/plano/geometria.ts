@@ -79,6 +79,16 @@ export function nivelInicial(plano: Plano, hallazgos: Hallazgo[] = []): number {
 
 export const recintosDelNivel = (plano: Plano, nivel: number): Recinto[] => plano.recintos.filter((r) => r.nivel === nivel);
 
+/**
+ * Pisos que quedan bajo `nivel` (cota menor), del más cercano al más profundo. Sirven de referencia:
+ * en una galería o un piso abierto, ver las piezas de abajo dice dónde queda cada cosa.
+ */
+export function nivelesDeAbajo(plano: Plano, nivel: number): Nivel[] {
+  const actual = plano.niveles.find((n) => n.numero === nivel);
+  if (!actual) return [];
+  return plano.niveles.filter((n) => n.cota < actual.cota && recintosDelNivel(plano, n.numero).length > 0).sort((a, b) => b.cota - a.cota);
+}
+
 export function elementosDelNivel(plano: Plano, capa: CapaPlanoId, nivel: number): ElementoPlano[] {
   return plano.capas.find((c) => c.id === capa)?.elementos.filter((e) => e.nivel === nivel) ?? [];
 }

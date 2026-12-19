@@ -3,11 +3,85 @@
  * - aromos: el de `@trenoma/contracts/ejemplos`, con las 5 capas y hallazgos.
  * - medidas / soloM2: copias de `services/plano/ejemplos` (lo que genera PLANO desde la planilla).
  *   Si PLANO cambia, se vuelven a copiar desde ahí.
+ * - casa: Casa FZK, casa real de 2 pisos (modelo IFC AC20-FZK-Haus del KIT), generada por PLANO desde
+ *   `datos/planilla-casa-fzk.csv`, con los dos hallazgos de `docs/pruebas/casa-dos-pisos.ts` y uno verde más en la galería.
  */
-import { Plano } from "@trenoma/contracts";
+import { Hallazgo, Plano } from "@trenoma/contracts";
 import { hallazgos, plano as planoAromos } from "@trenoma/contracts/ejemplos";
 import conMedidas from "./plano-con-medidas.json" with { type: "json" };
+import casaFzk from "./plano-casa-fzk.json" with { type: "json" };
 import soloM2 from "./plano-solo-m2.json" with { type: "json" };
+
+const planoCasa = Plano.parse(casaFzk);
+const deCasa = { empresa_id: planoCasa.empresa_id, obra_id: planoCasa.obra_id };
+const enCasa = (codigo: string, punto: { x: number; y: number }) => {
+  const r = planoCasa.recintos.find((x) => x.codigo === codigo)!;
+  return { recinto_id: r.id, codigo: r.codigo, nombre: r.nombre, nivel: r.nivel, punto };
+};
+const carla = { id: "usr-jefa", nombre: "Carla Muñoz" };
+const pedro = { id: "usr-capataz", nombre: "Pedro Soto" };
+const hallazgosCasa = [
+  {
+    id: "hal-casa-003",
+    ...deCasa,
+    codigo: "H-003",
+    texto: "En la galería, la ventana del frontón deja pasar aire por el marco, se ve la luz",
+    foto_url: null,
+    zona: enCasa("C2-GAL", { x: 9.6, y: 2.4 }),
+    tipo: "Ventana sin sello",
+    partida: { id: "par-casa-511", codigo: "5.1.1", nombre: "Revestimientos y pinturas" },
+    prioridad: "verde",
+    solucion_propuesta: "Retirar el sello viejo del marco y volver a sellar con silicona neutra por dentro y por fuera.",
+    asignacion_propuesta: { cuadrilla: { id: "cua-casa-ter", nombre: "Cuadrilla Casa Terminaciones" }, trabajador: { id: "tra-casa-munoz", nombre: "A. Muñoz" } },
+    asignacion: null,
+    estado: "propuesto",
+    reportado_por: pedro,
+    creado_en: "2026-12-19T10:10:00-03:00",
+    aprobado_por: null,
+    aprobado_en: null,
+    cerrado_en: null,
+  },
+  {
+    id: "hal-casa-002",
+    ...deCasa,
+    codigo: "H-002",
+    texto: "En la galería del segundo piso hay un cable pelado colgando del cielo, cerca de la escalera",
+    foto_url: null,
+    zona: enCasa("C2-GAL", { x: 3.2, y: 7.6 }),
+    tipo: "Cable expuesto",
+    partida: { id: "par-casa-411", codigo: "4.1.1", nombre: "Instalación eléctrica interior" },
+    prioridad: "rojo",
+    solucion_propuesta: "Cortar el circuito en el tablero, aislar el cable y canalizarlo hoy.",
+    asignacion_propuesta: { cuadrilla: { id: "cua-casa-ele", nombre: "Cuadrilla Casa Eléctrica" }, trabajador: { id: "tra-casa-bravo", nombre: "C. Bravo" } },
+    asignacion: { cuadrilla: { id: "cua-casa-ele", nombre: "Cuadrilla Casa Eléctrica" }, trabajador: { id: "tra-casa-bravo", nombre: "C. Bravo" } },
+    estado: "aprobado",
+    reportado_por: pedro,
+    creado_en: "2026-12-19T09:40:00-03:00",
+    aprobado_por: carla,
+    aprobado_en: "2026-12-19T09:55:00-03:00",
+    cerrado_en: null,
+  },
+  {
+    id: "hal-casa-001",
+    ...deCasa,
+    codigo: "H-001",
+    texto: "Está saliendo agua por debajo del lavamanos del baño del primer piso, el piso está mojado",
+    foto_url: null,
+    zona: enCasa("C1-BAN", { x: 5.7, y: 8.2 }),
+    tipo: "Filtración",
+    partida: { id: "par-casa-321", codigo: "3.2.1", nombre: "Agua potable y alcantarillado" },
+    prioridad: "amarillo",
+    solucion_propuesta: "Cortar el agua del baño, revisar la unión del desagüe del lavamanos y sellar.",
+    asignacion_propuesta: { cuadrilla: { id: "cua-casa-san", nombre: "Cuadrilla Casa Sanitaria" }, trabajador: { id: "tra-casa-toro", nombre: "L. Toro" } },
+    asignacion: null,
+    estado: "propuesto",
+    reportado_por: pedro,
+    creado_en: "2026-12-19T09:20:00-03:00",
+    aprobado_por: null,
+    aprobado_en: null,
+    cerrado_en: null,
+  },
+].map((h) => Hallazgo.parse(h));
 
 export interface PlanoEjemplo {
   id: string;
@@ -21,5 +95,6 @@ export interface PlanoEjemplo {
 export const planosEjemplo: PlanoEjemplo[] = [
   { id: "aromos", nombre: "Los Aromos · 5 capas y hallazgos", corto: "Los Aromos", plano: planoAromos, hallazgos },
   { id: "medidas", nombre: "Planilla con medidas · 2 pisos", corto: "Con medidas", plano: Plano.parse(conMedidas), hallazgos: [] },
+  { id: "casa", nombre: "Casa FZK · casa real de 2 pisos con hallazgos", corto: "Casa FZK", plano: planoCasa, hallazgos: hallazgosCasa },
   { id: "solo-m2", nombre: "Planilla solo con m² · subterráneo", corto: "Solo m²", plano: Plano.parse(soloM2), hallazgos: [] },
 ];
