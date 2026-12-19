@@ -7,22 +7,29 @@ docker compose con Nginx como proxy inverso. Todo entra por un solo puerto (8080
 Desde la raíz del repo:
 
 ```sh
-cp infra/.env.example .env                       # una vez; completar las llaves
-docker compose -f infra/docker-compose.yml up --build
+cp infra/.env.example .env                       # una vez; recién copiado queda en modo de ejemplo
+docker compose --env-file .env -f infra/docker-compose.yml up --build
 ```
 
-- App: <http://localhost:8080> · Salud de nginx: <http://localhost:8080/salud>
-- **Sin llaves:** con `MODO_EJEMPLO=1` en el `.env` y `SUPABASE_PUBLISHABLE_KEY` vacía, se entra eligiendo un
-  rol, con datos ficticios. El agente se reinicia en bucle sin sus llaves; en este modo la app no lo usa.
-- Con Postgres local en vez de Supabase (sin internet, o para probar RLS):
-  `docker compose -f infra/docker-compose.yml --profile local up --build`.
+- `--env-file .env` hace que `PUERTO_PUBLICO`, `POSTGRES_PASSWORD` y `DATOS_DEMO` del `.env` de la raíz se apliquen.
+  Sin él, Compose las busca en `infra/.env` y usa los valores por defecto (puerto 8080, base local sin la obra en
+  marcha). Las demás variables llegan igual a los contenedores por `env_file`.
+- App: <http://localhost:8080> · Salud de nginx: <http://localhost:8080/salud> · `docker compose ... ps` muestra la
+  salud de web, agente y plano.
+- **Sin llaves:** el `.env.example` trae `MODO_EJEMPLO=1` y Supabase vacío: se entra eligiendo un
+  rol, con datos ficticios. El agente se reinicia en bucle sin sus llaves (sale `unhealthy`); en este modo la app no lo usa.
+- Con Postgres local en vez de la base de Supabase, para probar el esquema y RLS:
+  `docker compose --env-file .env -f infra/docker-compose.yml --profile local up --build`.
+  **No sirve sin internet:** el login sigue en Supabase Auth, y agente y plano validan los tokens contra
+  `SUPABASE_URL`, así que hace falta un Supabase con cuentas cuyos ids calcen con `usuario` de la base local.
+  Sin internet, usar el modo de ejemplo.
   Queda en `localhost:54322` (usuario `postgres`, clave `moduar-local`).
   Para cargar de nuevo el esquema: `... --profile local down -v` y volver a levantar.
 - **Para la demo el `.env` tiene que estar completo.** El agente no parte sin `SUPABASE_URL` y
   `DATABASE_URL`: se reinicia en bucle y nginx devuelve 503 en `/api/chat`. El modelo de IA no va en
   el `.env`: hasta que la jefa de obra elija uno en Ajustes, el chat responde "Falta elegir el
   modelo de IA". Revisa con
-  `docker compose -f infra/docker-compose.yml logs agente`.
+  `docker compose --env-file .env -f infra/docker-compose.yml logs agente`.
 - Lo que la jefa de obra elige en Ajustes queda en el volumen `agente-datos`
   (`IA_CONFIG_ARCHIVO=/datos-agente/ia.json`). `down -v` lo borra y cada empresa tiene que
   elegirlo de nuevo.
@@ -33,7 +40,7 @@ docker compose -f infra/docker-compose.yml up --build
 
 1. Aplicación nueva desde el repo, tipo Docker Compose, con `/infra/coolify.yml`.
 2. Variables en Coolify: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` y `DATABASE_URL` (en Supabase: Connect, Session
-   pooler). Opcional, las del modelo de IA: las usan todas las empresas, también las que se registren solas.
+   pooler). El modelo de IA no va en Coolify: cada empresa lo elige en Ajustes.
 3. Dominio en el servicio `nginx`, puerto 80.
 
 - Coolify entrega todas las variables a todos los servicios. El archivo tapa en cada uno las que no le tocan, así la
@@ -60,7 +67,9 @@ Entre servicios se usan las URLs internas (`AGENTE_URL=http://agente:4001`,
 `PLANO_URL=http://plano:4003`); el navegador usa siempre `/api/...`.
 
 El agente no tiene buffer en nginx (streaming del AI SDK) y aguanta 5 minutos por
-respuesta. Las subidas aceptan hasta 15 MB (fotos del celular).
+respuesta. Nginx acepta cuerpos de hasta 20 MB (fotos de hasta 7 MB en el agente, planos CAD de hasta 15 MB en
+plano, con holgura para el multipart) y hasta 105 MB en `/api/plano` (modelos IFC de hasta 100 MB). Cada servicio
+pone su propio tope y responde el error en español; si nginx corta antes, responde un 413 en JSON con el mismo formato.
 
 ## Lo que cada bloque necesita para entrar al compose
 

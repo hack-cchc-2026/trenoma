@@ -1,12 +1,20 @@
 # MODUAR · docker compose
 # Desde la raíz del repo:
-#   cp infra/.env.example .env        # una vez, y completar las llaves
-#   docker compose -f infra/docker-compose.yml up --build
-# Con Postgres local (sin internet o para probar RLS):
-#   docker compose -f infra/docker-compose.yml --profile local up --build
+#   cp infra/.env.example .env        # una vez; sin llaves queda en modo de ejemplo
+#   docker compose --env-file .env -f infra/docker-compose.yml up --build
+# --env-file .env hace que PUERTO_PUBLICO, POSTGRES_PASSWORD y DATOS_DEMO del .env de la raíz se apliquen
+# (sin él, Compose busca infra/.env). env_file de abajo solo entrega variables dentro de los contenedores.
+# Con Postgres local para probar el esquema y RLS (el login sigue en Supabase Auth):
+#   docker compose --env-file .env -f infra/docker-compose.yml --profile local up --build
 # App en http://localhost:8080
 
 name: moduar
+
+x-salud: &salud
+  interval: 15s
+  timeout: 5s
+  retries: 5
+  start_period: 30s
 
 x-node: &node
   restart: unless-stopped
@@ -50,6 +58,10 @@ services:
       PLANO_URL: http://plano:4003
       # Ajustes → WhatsApp. Sin el perfil whatsapp, la pantalla avisa que el servicio no está corriendo.
       WHATSAPP_URL: http://whatsapp:4004
+    # Igual que en coolify.yml: así `docker compose ps` muestra quién está caído.
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/login"]
 
   agente:
     <<: *node
@@ -67,6 +79,9 @@ services:
       IA_CONFIG_ARCHIVO: /datos-agente/ia.json
     volumes:
       - agente-datos:/datos-agente
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4001/salud"]
 
   # Puente de WhatsApp (Baileys), solo con --profile whatsapp. Cada empresa vincula su número
   # con un QR en Ajustes. Las sesiones vinculadas y los números que registra cada persona en Ajustes quedan en el volumen
