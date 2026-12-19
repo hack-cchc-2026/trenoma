@@ -3,13 +3,14 @@
 # - La configuración de nginx va dentro de la imagen.
 # - Las variables se escriben en Coolify, nunca en el repo: SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DATABASE_URL y,
 #   si se quiere un modelo de IA por defecto, las de infra/.env.example. Sin ellas, se elige en Ajustes.
-# Coolify entrega todas las variables a todos los servicios: las que no le tocan a cada uno se dejan vacías aquí.
+# Coolify entrega todas las variables a todos los servicios: las que no le tocan a cada uno se tapan aquí
+# con "no-aplica". No sirve dejarlas vacías: Coolify rellena las vacías con el valor real.
 
 x-sin-secretos: &sin-secretos
-  DATABASE_URL: ""
-  SUPABASE_SECRET_KEY: ""
-  IA_API_KEY: ""
-  AI_GATEWAY_API_KEY: ""
+  DATABASE_URL: no-aplica
+  SUPABASE_SECRET_KEY: no-aplica
+  IA_API_KEY: no-aplica
+  AI_GATEWAY_API_KEY: no-aplica
 
 x-salud: &salud
   interval: 15s
@@ -61,7 +62,7 @@ services:
       PLANO_URL: http://plano:4003
       SUPABASE_URL: ${SUPABASE_URL}
       DATABASE_URL: ${DATABASE_URL}
-      SUPABASE_SECRET_KEY: ""
+      SUPABASE_SECRET_KEY: no-aplica
       # Modelo elegido en Ajustes, por empresa. Queda en el volumen.
       IA_CONFIG_ARCHIVO: /datos-agente/ia.json
     volumes:
