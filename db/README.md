@@ -8,10 +8,13 @@ Esquema de Supabase Postgres, RLS por `empresa_id`, login con roles y registro d
 - `migrations/0002_storage_fotos.sql`: bucket privado `fotos` separado por empresa (solo Supabase).
 - `migrations/0003_vistas_contrato.sql`: vistas que entregan `Hallazgo`, `Registro` y `EstadoAgente` listos (ver abajo).
 - `migrations/0004_codigo_hallazgo.sql`: si un hallazgo llega sin `codigo`, la base pone el siguiente de la obra (`H-001`, `H-002`…).
+- `migrations/0005_search_path.sql`: `search_path` fijo en las funciones de `app` (aviso del revisor de Supabase).
+- `migrations/0006_nivel_servicio.sql`: vencimiento y estado de servicio del semáforo en `hallazgo_contrato` (ver abajo).
 - `local/00_supabase.sql`: roles y `auth.*` de Supabase para el Postgres local. **No correr en Supabase.**
 - `pruebas/aislamiento.sql`: prueba de aislamiento entre empresas y de las reglas. Deshace todo al terminar.
 - `pruebas/vistas.sql`: prueba de las vistas de 0003 e imprime muestras JSON. Deshace todo al terminar.
 - `pruebas/codigo.sql`: prueba del correlativo de 0004. Deshace todo al terminar.
+- `pruebas/servicio.sql`: prueba del nivel de servicio de 0006, con horas fijas. Deshace todo al terminar.
 - `aplicar.sh`: carga migraciones y seed y corre las pruebas.
 
 ## Aplicar
@@ -58,6 +61,11 @@ se aplica igual (con el token del usuario solo ve su empresa).
 
 - `orden` es la lista priorizada del día: abiertos primero, luego rojo, amarillo y verde,
   y dentro de eso los más antiguos.
+- `vence_en` y `servicio` (0006) son el nivel de servicio: rojo vence al terminar el día del
+  reporte (hora de Chile), amarillo a los 7 días y verde a los 30. `servicio` es `a_tiempo`,
+  `por_vencer` (quedan < 2 h en rojo o < 1 día en amarillo y verde), `vencido`, `cumplido`,
+  `atrasado` o `null` si se rechazó. No van dentro de `dato` porque el contrato `Hallazgo` no los
+  tiene: léelos como columnas, `select dato, vence_en, servicio from hallazgo_contrato …`.
 - Con supabase-js: `supabase.from("hallazgo_contrato").select("dato").eq("obra_id", id).order("orden")`.
 - Pausar: si quien llama no es `jefa_obra`, el `update` no toca ninguna fila (RLS); el
   registro de `pausar_agente`/`reanudar_agente` lo escribe la base sola.
