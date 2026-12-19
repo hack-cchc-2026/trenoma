@@ -61,6 +61,7 @@ const kapso =
         url: process.env.KAPSO_URL,
         numeros: numerosKapso,
         crearReceptor: puenteDe,
+        archivo: join(datos, "kapso-pendientes.json"),
       })
     : undefined;
 
@@ -82,6 +83,7 @@ process.on("unhandledRejection", (e) => console.error("[whatsapp] falla sin aten
 
 const vinculadas = conexiones.iniciar();
 if (kapso) console.log(`Kapso: ${numerosKapso.length} número(s) por la API oficial, webhook en /api/whatsapp/kapso`);
+void kapso?.iniciar();
 console.log(`Puente de WhatsApp en marcha: ${vinculadas} empresa(s) vinculada(s), ${fijos.size} número(s) del .env, ${numeros.deTodos().length} de Ajustes, agente en ${agenteUrl}`);
 
 for (const senal of ["SIGINT", "SIGTERM"] as const) {

@@ -55,11 +55,23 @@ y separación por empresa. Solo cambia por dónde entran y salen los mensajes (`
 
 Si esa empresa tenía un número vinculado con QR, desvincúlalo en Ajustes **antes** del paso 3: con Kapso puesto, Ajustes ya no
 deja desvincular y quedarían dos puertas. Las tres variables van juntas: si hay `KAPSO_NUMEROS` y falta otra, el puente no parte.
-La Cloud API solo deja mandar texto libre dentro de 24 horas desde el último mensaje de cada persona.
-Las respuestas a un reporte siempre caen dentro. Los avisos que inicia el agente de fondo (3.28: asignaciones,
-seguimiento) también salen por Kapso, pero a quien no le ha escrito al número en las últimas 24 horas Meta
-se los rechaza (llega `whatsapp.message.failed`, código 131047). Para eso hace falta una plantilla aprobada
-en Kapso; mientras tanto, conviene que cada trabajador le escriba «hola» al número al empezar la jornada.
+
+### A quien no ha escrito en 24 horas
+
+La Cloud API solo deja mandar texto libre dentro de 24 horas desde el último mensaje de cada persona. Las respuestas
+a un reporte siempre caen dentro. Para los avisos que inicia el agente de fondo (3.28), el puente pregunta antes a
+Kapso cuándo escribió esa persona (`src/plantilla.ts` y `src/kapso.ts`):
+
+1. **Dentro del plazo:** sale el mensaje normal.
+2. **Fuera del plazo:** sale la plantilla `moduar_aviso_obra`, con la primera línea del aviso y el botón **Ver mensaje**.
+   Al tocarlo, o al escribir cualquier cosa, se abre el plazo y sale el mensaje completo. Si se juntan varios avisos, va
+   una plantilla por hora como máximo y después salen todos en orden. Esperan hasta 12 horas en `kapso-pendientes.json`.
+3. **Sin plantilla aprobada:** el puente responde `sin_whatsapp`, y el agente le avisa a la jefa o busca a otra persona.
+
+La plantilla la crea el puente al partir, si la cuenta no la tiene, y Meta la revisa (suele tardar hasta 24 horas). En el
+log sale `[kapso] plantilla moduar_aviso_obra: PENDING`. No hay que reiniciar cuando la aprueben. Meta no deja editarla:
+para cambiar el texto hay que cambiar también el nombre en `src/plantilla.ts`. Mientras no esté aprobada, conviene que
+cada trabajador le escriba «llegué» al número al empezar la jornada.
 
 ## Un número por empresa
 

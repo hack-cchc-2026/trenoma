@@ -7,6 +7,8 @@
  *   corre después, aparte.
  * - Sale: `POST {KAPSO_URL}/meta/whatsapp/v24.0/{phone_number_id}/messages` con `X-API-Key`.
  *
+ * - Fuera de las 24 horas desde el último mensaje de la persona, Meta solo acepta una plantilla aprobada: ver `plantilla.ts`.
+ *
  * Cada `phone_number_id` es de una sola empresa (`KAPSO_NUMEROS`) y tiene su propio puente: un número atiende solo
  * a su gente, igual que con Baileys. El resto (quién escribe, sesión, obra, foto, conversación) no cambia.
  */
@@ -14,6 +16,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { VinculoWhatsApp } from "@trenoma/contracts";
 import type { Receptor } from "./conexiones.ts";
 import { normalizarTelefono } from "./contactos.ts";
+import { BOTON, conPlantilla, crearPendientes, PLANTILLA } from "./plantilla.ts";
 import { LIMITE_FOTO_BYTES, type Entrante } from "./puente.ts";
 
 export interface NumeroKapso {
@@ -51,6 +54,9 @@ export interface OpcionesKapso {
   /** Para pruebas: llama a Kapso sin red. */
   pedir?: (url: string, init: RequestInit) => Promise<Response>;
   log?: (texto: string) => void;
+  /** Dónde quedan los mensajes que esperan a que la persona responda la plantilla. Sin archivo, en memoria. */
+  archivo?: string | null;
+  ahora?: () => number;
 }
 
 /** Firma del cuerpo tal como llegó: HMAC-SHA256 en hex, sin prefijo. */
@@ -67,6 +73,9 @@ interface MensajeKapso {
   from?: string;
   text?: { body?: string };
   image?: { caption?: string };
+  /** Toque del botón de una plantilla. */
+  button?: { text?: string; payload?: string };
+  interactive?: { button_reply?: { id?: string; title?: string } };
   kapso?: {
     direction?: string;
     media_url?: string;
@@ -81,6 +90,13 @@ interface CargaKapso {
 }
 
 const RECORDADOS = 2000;
+/** Meta cuenta 24 horas desde el último mensaje de la persona. Con un margen, para no llegar justo. */
+const VENTANA_MS = 24 * 60 * 60_000 - 5 * 60_000;
+/** Con una plantilla sin responder, lo demás se junta: no se manda otra hasta que pase este rato. */
+const REPETIR_PLANTILLA_MS = 60 * 60_000;
+/** Cada cuánto se vuelve a preguntar si Meta ya aprobó la plantilla. */
+const REVISAR_PLANTILLA_MS = 60_000;
+const NADA_PENDIENTE = "Ya te mandé todo lo que tenías pendiente.";
 
 export function crearKapso(opciones: OpcionesKapso) {
   const base = (opciones.url ?? "https://api.kapso.ai").replace(/\/$/, "");
@@ -90,6 +106,10 @@ export function crearKapso(opciones: OpcionesKapso) {
   /** Último mensaje recibido de cada teléfono, para marcarlo leído y mostrar "escribiendo…". */
   const ultimos = new Map<string, string>();
   const enCurso = new Set<Promise<void>>();
+  const ahora = opciones.ahora ?? Date.now;
+  const pendientes = crearPendientes(opciones.archivo ?? null, ahora);
+  /** Cuándo escribió cada teléfono por última vez, según lo que llegó desde que partió el puente. */
+  const escribio = new Map<string, number>();
 
   function recordar(clave: string): boolean {
     if (vistos.has(clave)) return false;
@@ -98,20 +118,95 @@ export function crearKapso(opciones: OpcionesKapso) {
     return true;
   }
 
-  async function llamar(phone_number_id: string, cuerpo: object): Promise<void> {
+  async function llamar(phone_number_id: string, cuerpo: object, esperaMs = 15_000): Promise<void> {
     const res = await pedir(`${base}/meta/whatsapp/v24.0/${phone_number_id}/messages`, {
       method: "POST",
       headers: { "X-API-Key": opciones.apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({ messaging_product: "whatsapp", ...cuerpo }),
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(esperaMs),
     });
     if (!res.ok) throw new Error(`Kapso respondió ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
+  }
+
+  async function consultar(ruta: string, cuerpo?: object): Promise<Record<string, unknown>> {
+    const res = await pedir(`${base}${ruta}`, {
+      method: cuerpo ? "POST" : "GET",
+      headers: { "X-API-Key": opciones.apiKey, ...(cuerpo && { "Content-Type": "application/json" }) },
+      ...(cuerpo && { body: JSON.stringify(cuerpo) }),
+      signal: AbortSignal.timeout(4_000),
+    });
+    if (!res.ok) throw new Error(`Kapso respondió ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
+    return (await res.json()) as Record<string, unknown>;
+  }
+
+  /** Si se le puede mandar texto libre. Si Kapso no lo dice, se intenta igual. */
+  async function ventanaAbierta(numero: NumeroKapso, telefono: string): Promise<boolean> {
+    const abierta = (ms: number) => ms > ahora() - VENTANA_MS;
+    if (abierta(escribio.get(`${numero.id}:${telefono}`) ?? 0)) return true;
+    try {
+      const { data } = await consultar(`/platform/v1/whatsapp/conversations?phone_number_id=${numero.id}&phone_number=${telefono}&per_page=20`);
+      if (!Array.isArray(data)) return true;
+      return (data as { kapso?: { last_inbound_at?: string | null } }[]).some((c) => abierta(Date.parse(c.kapso?.last_inbound_at ?? "") || 0));
+    } catch (e) {
+      log(`[kapso] no se supo si el plazo de 24 horas está abierto: ${(e as Error).message}`);
+      return true;
+    }
+  }
+
+  const plantillas = new Map<string, { lista: boolean; revisada: number; estado: string | null }>();
+  /** Busca la plantilla en la cuenta del número y la crea si no está. Meta la aprueba después. */
+  async function revisarPlantilla(numero: NumeroKapso): Promise<void> {
+    const previa = plantillas.get(numero.id);
+    plantillas.set(numero.id, { lista: previa?.lista ?? false, estado: previa?.estado ?? null, revisada: ahora() });
+    const n = await consultar(`/platform/v1/whatsapp/phone_numbers/${numero.id}`);
+    const cuenta = ((n.data ?? n) as { business_account_id?: string }).business_account_id;
+    if (!cuenta) throw new Error("el número no dice a qué cuenta de WhatsApp pertenece");
+    const ruta = `/meta/whatsapp/v24.0/${cuenta}/message_templates`;
+    const { data } = await consultar(`${ruta}?name=${PLANTILLA.name}&limit=50`);
+    if (!Array.isArray(data)) throw new Error("no se pudo leer la lista de plantillas");
+    const actual = (data as { name?: string; language?: string; status?: string }[]).find((t) => t.name === PLANTILLA.name && t.language === PLANTILLA.language);
+    const estado = String((actual ?? (await consultar(ruta, PLANTILLA))).status ?? "PENDING").toUpperCase();
+    if (estado !== previa?.estado) log(`[kapso] plantilla ${PLANTILLA.name}: ${actual ? "" : "recién creada, "}${estado}`);
+    plantillas.set(numero.id, { lista: estado === "APPROVED", estado, revisada: ahora() });
+  }
+  async function plantillaLista(numero: NumeroKapso): Promise<boolean> {
+    const p = plantillas.get(numero.id);
+    if (!p?.lista && (!p || p.revisada <= ahora() - REVISAR_PLANTILLA_MS)) {
+      const revision = revisarPlantilla(numero).catch((e) => log(`[kapso] no se pudo revisar la plantilla: ${(e as Error).message}`));
+      // El agente espera la respuesta: si Kapso demora, sirve para el próximo aviso.
+      let reloj: NodeJS.Timeout | undefined;
+      await Promise.race([revision, new Promise<void>((listo) => (reloj = setTimeout(listo, 6_000)))]);
+      clearTimeout(reloj);
+    }
+    return plantillas.get(numero.id)?.lista ?? false;
+  }
+
+  const enviarTexto = (numero: NumeroKapso, telefono: string, texto: string) =>
+    llamar(numero.id, { recipient_type: "individual", to: telefono, type: "text", text: { body: texto, preview_url: false } });
+
+  const entregando = new Map<string, Promise<number>>();
+  /** Manda lo que esperaba a que la persona respondiera, en orden. Lo que falla queda para la próxima. */
+  function entregarPendientes(numero: NumeroKapso, telefono: string): Promise<number> {
+    const clave = `${numero.id}:${telefono}`;
+    const actual = entregando.get(clave);
+    if (actual) return actual;
+    const p = (async () => {
+      let n = 0;
+      for (const item of pendientes.de(clave)) {
+        await enviarTexto(numero, telefono, item.texto);
+        pendientes.quitar(clave, item);
+        n++;
+      }
+      return n;
+    })().finally(() => entregando.delete(clave));
+    entregando.set(clave, p);
+    return p;
   }
 
   const puentes = new Map<string, { numero: NumeroKapso; receptor: Receptor }>();
   for (const numero of opciones.numeros) {
     const receptor = opciones.crearReceptor(numero.empresa_id, {
-      enviar: (telefono, texto) => llamar(numero.id, { recipient_type: "individual", to: telefono, type: "text", text: { body: texto, preview_url: false } }),
+      enviar: (telefono, texto) => enviarTexto(numero, telefono, texto),
       // La Cloud API muestra "escribiendo…" al marcar leído el último mensaje; se apaga sola al responder.
       escribiendo: async (telefono, activo) => {
         const id = ultimos.get(`${numero.id}:${telefono}`);
@@ -151,6 +246,23 @@ export function crearKapso(opciones: OpcionesKapso) {
       return;
     }
     if (m.id) ultimos.set(`${phone_number_id}:${telefono}`, m.id);
+    escribio.set(`${phone_number_id}:${telefono}`, ahora());
+
+    // Cualquier mensaje abre el plazo: primero sale lo que estaba esperando, y después se atiende lo que escribió.
+    let entregados = 0;
+    let fallo = false;
+    try {
+      entregados = await entregarPendientes(puente.numero, telefono);
+    } catch (e) {
+      fallo = true;
+      log(`[kapso] no salió un mensaje pendiente: ${(e as Error).message}`);
+    }
+    const toque = m.type === "button" ? m.button?.text : m.type === "interactive" ? m.interactive?.button_reply?.title : m.type === "text" ? m.text?.body : undefined;
+    if (toque?.trim().toLowerCase() === BOTON.toLowerCase()) {
+      // El botón ya hizo lo suyo: no es algo que deba leer el agente.
+      if (entregados === 0 && !fallo) await enviarTexto(puente.numero, telefono, NADA_PENDIENTE);
+      return;
+    }
 
     const entrante: Entrante = { telefono, texto: "", foto: null, otro: null };
     if (m.type === "text") {
@@ -196,6 +308,11 @@ export function crearKapso(opciones: OpcionesKapso) {
       return 200;
     },
 
+    /** Deja lista la plantilla de cada número, para que Meta la apruebe antes de que haga falta. */
+    async iniciar(): Promise<void> {
+      for (const { numero } of puentes.values()) await plantillaLista(numero);
+    },
+
     /** El número de Kapso de una empresa, para Ajustes. */
     vinculo(empresa_id: string): VinculoWhatsApp | null {
       const p = [...puentes.values()].find((x) => x.numero.empresa_id === empresa_id);
@@ -207,14 +324,32 @@ export function crearKapso(opciones: OpcionesKapso) {
 
     /**
      * Aviso que inicia el agente de fondo (3.28). null si la empresa no está en Kapso (sale por el QR).
-     * Ojo: la API oficial solo deja escribir texto libre dentro de 24 h desde el último mensaje de esa persona;
-     * fuera de esa ventana Meta lo rechaza después (llega como `whatsapp.message.failed`), salvo con plantilla.
+     * Si esa persona no ha escrito en 24 h, sale la plantilla con un resumen y el mensaje completo espera a que
+     * responda. Sin plantilla aprobada devuelve "sin_whatsapp": el agente le avisa a la jefa o busca a otra persona.
      */
-    async enviar(empresa_id: string, telefono: string, texto: string): Promise<"enviado" | "fallido" | null> {
+    async enviar(empresa_id: string, telefono: string, texto: string): Promise<"enviado" | "fallido" | "sin_whatsapp" | null> {
       const p = [...puentes.values()].find((x) => x.numero.empresa_id === empresa_id);
       if (!p) return null;
+      const clave = `${p.numero.id}:${telefono}`;
       try {
-        await llamar(p.numero.id, { recipient_type: "individual", to: telefono, type: "text", text: { body: texto, preview_url: false } });
+        if (await ventanaAbierta(p.numero, telefono)) {
+          await entregarPendientes(p.numero, telefono);
+          await enviarTexto(p.numero, telefono, texto);
+          return "enviado";
+        }
+        if (!(await plantillaLista(p.numero))) {
+          log("[kapso] no salió un aviso: pasaron 24 horas sin que la persona escriba y la plantilla no está aprobada");
+          return "sin_whatsapp";
+        }
+        const item = pendientes.agregar(clave, texto);
+        if (pendientes.plantillaEn(clave) > ahora() - REPETIR_PLANTILLA_MS) return "enviado";
+        try {
+          await llamar(p.numero.id, conPlantilla(telefono, texto), 8_000);
+        } catch (e) {
+          pendientes.quitar(clave, item);
+          throw e;
+        }
+        pendientes.marcarPlantilla(clave);
         return "enviado";
       } catch (e) {
         log(`[kapso] no salió un aviso del agente: ${(e as Error).message}`);
