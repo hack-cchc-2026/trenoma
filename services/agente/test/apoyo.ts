@@ -1,0 +1,90 @@
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import type { Rol, Token } from "@trenoma/contracts";
+import { ErrorSesion } from "@trenoma/login";
+import { simulateReadableStream } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+import { crearApp } from "../src/app.ts";
+import { claims, type Alcance, type Base } from "../src/base.ts";
+
+const sql = (ruta: string) => readFileSync(new URL(`../../../${ruta}`, import.meta.url), "utf8");
+
+/** Postgres en memoria con el esquema, las reglas RLS y el seed reales. */
+export async function crearBase() {
+  const pg = new PGlite();
+  for (const f of ["db/local/00_supabase.sql", "db/migrations/0001_esquema.sql", "datos/seed.sql"]) await pg.exec(sql(f));
+
+  const conexion = (conRls: boolean): Base => ({
+    comoUsuario: (token, hacer) =>
+      pg.transaction(async (tx) => {
+        await tx.query("select set_config('request.jwt.claims', $1, true)", [claims(token)]);
+        if (conRls) await tx.exec("set local role authenticated");
+        return hacer(async (texto, valores = []) => (await tx.query(texto, valores)).rows as never);
+      }),
+  });
+  return { pg, base: conexion(true), sinRls: conexion(false) };
+}
+
+const alcance = (letra: string, usuario: number, nombre: string, rol: Rol): Alcance => {
+  const id = (n: number) => `${letra.repeat(8)}-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  return { token: { sub: id(usuario), nombre, empresa_id: id(1), rol, exp: 9_999_999_999 }, obra_id: id(2) };
+};
+/** Ids del seed. */
+export const andes = alcance("a", 102, "Pedro Soto", "capataz");
+export const biobio = alcance("b", 102, "Luis Espinoza", "capataz");
+export const bodeguero = alcance("a", 106, "Raúl Cortés", "bodeguero");
+
+type Paso = string | { herramienta: string; entrada: unknown }[];
+
+/** Modelo simulado: responde estos pasos en orden, texto o llamadas a herramientas. */
+export function modeloCon(...pasos: Paso[]) {
+  const usage = {
+    inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
+    outputTokens: { total: 1, text: 1, reasoning: undefined },
+  };
+  let n = 0;
+  return new MockLanguageModelV4({
+    doStream: async () => {
+      const paso = pasos[Math.min(n++, pasos.length - 1)]!;
+      const partes =
+        typeof paso === "string"
+          ? [
+              { type: "text-start" as const, id: "t" },
+              { type: "text-delta" as const, id: "t", delta: paso },
+              { type: "text-end" as const, id: "t" },
+            ]
+          : paso.map((p, i) => ({
+              type: "tool-call" as const,
+              toolCallId: `${n}-${i}`,
+              toolName: p.herramienta,
+              input: JSON.stringify(p.entrada),
+            }));
+      const unified = typeof paso === "string" ? ("stop" as const) : ("tool-calls" as const);
+      return {
+        stream: simulateReadableStream({
+          chunks: [...partes, { type: "finish" as const, finishReason: { unified, raw: undefined }, usage }],
+        }),
+      };
+    },
+  });
+}
+
+export const dice = (text: string, role = "user") => ({ id: "m", role, parts: [{ type: "text", text }] });
+
+/** Envía un mensaje por la ruta del chat, como lo hace la app. */
+export async function chatear(base: Base, modelo: MockLanguageModelV4, quien: Alcance, messages: unknown[], obra_id = quien.obra_id) {
+  const app = crearApp({
+    base,
+    modelo,
+    autorizar: async (_, roles) => {
+      if (!roles.includes(quien.token.rol)) throw new ErrorSesion("sin_permiso", "Tu rol no puede hacer esto");
+      return quien.token as Token;
+    },
+  });
+  const r = await app.request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ obra_id, messages }),
+  });
+  return { status: r.status, texto: await r.text() };
+}
