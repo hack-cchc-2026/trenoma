@@ -10,6 +10,7 @@
   "scripts": {
     "check": "tsc --noEmit && node --test test/*.test.ts",
     "dev": "node --watch --env-file-if-exists=../../.env src/servidor.ts",
+    "evaluar": "node --env-file-if-exists=../../.env evaluacion/evaluar.ts",
     "start": "node src/servidor.ts"
   },
   "dependencies": {

@@ -1,23 +1,24 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import type { Rol, Token } from "@trenoma/contracts";
 import { ErrorSesion } from "@trenoma/login";
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { crearApp } from "../src/app.ts";
-import { claims, type Alcance, type Base } from "../src/base.ts";
+import { claims, ZONA_HORARIA, type Alcance, type Base } from "../src/base.ts";
 
 const sql = (ruta: string) => readFileSync(new URL(`../../../${ruta}`, import.meta.url), "utf8");
 
 /** Postgres en memoria con el esquema, las reglas RLS y el seed reales. */
 export async function crearBase() {
   const pg = new PGlite();
-  for (const f of ["db/local/00_supabase.sql", "db/migrations/0001_esquema.sql", "datos/seed.sql"]) await pg.exec(sql(f));
+  const migraciones = readdirSync(new URL("../../../db/migrations/", import.meta.url)).sort().map((f) => `db/migrations/${f}`);
+  for (const f of ["db/local/00_supabase.sql", ...migraciones, "datos/seed.sql"]) await pg.exec(sql(f));
 
   const conexion = (conRls: boolean): Base => ({
     comoUsuario: (token, hacer) =>
       pg.transaction(async (tx) => {
-        await tx.query("select set_config('request.jwt.claims', $1, true)", [claims(token)]);
+        await tx.query("select set_config('request.jwt.claims', $1, true), set_config('timezone', $2, true)", [claims(token), ZONA_HORARIA]);
         if (conRls) await tx.exec("set local role authenticated");
         return hacer(async (texto, valores = []) => (await tx.query(texto, valores)).rows as never);
       }),
@@ -72,7 +73,13 @@ export function modeloCon(...pasos: Paso[]) {
 export const dice = (text: string, role = "user") => ({ id: "m", role, parts: [{ type: "text", text }] });
 
 /** Envía un mensaje por la ruta del chat, como lo hace la app. */
-export async function chatear(base: Base, modelo: MockLanguageModelV4, quien: Alcance, messages: unknown[], obra_id = quien.obra_id) {
+export async function chatear(
+  base: Base,
+  modelo: MockLanguageModelV4,
+  quien: Alcance,
+  messages: unknown[],
+  obra_id = quien.obra_id,
+) {
   const app = crearApp({
     base,
     modelo,

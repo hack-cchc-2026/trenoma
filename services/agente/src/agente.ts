@@ -1,3 +1,4 @@
+import type { Hallazgo } from "@trenoma/contracts";
 import { isStepCount, ToolLoopAgent, type LanguageModel } from "ai";
 import type { Alcance, Base } from "./base.ts";
 import { ErrorAgente } from "./errores.ts";
@@ -14,13 +15,15 @@ export interface OpcionesAgente {
   alcance: Alcance;
   /** UIMessage del AI SDK, tal como llegan del chat. */
   mensajes: unknown[];
+  /** Recibe cada hallazgo guardado. */
+  alProponer?: (hallazgo: Hallazgo) => void;
 }
 
 /**
  * Arma el agente para un mensaje de un usuario en una obra. Se crea uno por petición, porque sus
  * herramientas quedan atadas a esa empresa y esa obra.
  */
-export async function prepararAgente({ modelo, base, alcance, mensajes }: OpcionesAgente) {
+export async function prepararAgente({ modelo, base, alcance, mensajes, alProponer }: OpcionesAgente) {
   const conversacion = leerMensajes(mensajes);
 
   const [obra] = await base.comoUsuario(alcance.token, (consultar) =>
@@ -35,7 +38,7 @@ export async function prepararAgente({ modelo, base, alcance, mensajes }: Opcion
   const agente = new ToolLoopAgent({
     model: modelo,
     instructions: INSTRUCCIONES,
-    tools: crearHerramientas(base, alcance, conversacion.frases),
+    tools: crearHerramientas(base, alcance, conversacion, alProponer),
     stopWhen: isStepCount(MAX_PASOS),
   });
   return { agente, mensajes: conversacion.mensajes };

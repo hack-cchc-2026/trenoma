@@ -17,6 +17,7 @@ pnpm --filter @trenoma/agente dev     # http://localhost:4002
 | `DATABASE_URL` | Conexión directa a Postgres. En Supabase está en Connect. Es secreta |
 | `MODELO_IA` | `proveedor/modelo`, según la lista de Vercel AI Gateway. Debe ver imágenes y usar herramientas |
 | `AI_GATEWAY_API_KEY` | Llave de Vercel AI Gateway. Es secreta |
+| `PORT` | Opcional. En local es 4002; docker compose usa 4001 |
 
 Para usar la llave de un proveedor sin pasar por Gateway, instala su paquete del AI SDK y entrega ese modelo a `crearApp` en `src/servidor.ts`. El resto no cambia.
 
@@ -34,7 +35,29 @@ useChat({
 });
 ```
 
-La foto va en el mensaje como `data:` en JPG, PNG o WebP, hasta 7 MB. No se aceptan enlaces.
+La foto va en el mensaje como `data:` en JPG, PNG o WebP, hasta 7 MB. No se aceptan enlaces. Si la app ya la subió a Storage, manda su ruta en `metadata.foto_id` del mismo mensaje.
+
+Cada hallazgo guardado llega como una parte `data-hallazgo`, con el `Hallazgo` del contrato y su código (`H-001`). `foto_url` va en `null`: en la base queda la ruta de Storage, que no sirve como enlace, y la foto ya se ve en el chat.
+
+Si una herramienta falla, su parte queda en `output-error`, con el motivo. En ese caso no hay `data-hallazgo`.
+
+## Cómo clasifica
+
+- **Tipo:** uno de la lista fija de `src/tipos.ts`. Para agregar uno, se escribe ahí con una pista de cómo reconocerlo.
+- **Zona:** un recinto de la planilla, según lo que dice la persona o un letrero que se lea en la foto. Si falta, el agente pregunta una vez. Si no se sabe, queda en `null`.
+- **Partida:** una del presupuesto de la obra, o `null` si ninguna corresponde.
+
+La foto la sube la app al bucket privado `fotos`. El agente guarda su ruta en `foto_url` solo si está en la carpeta de esa empresa y esa obra. Si no, el hallazgo queda sin foto. Para mostrarla hay que firmar la ruta.
+
+## Medir si clasifica bien
+
+```sh
+pnpm --filter @trenoma/agente evaluar
+```
+
+Corre los casos de `evaluacion/casos.json` con el modelo del `.env` y muestra los aciertos de tipo, zona y partida. Usa el seed en memoria, así que solo necesita `MODELO_IA` y `AI_GATEWAY_API_KEY`. Cada corrida gasta créditos.
+
+Para probar con fotos, déjalas en `evaluacion/fotos/` y agrega `"foto": "nombre.jpg"` al caso. El repo es público: sin caras, patentes ni nombres.
 
 ## Herramientas
 
@@ -42,7 +65,7 @@ La foto va en el mensaje como `data:` en JPG, PNG o WebP, hasta 7 MB. No se acep
 |---|---|
 | `buscar_recintos` | Ubica por código, nombre o piso |
 | `buscar_partidas` | Encuentra la partida |
-| `ver_cuadrillas` | Cuadrillas con sus trabajadores |
+| `ver_cuadrillas` | Cuadrillas con sus trabajadores y quién está disponible |
 | `ver_hallazgos` | Últimos hallazgos, para no repetir |
 | `proponer_hallazgo` | Guarda una propuesta. Es la única que escribe |
 
@@ -60,6 +83,6 @@ Va en `src/herramientas.ts`. Sigue las reglas del comentario de `crearHerramient
 
 ## Pendiente
 
-- Probar con un modelo real.
-- Guardar la foto en Storage y su ruta en `foto_path`. Hoy el modelo la ve, pero no se guarda.
-- `vence_en` queda vacío hasta la tarea 2.2.
+- Correr `evaluar` con el modelo elegido y con fotos.
+- Probar el chat completo con el Supabase real: token, base y foto.
+- `POST /api/hallazgos` del contrato, para reportar sin chat.

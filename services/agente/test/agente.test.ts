@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import { Hallazgo } from "@trenoma/contracts";
 import { asSchema, type FlexibleSchema } from "ai";
 import { MAX_PASOS } from "../src/agente.ts";
 import type { Alcance, Base } from "../src/base.ts";
@@ -16,6 +17,7 @@ beforeEach(async () => {
 
 const PROPUESTA = {
   frase: "Hay filtración en el baño del 304",
+  foto: null,
   tipo: "Filtración",
   codigo_recinto: "D-304-B",
   codigo_partida: "3.2.1",
@@ -27,17 +29,21 @@ const PROPUESTA = {
 const proponer = (cambios = {}) => [{ herramienta: "proponer_hallazgo", entrada: { ...PROPUESTA, ...cambios } }];
 const hallazgos = async () => (await pg.query<Record<string, unknown>>("select * from public.hallazgo order by creado_en")).rows;
 
-/** Corre una herramienta sin modelo. */
+/** Corre una herramienta sin modelo. Devuelve lo que vería: el resultado o el error. */
 async function usar(nombre: string, entrada: unknown, quien: Alcance, con: Base = base): Promise<string> {
-  const herramienta = crearHerramientas(con, quien, [PROPUESTA.frase])[nombre as "buscar_recintos"];
-  return JSON.stringify(await herramienta.execute!(entrada as never, { toolCallId: "1", messages: [], context: {} } as never));
+  const herramienta = crearHerramientas(con, quien, { frases: [PROPUESTA.frase], fotos: [] })[nombre as "buscar_recintos"];
+  try {
+    return JSON.stringify(await herramienta.execute!(entrada as never, { toolCallId: "1", messages: [], context: {} } as never));
+  } catch (e) {
+    return `error: ${(e as Error).message}`;
+  }
 }
 
 test("un reporte termina en un hallazgo propuesto, a nombre de quien reportó", async () => {
   const modelo = modeloCon(
     [
-      { herramienta: "buscar_recintos", entrada: { texto: "304 bano", piso: null } },
-      { herramienta: "buscar_partidas", entrada: { texto: "impermeabilizacion", capa: null } },
+      { herramienta: "buscar_recintos", entrada: { texto: "304 bano", nivel: null } },
+      { herramienta: "buscar_partidas", entrada: { texto: "impermeabilizacion", especialidad: null } },
     ],
     [{ herramienta: "ver_cuadrillas", entrada: { especialidad: "sanitaria" } }],
     proponer(),
@@ -56,16 +62,25 @@ test("un reporte termina en un hallazgo propuesto, a nombre de quien reportó", 
   assert.equal(h!.texto, "Hay filtración en el baño del 304");
   assert.equal(h!.empresa_id, andes.token.empresa_id);
   assert.equal(h!.reportado_por, andes.token.sub);
-  assert.equal(h!.capa, "sanitaria");
+  assert.equal(h!.partida_id, "aaaaaaaa-0000-4000-8000-000000000203");
   assert.equal(h!.aprobado_por, null);
 
-  const registro = await pg.query("select accion, actor, actor_id from public.registro");
-  assert.deepEqual(registro.rows, [{ accion: "crear_hallazgo", actor: "agente", actor_id: andes.token.sub }]);
+  const registro = await pg.query("select accion, quien_tipo, que from public.registro");
+  assert.deepEqual(registro.rows, [{ accion: "proponer", quien_tipo: "agente", que: "propuso H-001" }]);
+
+  // El chat recibe el hallazgo como lo pide el contrato, con la hora de Chile.
+  const parte = r.texto.split("\n").find((l) => l.includes('"data-hallazgo"'))!;
+  const { data } = JSON.parse(parte.slice("data: ".length));
+  const hallazgo = Hallazgo.parse(data);
+  assert.equal(hallazgo.codigo, "H-001");
+  assert.equal(hallazgo.zona!.codigo, "D-304-B");
+  assert.equal(hallazgo.asignacion_propuesta!.trabajador!.nombre, "M. Rojas");
+  assert.match(hallazgo.creado_en, /-0[34]:00$/);
 });
 
 const LECTURAS = [
-  ["buscar_recintos", { texto: "", piso: null }, "D-304-B", "C1-E"],
-  ["buscar_partidas", { texto: "", capa: null }, "Protecciones colectivas", "Barandas de escalera"],
+  ["buscar_recintos", { texto: "", nivel: null }, "D-304-B", "C1-E"],
+  ["buscar_partidas", { texto: "", especialidad: null }, "Protecciones colectivas", "Barandas de escalera"],
   ["ver_cuadrillas", { especialidad: null }, "J. Reyes", "F. Henríquez"],
   ["ver_hallazgos", { codigo_recinto: null, estado: null }, "Hallazgo de Andes", "Hallazgo de Biobío"],
 ] as const;
@@ -73,7 +88,7 @@ const LECTURAS = [
 for (const [candado, con] of [["con las reglas de la base", base], ["solo con el filtro de las herramientas", sinRls]] as const) {
   test(`cada empresa lee solo lo suyo, ${candado}`, async () => {
     for (const [q, texto] of [[andes, "Hallazgo de Andes"], [biobio, "Hallazgo de Biobío"]] as const) {
-      await pg.query("insert into public.hallazgo (empresa_id, obra_id, texto) values ($1, $2, $3)", [q.token.empresa_id, q.obra_id, texto]);
+      await pg.query("insert into public.hallazgo (empresa_id, obra_id, texto, tipo, prioridad, solucion_propuesta, reportado_por) values ($1, $2, $3, 'Otro', 'verde', 'x', $4)", [q.token.empresa_id, q.obra_id, texto, q.token.sub]);
     }
     for (const [nombre, entrada, deAndes, deBiobio] of LECTURAS) {
       const a = await usar(nombre, entrada, andes, con);
@@ -85,8 +100,8 @@ for (const [candado, con] of [["con las reglas de la base", base], ["solo con el
 
   test(`no propone con recintos ni cuadrillas de otra empresa, ${candado}`, async () => {
     for (const [cambios, error] of [
-      [{ codigo_recinto: "C1-E" }, /No existe recinto/],
-      [{ codigo_partida: "5.4.1" }, /No existe partida/],
+      [{ codigo_recinto: "C1-E" }, /No hay recinto/],
+      [{ codigo_partida: "5.4.1" }, /No hay partida/],
       [{ cuadrilla_id: "bbbbbbbb-0000-4000-8000-000000000302", trabajador_id: null }, /cuadrilla no existe/],
       [{ trabajador_id: "bbbbbbbb-0000-4000-8000-000000000403" }, /no es de esa cuadrilla/],
       [{ trabajador_id: "aaaaaaaa-0000-4000-8000-000000000405" }, /no es de esa cuadrilla/],
@@ -100,7 +115,7 @@ for (const [candado, con] of [["con las reglas de la base", base], ["solo con el
 
 test("ninguna herramienta acepta empresa, obra ni usuario", async (t) => {
   t.mock.method(console, "error", () => {}); // El SDK avisa cada llamada inválida.
-  for (const [nombre, h] of Object.entries(crearHerramientas(base, andes, []))) {
+  for (const [nombre, h] of Object.entries(crearHerramientas(base, andes, { frases: [], fotos: [] }))) {
     const esquema = (await asSchema(h.inputSchema as FlexibleSchema<unknown>).jsonSchema) as { properties: object; additionalProperties: boolean };
     assert.equal(esquema.additionalProperties, false, nombre);
     assert.ok(!Object.keys(esquema.properties).some((k) => /empresa|obra|usuario|rol/.test(k)), nombre);
@@ -108,7 +123,7 @@ test("ninguna herramienta acepta empresa, obra ni usuario", async (t) => {
 
   // Si el modelo lo intenta igual, la llamada no corre.
   const modelo = modeloCon(
-    [{ herramienta: "buscar_recintos", entrada: { texto: "", piso: null, empresa_id: biobio.token.empresa_id } }],
+    [{ herramienta: "buscar_recintos", entrada: { texto: "", nivel: null, empresa_id: biobio.token.empresa_id } }],
     proponer({ empresa_id: biobio.token.empresa_id }),
     "No puedo",
   );
@@ -189,7 +204,66 @@ test("rechaza roles que no reportan y entradas incompletas", async () => {
 test("una falla de la base no le llega al modelo con detalles", async (t) => {
   t.mock.method(console, "error", () => {});
   const rota: Base = { comoUsuario: () => Promise.reject(new Error("clave secreta en db.interna:5432")) };
-  const r = await usar("buscar_recintos", { texto: "", piso: null }, andes, rota);
+  const r = await usar("buscar_recintos", { texto: "", nivel: null }, andes, rota);
   assert.match(r, /No se pudo consultar/);
   assert.doesNotMatch(r, /secreta|5432/);
+});
+
+const JPG = { type: "file", mediaType: "image/jpeg", url: "data:image/jpeg;base64,AAAA" };
+const PNG = { type: "file", mediaType: "image/png", url: "data:image/png;base64,BBBB" };
+const RUTA = `${andes.token.empresa_id}/${andes.obra_id}/0f8e.jpg`;
+const conFotos = (text: string, foto_id: string | undefined, ...fotos: object[]) => ({
+  id: "m",
+  role: "user",
+  metadata: { foto_id },
+  parts: [...fotos, { type: "text", text }],
+});
+
+test("el hallazgo guarda la foto que muestra el problema, aunque venga en un mensaje anterior", async () => {
+  const modelo = modeloCon(proponer({ foto: 2 }), "listo");
+  await chatear(base, modelo, andes, [
+    conFotos("Mira esto", undefined, PNG),
+    conFotos("Y esto", RUTA, JPG),
+    dice("¿Dónde es?", "assistant"),
+    dice("En el baño del 304"),
+  ]);
+  assert.equal((await hallazgos())[0]!.foto_url, RUTA);
+
+  // El modelo ve las fotos numeradas, y al final qué quedó guardado.
+  const visto = JSON.stringify(modelo.doStreamCalls.at(-1)!.prompt);
+  assert.match(visto, /Foto 1:.*image\/png.*Foto 2:.*image\/jpeg/);
+  assert.match(visto, /"con_foto":true/);
+});
+
+test("no acepta rutas de fotos de otra empresa ni fuera de la carpeta de la obra", async () => {
+  for (const ruta of [
+    `${biobio.token.empresa_id}/${biobio.obra_id}/0f8e.jpg`,
+    `${andes.token.empresa_id}/${andes.obra_id}/../../${biobio.token.empresa_id}/0f8e.jpg`,
+    `${andes.token.empresa_id}/${biobio.obra_id}/0f8e.jpg`,
+    "https://otro.sitio/foto.jpg",
+  ]) {
+    await chatear(base, modeloCon(proponer({ foto: 1 }), "listo"), andes, [conFotos("Filtración", ruta, JPG)]);
+  }
+  assert.deepEqual((await hallazgos()).map((h) => h.foto_url), [null, null, null, null]);
+});
+
+test("si no se guarda, el chat recibe un error y no una propuesta", async () => {
+  const r = await chatear(base, modeloCon(proponer({ codigo_recinto: "NO-EXISTE" }), "No pude"), andes, [dice("Filtración")]);
+  assert.match(r.texto, /tool-output-error/);
+  assert.match(r.texto, /No hay recinto con código NO-EXISTE/);
+  assert.doesNotMatch(r.texto, /tool-output-available|data-hallazgo/);
+});
+
+test("no propone a alguien que no está disponible", async () => {
+  await pg.query("update public.trabajador set disponible = false where id = $1", [PROPUESTA.trabajador_id]);
+  const respuesta = await usar("proponer_hallazgo", PROPUESTA, andes);
+  await pg.query("update public.trabajador set disponible = true where id = $1", [PROPUESTA.trabajador_id]);
+  assert.match(respuesta, /no está disponible/);
+});
+
+test("clasifica solo con los tipos de la lista y con fotos que existen", async (t) => {
+  t.mock.method(console, "error", () => {});
+  await chatear(base, modeloCon(proponer({ tipo: "Gotera rara" }), "listo"), andes, [dice("Gotera")]);
+  assert.match(await usar("proponer_hallazgo", { ...PROPUESTA, foto: 3 }, andes), /No hay foto 3/);
+  assert.equal((await hallazgos()).length, 0);
 });

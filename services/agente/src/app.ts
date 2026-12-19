@@ -1,17 +1,20 @@
-import { API, type ErrorApi, type Rol, type Token } from "@trenoma/contracts";
+import { API, type ErrorApi, type Hallazgo, type Rol, type Token } from "@trenoma/contracts";
 import { ErrorSesion } from "@trenoma/login";
-import { createUIMessageStreamResponse, toUIMessageStream, type LanguageModel } from "ai";
+import { createUIMessageStream, createUIMessageStreamResponse, toUIMessageStream, type LanguageModel, type UIMessage } from "ai";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { prepararAgente } from "./agente.ts";
 import type { Base } from "./base.ts";
-import { ErrorAgente } from "./errores.ts";
+import { ErrorAgente, ErrorHerramienta } from "./errores.ts";
 
 const LIMITE_BYTES = 10 * 1024 * 1024;
 const TIEMPO_MAXIMO_MS = 120_000;
 
 /** Lo que entrega `crearAutorizador` de @trenoma/login. En pruebas se reemplaza. */
 export type Autorizar = (authorization: string | null | undefined, roles: readonly Rol[]) => Promise<Token>;
+
+/** El chat recibe cada hallazgo propuesto como una parte `data-hallazgo`, además del texto. */
+export type MensajeAgente = UIMessage<unknown, { hallazgo: Hallazgo }>;
 
 type Codigo = ErrorApi["error"]["codigo"];
 const STATUS = {
@@ -28,7 +31,13 @@ function fallar(c: Context, codigo: Codigo, mensaje: string) {
   return c.json({ error: { codigo, mensaje } } satisfies ErrorApi, STATUS[codigo]);
 }
 
-export function crearApp({ autorizar, base, modelo }: { autorizar: Autorizar; base: Base; modelo: LanguageModel }) {
+export interface OpcionesApp {
+  autorizar: Autorizar;
+  base: Base;
+  modelo: LanguageModel;
+}
+
+export function crearApp({ autorizar, base, modelo }: OpcionesApp) {
   const app = new Hono();
 
   app.get("/salud", (c) => c.json({ ok: true, servicio: "agente" }));
@@ -43,19 +52,27 @@ export function crearApp({ autorizar, base, modelo }: { autorizar: Autorizar; ba
     const entrada = API.chat.entrada.safeParse(await c.req.json().catch(() => null));
     if (!entrada.success) return fallar(c, "entrada_invalida", "Faltan la obra o los mensajes");
 
+    // Se prepara antes de abrir el stream, para poder responder 404 o 409.
+    let mostrar: (hallazgo: Hallazgo) => void = () => {};
     const { agente, mensajes } = await prepararAgente({
       modelo,
       base,
       alcance: { token, obra_id: entrada.data.obra_id },
       mensajes: entrada.data.messages,
+      alProponer: (h) => mostrar(h),
     });
-    const { stream } = await agente.stream({ messages: mensajes, abortSignal: c.req.raw.signal, timeout: TIEMPO_MAXIMO_MS });
+    const onError = (e: unknown) => {
+      if (e instanceof ErrorHerramienta) return e.message;
+      console.error(e);
+      return "El agente tuvo una falla. Intenta de nuevo";
+    };
     return createUIMessageStreamResponse({
-      stream: toUIMessageStream({
-        stream,
-        onError: (e) => {
-          console.error(e);
-          return "El agente tuvo una falla. Intenta de nuevo";
+      stream: createUIMessageStream<MensajeAgente>({
+        onError,
+        execute: async ({ writer }) => {
+          mostrar = (data) => writer.write({ type: "data-hallazgo", id: data.id, data });
+          const { stream } = await agente.stream({ messages: mensajes, abortSignal: c.req.raw.signal, timeout: TIEMPO_MAXIMO_MS });
+          writer.merge(toUIMessageStream({ stream, onError }));
         },
       }),
     });
