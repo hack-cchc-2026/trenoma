@@ -91,6 +91,7 @@ export function conectarWhatsApp(opciones: OpcionesConexion): Conexion {
   const inicio = Math.floor(Date.now() / 1000) - 30;
   /** Teléfono → chat al que se responde (WhatsApp ahora identifica los chats por LID). */
   const chats = new Map<string, string>();
+  const vistos = new Set<string>();
   let sock: WASocket | null = null;
   let intentos = 0;
   let conectado = false;
@@ -200,6 +201,12 @@ export function conectarWhatsApp(opciones: OpcionesConexion): Conexion {
         const jid = msg.key.remoteJid;
         if (!jid || msg.key.fromMe || isJidGroup(jid) || isJidBroadcast(jid) || jid.endsWith("@newsletter")) continue;
         if (Number(msg.messageTimestamp ?? 0) < inicio) continue;
+        // Un reintento de descifrado puede entregar el mismo mensaje dos veces: un solo turno.
+        if (msg.key.id) {
+          if (vistos.has(msg.key.id)) continue;
+          vistos.add(msg.key.id);
+          if (vistos.size > 2000) vistos.delete(vistos.values().next().value!);
+        }
         try {
           const telefono = await telefonoDe(actual, msg);
           if (!telefono) continue;

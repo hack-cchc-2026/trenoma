@@ -7,6 +7,8 @@ import type { Conexion, Fin, OpcionesConexion } from "./whatsapp.ts";
 /** Lo que responde los mensajes que llegan al número de una empresa. */
 export interface Receptor {
   recibir(entrante: Entrante): Promise<void>;
+  /** Avisa que viene una foto de ese teléfono (se está bajando): el turno espera. Devuelve con qué avisar que terminó. */
+  esperando?(telefono: string): () => void;
   terminar(): Promise<void>;
 }
 

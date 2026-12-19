@@ -53,6 +53,9 @@ const puenteDe = (empresa_id: string, salida: Parameters<Parameters<typeof crear
 // Kapso (API oficial de WhatsApp): las empresas de KAPSO_NUMEROS reciben por webhook y responden por la API,
 // sin QR ni riesgo de bloqueo. Las demás siguen con el QR de Baileys.
 const numerosKapso = leerNumerosKapso(process.env.KAPSO_NUMEROS);
+for (const n of numerosKapso.filter((x) => !x.numero)) {
+  console.warn(`[kapso] KAPSO_NUMEROS: ${n.id} va sin /569…: Ajustes no podrá mostrar a qué número escribir. Usa ${n.id}=${n.empresa_id}/569XXXXXXXX`);
+}
 const kapso =
   numerosKapso.length > 0
     ? crearKapso({

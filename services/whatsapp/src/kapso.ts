@@ -73,6 +73,7 @@ interface MensajeKapso {
   from?: string;
   text?: { body?: string };
   image?: { caption?: string };
+  document?: { caption?: string };
   /** Toque del botón de una plantilla. */
   button?: { text?: string; payload?: string };
   interactive?: { button_reply?: { id?: string; title?: string } };
@@ -97,6 +98,8 @@ const REPETIR_PLANTILLA_MS = 60 * 60_000;
 /** Cada cuánto se vuelve a preguntar si Meta ya aprobó la plantilla. */
 const REVISAR_PLANTILLA_MS = 60_000;
 const NADA_PENDIENTE = "Ya te mandé todo lo que tenías pendiente.";
+/** Una foto mandada como documento también se acepta. */
+const esImagen = (m: MensajeKapso) => m.type === "image" || (m.type === "document" && (m.kapso?.media_data?.content_type ?? "").startsWith("image/"));
 
 export function crearKapso(opciones: OpcionesKapso) {
   const base = (opciones.url ?? "https://api.kapso.ai").replace(/\/$/, "");
@@ -139,17 +142,20 @@ export function crearKapso(opciones: OpcionesKapso) {
     return (await res.json()) as Record<string, unknown>;
   }
 
-  /** Si se le puede mandar texto libre. Si Kapso no lo dice, se intenta igual. */
-  async function ventanaAbierta(numero: NumeroKapso, telefono: string): Promise<boolean> {
+  /**
+   * Si se le puede mandar texto libre. null si Kapso no lo dice: fuera de plazo Meta acepta la llamada y rechaza
+   * después (por webhook), así que no se puede dar por enviado.
+   */
+  async function ventanaAbierta(numero: NumeroKapso, telefono: string): Promise<boolean | null> {
     const abierta = (ms: number) => ms > ahora() - VENTANA_MS;
     if (abierta(escribio.get(`${numero.id}:${telefono}`) ?? 0)) return true;
     try {
       const { data } = await consultar(`/platform/v1/whatsapp/conversations?phone_number_id=${numero.id}&phone_number=${telefono}&per_page=20`);
-      if (!Array.isArray(data)) return true;
+      if (!Array.isArray(data)) return null;
       return (data as { kapso?: { last_inbound_at?: string | null } }[]).some((c) => abierta(Date.parse(c.kapso?.last_inbound_at ?? "") || 0));
     } catch (e) {
       log(`[kapso] no se supo si el plazo de 24 horas está abierto: ${(e as Error).message}`);
-      return true;
+      return null;
     }
   }
 
@@ -220,9 +226,16 @@ export function crearKapso(opciones: OpcionesKapso) {
 
   async function bajarFoto(url: string, tipo: string | undefined, tamano: number | undefined): Promise<Entrante["foto"] | "pesada"> {
     if (tamano && tamano > LIMITE_FOTO_BYTES) return "pesada";
-    const res = await pedir(url, { headers: { "X-API-Key": opciones.apiKey }, signal: AbortSignal.timeout(30_000) });
+    // La llave de Kapso solo viaja a Kapso, no al almacenamiento de otro dominio; y sin seguir redirecciones con ella.
+    const propia = new URL(url).host === new URL(base).host;
+    const res = await pedir(url, { ...(propia && { headers: { "X-API-Key": opciones.apiKey }, redirect: "manual" as const }), signal: AbortSignal.timeout(30_000) });
+    if (propia && res.status >= 300 && res.status < 400 && res.headers.get("location")) {
+      return bajarFoto(new URL(res.headers.get("location")!, url).toString(), tipo, tamano);
+    }
     if (!res.ok) throw new Error(`no se pudo bajar la foto (${res.status})`);
+    if (Number(res.headers.get("content-length") ?? 0) > LIMITE_FOTO_BYTES) return "pesada";
     const datos = Buffer.from(await res.arrayBuffer());
+    if (datos.length > LIMITE_FOTO_BYTES) return "pesada";
     const tipoReal = (tipo ?? res.headers.get("content-type") ?? "").split(";")[0]!.trim();
     const mediaType = tipoReal === "image/png" || tipoReal === "image/webp" ? tipoReal : "image/jpeg";
     return { mediaType, datos };
@@ -248,6 +261,16 @@ export function crearKapso(opciones: OpcionesKapso) {
     }
     if (m.id) ultimos.set(`${phone_number_id}:${telefono}`, m.id);
     escribio.set(`${phone_number_id}:${telefono}`, ahora());
+    // Una foto tarda en bajar y la frase que la acompaña llega aparte: el puente la espera para un solo turno.
+    const listo = esImagen(m) ? puente.receptor.esperando?.(telefono) : undefined;
+    try {
+      await atenderDe(puente, m, telefono);
+    } finally {
+      listo?.();
+    }
+  }
+
+  async function atenderDe(puente: { numero: NumeroKapso; receptor: Receptor }, m: MensajeKapso, telefono: string): Promise<void> {
 
     // Cualquier mensaje abre el plazo: primero sale lo que estaba esperando, y después se atiende lo que escribió.
     let entregados = 0;
@@ -268,8 +291,8 @@ export function crearKapso(opciones: OpcionesKapso) {
     const entrante: Entrante = { telefono, texto: "", foto: null, otro: null };
     if (m.type === "text") {
       entrante.texto = m.text?.body ?? "";
-    } else if (m.type === "image") {
-      entrante.texto = m.kapso?.message_type_data?.caption ?? m.image?.caption ?? "";
+    } else if (esImagen(m)) {
+      entrante.texto = m.kapso?.message_type_data?.caption ?? m.image?.caption ?? m.document?.caption ?? "";
       const url = m.kapso?.media_data?.url ?? m.kapso?.media_url;
       if (url) {
         try {
@@ -280,6 +303,8 @@ export function crearKapso(opciones: OpcionesKapso) {
           log(`[kapso] ${(e as Error).message}`);
         }
       }
+      // Que no crea que la mandó: se le pide de nuevo y la frase igual pasa.
+      if (!entrante.foto) entrante.fotoFallida = true;
       if (!entrante.foto && !entrante.texto) entrante.otro = "imagen";
     } else {
       entrante.otro = m.type ?? "desconocido";
@@ -333,7 +358,10 @@ export function crearKapso(opciones: OpcionesKapso) {
       if (!p) return null;
       const clave = `${p.numero.id}:${telefono}`;
       try {
-        if (await ventanaAbierta(p.numero, telefono)) {
+        const plazo = await ventanaAbierta(p.numero, telefono);
+        // Sin saber el plazo, un "enviado" puede ser mentira: el agente reintenta o se lo pasa a otra persona.
+        if (plazo === null) return "fallido";
+        if (plazo) {
           await entregarPendientes(p.numero, telefono);
           await enviarTexto(p.numero, telefono, texto);
           return "enviado";
