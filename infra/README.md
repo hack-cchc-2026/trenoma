@@ -1,3 +1,64 @@
 # INFRA · infra
 
-docker compose, Nginx como proxy inverso y despliegue.
+docker compose con Nginx como proxy inverso. Todo entra por un solo puerto (8080).
+
+## Correrlo
+
+Desde la raíz del repo:
+
+```sh
+cp infra/.env.example .env                       # una vez; completar las llaves
+docker compose -f infra/docker-compose.yml up --build
+```
+
+- App: <http://localhost:8080> · Salud de nginx: <http://localhost:8080/salud>
+- Con Postgres local en vez de Supabase (sin internet, o para probar RLS):
+  `docker compose -f infra/docker-compose.yml --profile local up --build`.
+  Queda en `localhost:54322` (usuario `postgres`, clave `moduar-local`).
+  Para cargar de nuevo el esquema: `... --profile local down -v` y volver a levantar.
+
+## Rutas
+
+Las rutas pasan **completas**, tal como están en `packages/contracts` (`API.*.ruta`):
+
+| Ruta pública | Servicio | Puerto interno |
+|---|---|---|
+| `/api/plano`, `/api/plano/*` | plano (`@trenoma/plano`, su propio `services/plano/Dockerfile`) | 4003 |
+| `/api/*` (chat, fotos, hallazgos, registro, agente) | agente (`@trenoma/agente`) | 4001 |
+| `/` | web (`@trenoma/web`) | 3000 |
+| `/salud` | nginx | |
+
+Entre servicios se usan las URLs internas (`AGENTE_URL=http://agente:4001`,
+`PLANO_URL=http://plano:4003`); el navegador usa siempre `/api/...`.
+
+El agente no tiene buffer en nginx (streaming del AI SDK) y aguanta 5 minutos por
+respuesta. Las subidas aceptan hasta 15 MB (fotos del celular).
+
+## Lo que cada bloque necesita para entrar al compose
+
+1. Un script `start` en su `package.json` que escuche en `process.env.PORT`
+   y en `0.0.0.0`. Los servicios en TypeScript pueden usar `"start": "node src/index.ts"`
+   (Node 22.18+ corre TypeScript directo).
+2. WEB además: `"build": "next build"` y `"start": "next start"`.
+3. Ideal: responder `GET /salud` con 200.
+4. Dependencias en su propio `package.json` (la imagen instala solo el paquete y lo
+   que importa del workspace).
+
+Si un servicio todavía no existe o se cae, nginx igual arranca y esa ruta responde
+`503 {"error":"servicio_no_disponible"}`.
+
+## Archivos
+
+- `docker-compose.yml`: nginx, web, agente, plano y `db` (perfil `local`).
+- `nginx/nginx.conf`: proxy inverso.
+- `docker/node.Dockerfile`: imagen para web y agente (`--build-arg PAQUETE`). Un bloque con
+  Dockerfile propio (como plano) usa el suyo.
+- `db/init.sh`: carga en el Postgres local `db/local/*.sql`, `db/migrations/*.sql` y
+  `datos/*.sql`, en ese orden.
+- `.env.example`: variables que usan los servicios.
+
+## Ollama (modo sin internet)
+
+El agente llega al Ollama del notebook en `OLLAMA_URL` (por defecto
+`http://host.docker.internal:11434`). Ollama tiene que escuchar fuera de localhost:
+`OLLAMA_HOST=0.0.0.0` en su servicio.

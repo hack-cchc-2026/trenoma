@@ -1,0 +1,14 @@
+# BuildKit usa este archivo en vez de un .dockerignore en la raíz
+# porque está junto a node.Dockerfile con el mismo nombre.
+**/node_modules
+**/.next
+**/dist
+**/dist-playground
+**/*.log
+.git
+.env
+.env.*
+!.env.example
+infra/
+docs/
+pitch/

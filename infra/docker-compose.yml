@@ -1,0 +1,105 @@
+# MODUAR · docker compose
+# Desde la raíz del repo:
+#   cp infra/.env.example .env        # una vez, y completar las llaves
+#   docker compose -f infra/docker-compose.yml up --build
+# Con Postgres local (sin internet o para probar RLS):
+#   docker compose -f infra/docker-compose.yml --profile local up --build
+# App en http://localhost:8080
+
+name: moduar
+
+x-node: &node
+  restart: unless-stopped
+  env_file:
+    - path: ../.env
+      required: false
+  networks: [interna]
+
+services:
+  nginx:
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    ports:
+      - "${PUERTO_PUBLICO:-8080}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - web
+      - agente
+      - plano
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/salud"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    networks: [interna]
+
+  web:
+    <<: *node
+    build:
+      context: ..
+      dockerfile: infra/docker/node.Dockerfile
+      args:
+        PAQUETE: "@trenoma/web"
+    environment:
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      # Llamadas desde el servidor de Next a los otros servicios (red interna).
+      # El navegador usa /api/... a través de nginx.
+      AGENTE_URL: http://agente:4001
+      PLANO_URL: http://plano:4003
+
+  agente:
+    <<: *node
+    build:
+      context: ..
+      dockerfile: infra/docker/node.Dockerfile
+      args:
+        PAQUETE: "@trenoma/agente"
+    environment:
+      PORT: "4001"
+      PLANO_URL: http://plano:4003
+      # Ollama del notebook (modo sin internet). Ollama debe escuchar en 0.0.0.0.
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # PLANO trae su propio Dockerfile (services/plano), con healthcheck en /salud.
+  plano:
+    <<: *node
+    build:
+      context: ..
+      dockerfile: services/plano/Dockerfile
+    environment:
+      PORT: "4003"
+
+  # Solo con --profile local. Postgres con lo mínimo de Supabase que usa el
+  # esquema (roles y request.jwt.claims). Al crear el volumen corre, en orden,
+  # lo que DATOS deje en db/local/, db/migrations/ y datos/*.sql.
+  db:
+    profiles: [local]
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-moduar-local}
+      POSTGRES_DB: moduar
+    ports:
+      - "127.0.0.1:54322:5432"
+    volumes:
+      - db-datos:/var/lib/postgresql/data
+      - ../db:/db:ro
+      - ../datos:/datos:ro
+      - ./db/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d moduar"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [interna]
+
+networks:
+  interna:
+
+volumes:
+  db-datos:
