@@ -7,7 +7,7 @@ import { bodyLimit } from "hono/body-limit";
 import { prepararAgente } from "./agente.ts";
 import { listarArchivos, verDocumento, type LeerPlanos } from "./archivos.ts";
 import type { Base } from "./base.ts";
-import { textoDeCierre } from "./cierre.ts";
+import { AVISO_SIN_TEXTO, AVISO_SIN_TIEMPO, textoDeCierre } from "./cierre.ts";
 import { activarCredencial, anularCredencial, crearCredencial, escanearCredencial, verCredencial } from "./credencial.ts";
 import { ErrorAgente, ErrorHerramienta } from "./errores.ts";
 import { decidir, listarHallazgos, listarRegistro, pausarAgente, verAgente } from "./hallazgos.ts";
@@ -51,6 +51,8 @@ export interface OpcionesApp {
   motor?: Motor;
   /** Lee los planos CAD de PLANO (3.30). Sin él, la lista de archivos viene sin ellos. */
   planos?: LeerPlanos;
+  /** Cuánto se espera la respuesta completa del chat. En pruebas es más corto. */
+  tiempoMaximoMs?: number;
   /** Lo comparten el agente y el puente de WhatsApp. Sin él, las rutas internas no existen. */
   secreto?: string;
 }
@@ -60,7 +62,7 @@ const mismo = (a: string, b: string) => {
   return x.length === y.length && timingSafeEqual(x, y);
 };
 
-export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto }: OpcionesApp) {
+export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto, tiempoMaximoMs = TIEMPO_MAXIMO_MS }: OpcionesApp) {
   const app = new Hono();
 
   app.get("/salud", (c) => c.json({ ok: true, servicio: "agente" }));
@@ -113,19 +115,35 @@ export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto }
             writer.write({ type: "data-hallazgo", id: data.id, data });
           };
           const abortSignal = c.req.raw.signal;
-          const resultado = await agente.stream({ messages: mensajes, abortSignal, timeout: TIEMPO_MAXIMO_MS });
+          const resultado = await agente.stream({ messages: mensajes, abortSignal, timeout: tiempoMaximoMs });
+          let escribio = false;
+          let cortado = false;
           // Se lee en orden, y sin el `finish`, para poder agregar texto si el modelo terminó en blanco.
           for await (const parte of toUIMessageStream<typeof agente.tools, MensajeAgente>({ stream: resultado.stream, onError, sendFinish: false })) {
+            if (parte.type === "text-delta" && parte.delta.trim()) escribio = true;
+            // Para el navegador, `abort` es que la persona canceló: aquí se acabó el tiempo y hay que decírselo.
+            if (parte.type === "abort") {
+              cortado = true;
+              continue;
+            }
             writer.write(parte);
           }
-          const pasos = await Promise.resolve(resultado.steps).catch(() => null);
-          if (pasos && !abortSignal.aborted && !pasos.some((p) => p.text.trim())) {
-            const respuesta = await Promise.resolve(resultado.responseMessages).catch(() => []);
-            const texto = await textoDeCierre({ modelo: elegido, mensajes: [...mensajes, ...respuesta], tools: agente.tools, propuestos, abortSignal });
+          const escribir = (texto: string) => {
             const id = `cierre-${crypto.randomUUID()}`;
             writer.write({ type: "text-start", id });
             writer.write({ type: "text-delta", id, delta: texto });
             writer.write({ type: "text-end", id });
+          };
+          const pasos = cortado ? null : await Promise.resolve(resultado.steps).catch(() => null);
+          if (cortado && !abortSignal.aborted) {
+            console.warn(`El modelo no respondió en ${tiempoMaximoMs / 1000} s`);
+            if (propuestos > 0) escribir(AVISO_SIN_TEXTO.conHallazgo);
+            else escribir(escribio ? ` ${AVISO_SIN_TIEMPO}` : AVISO_SIN_TIEMPO);
+          }
+          if (pasos && !abortSignal.aborted && !pasos.some((p) => p.text.trim())) {
+            const respuesta = await Promise.resolve(resultado.responseMessages).catch(() => []);
+            const texto = await textoDeCierre({ modelo: elegido, mensajes: [...mensajes, ...respuesta], tools: agente.tools, propuestos, abortSignal });
+            escribir(texto);
           }
           writer.write({ type: "finish" });
           if (propuestos > 0) motor?.despertar(token.empresa_id, entrada.data.obra_id);

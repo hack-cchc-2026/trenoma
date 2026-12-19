@@ -82,13 +82,26 @@ export function modeloCon(...pasos: Paso[]) {
   });
 }
 
+/** Modelo que responde estos pasos y después no contesta nunca, como Gemini cuando está saturado. */
+export function modeloPegado(...pasos: Paso[]) {
+  const antes = modeloCon(...pasos);
+  let n = 0;
+  return new MockLanguageModelV4({
+    doStream: (opciones) =>
+      n++ < pasos.length
+        ? antes.doStream(opciones)
+        : new Promise((_, rechazar) => opciones.abortSignal?.addEventListener("abort", () => rechazar(opciones.abortSignal!.reason))),
+  });
+}
+
 export const dice = (text: string, role = "user") => ({ id: "m", role, parts: [{ type: "text", text }] });
 
 /** La app con la sesión de `quien` ya iniciada. */
-export const appDe = (base: Base, quien: Alcance, modelo = modeloCon("listo")) =>
+export const appDe = (base: Base, quien: Alcance, modelo = modeloCon("listo"), tiempoMaximoMs?: number) =>
   crearApp({
     base,
     modelo,
+    tiempoMaximoMs,
     autorizar: async (_, roles) => {
       if (!roles.includes(quien.token.rol)) throw new ErrorSesion("sin_permiso", "Tu rol no puede hacer esto");
       return quien.token as Token;
@@ -102,8 +115,9 @@ export async function chatear(
   quien: Alcance,
   messages: unknown[],
   obra_id = quien.obra_id,
+  tiempoMaximoMs?: number,
 ) {
-  const r = await appDe(base, quien, modelo).request("/api/chat", {
+  const r = await appDe(base, quien, modelo, tiempoMaximoMs).request("/api/chat", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ obra_id, messages }),

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ubicarArchivo } from "@trenoma/contracts";
-import { archivosHallados } from "../src/lib/chat/archivos.ts";
+import { archivosDeRespuesta, archivosHallados, sinMarkdown } from "../src/lib/chat/archivos.ts";
 import {
   archivosEn,
   buscarArchivos,
@@ -140,4 +140,20 @@ test("el chat solo enlaza archivos de la app", () => {
   for (const bueno of ["/db?archivo=1", "/plano/cad?obra=1&id=2", "/db/documento/hallazgo-1?obra=2"]) assert.equal(con(bueno), 1, bueno);
   for (const malo of ["https://otro.example/db?x", "//otro.example?x", "javascript:alert(1)", "/ajustes?x", "/db/documento/../../x?y"]) assert.equal(con(malo), 0, malo);
   assert.deepEqual(archivosHallados({ error: "x" }), []);
+});
+
+test("con varias búsquedas, el chat deja abrir los archivos que nombra la respuesta", () => {
+  const hallado = (nombre: string, n: number) => ({ nombre, carpeta: "c", enlace: `/db?archivo=${n}` });
+  const busquedas = [{ archivos: [hallado("Informe H-001 · Terminación dañada", 1), hallado("Otro", 2)] }, { archivos: [hallado("planta.dwg", 3), hallado("Otro", 2)] }];
+  const nombres = (texto: string) => archivosDeRespuesta(busquedas, texto).map((a) => a.nombre);
+  // Así contestó Gemini en la obra de prueba: antes solo salía el botón de la segunda búsqueda.
+  assert.deepEqual(nombres('Está el *"Informe H-001 · Terminación dañada"* y el plano **`planta.dwg`**.'), ["Informe H-001 · Terminación dañada", "planta.dwg"]);
+  assert.deepEqual(nombres("Encontré tres archivos"), ["Informe H-001 · Terminación dañada", "Otro", "planta.dwg"]);
+  assert.deepEqual(archivosDeRespuesta([], "nada"), []);
+});
+
+test("el chat muestra la respuesta sin marcas de Markdown", () => {
+  assert.equal(sinMarkdown('Está en **Documentos › Del agente** (con el nombre *"Informe"*).'), 'Está en Documentos › Del agente (con el nombre "Informe").');
+  assert.equal(sinMarkdown("## Planos\n* **`a_1.dwg`**\n* b"), "Planos\n- a_1.dwg\n- b");
+  assert.equal(sinMarkdown("Son 2 * 3 * 4 m y el R-101"), "Son 2 * 3 * 4 m y el R-101");
 });

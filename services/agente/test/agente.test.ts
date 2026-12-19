@@ -6,7 +6,7 @@ import { MAX_PASOS } from "../src/agente.ts";
 import type { Alcance, Base } from "../src/base.ts";
 import { crearHerramientas } from "../src/herramientas.ts";
 import { INSTRUCCIONES } from "../src/instrucciones.ts";
-import { andes, biobio, bodeguero, chatear, crearBase, dice, modeloCon } from "./apoyo.ts";
+import { andes, biobio, bodeguero, chatear, crearBase, dice, modeloCon, modeloPegado } from "./apoyo.ts";
 
 const { pg, base, sinRls } = await crearBase();
 
@@ -384,6 +384,20 @@ test("si guardó el hallazgo pero no escribió nada, el chat dice que quedó par
   assert.match(r.texto, /data-hallazgo/);
   assert.match(textoDelChat(r.texto), /jefa de obra/);
   assert.equal((await hallazgos()).length, 1);
+});
+
+test("si el modelo no contesta a tiempo, la persona lo sabe y puede intentar de nuevo", async () => {
+  // Pasó con Gemini muy lento: a los 2 minutos el chat quedaba en blanco, sin aviso.
+  const r = await chatear(base, modeloPegado(), andes, [dice("¿Qué planos hay?")], andes.obra_id, 200);
+  assert.equal(r.status, 200);
+  assert.match(textoDelChat(r.texto), /no alcanzó a responder.*[Ii]ntenta de nuevo/);
+});
+
+test("si se acaba el tiempo después de guardar, el chat dice que la propuesta quedó lista", async () => {
+  const r = await chatear(base, modeloPegado(proponer()), andes, [dice("Hay filtración en el baño del 204")], andes.obra_id, 1500);
+  assert.equal((await hallazgos()).length, 1);
+  assert.match(textoDelChat(r.texto), /propuesta lista/);
+  assert.doesNotMatch(textoDelChat(r.texto), /ntenta de nuevo/);
 });
 
 test("en una obra sin datos cargados, las búsquedas le dicen al modelo que no insista", async () => {

@@ -12,6 +12,9 @@ export const AVISO_SIN_TEXTO = {
     "No alcancé a armar el reporte. Escríbeme de nuevo qué pasó y en qué recinto, por ejemplo: filtración en el baño del 204.",
 } as const;
 
+/** Cuando el modelo no contestó dentro del tiempo máximo. Sin esto, el chat quedaba en blanco. */
+export const AVISO_SIN_TIEMPO = "El modelo de IA está muy lento y no alcanzó a responder. Intenta de nuevo en un minuto.";
+
 const TIEMPO_CIERRE_MS = 30_000;
 
 /**

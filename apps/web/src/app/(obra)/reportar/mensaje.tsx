@@ -3,7 +3,7 @@
 import { AgentePensando, buttonVariants, HallazgoCard, MensajeChat } from "@trenoma/ui";
 import { Check, FileText, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { archivosHallados } from "@/lib/chat/archivos";
+import { archivosDeRespuesta, sinMarkdown } from "@/lib/chat/archivos";
 import { fotoDe, textoDe, type MensajeObra } from "@/lib/chat/mensajes";
 import { vistaDeHallazgo } from "@/lib/chat/vista";
 
@@ -37,10 +37,10 @@ interface ParteHerramienta {
   output?: unknown;
 }
 
-/** Los archivos de la última búsqueda del agente, debajo de su respuesta. */
+/** Los archivos que encontró el agente, debajo de su respuesta. */
 function Archivos({ mensaje }: { mensaje: MensajeObra }) {
-  const ultima = [...(mensaje.parts as ParteHerramienta[])].reverse().find((p) => (p.toolName ?? p.type).endsWith("buscar_archivos") && p.state === "output-available");
-  const lista = archivosHallados(ultima?.output);
+  const busquedas = (mensaje.parts as ParteHerramienta[]).filter((p) => (p.toolName ?? p.type).endsWith("buscar_archivos") && p.state === "output-available");
+  const lista = archivosDeRespuesta(busquedas.map((p) => p.output), textoDe(mensaje));
   if (lista.length === 0) return null;
   return (
     <ul aria-label="Archivos encontrados" className="flex flex-col gap-2 pl-10">
@@ -79,7 +79,7 @@ export function Mensaje({ mensaje, nombre }: { mensaje: MensajeObra; nombre: str
           if (!parte.text.trim()) return null;
           return (
             <MensajeChat key={clave} autor="agente" nombre="Agente MODUAR">
-              <p className="whitespace-pre-wrap">{parte.text}</p>
+              <p className="whitespace-pre-wrap">{sinMarkdown(parte.text)}</p>
             </MensajeChat>
           );
         }
