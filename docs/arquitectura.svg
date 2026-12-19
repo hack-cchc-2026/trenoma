@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-labelledby="titulo detalle" font-family="Archivo, 'Segoe UI', system-ui, Arial, sans-serif" fill="#16181d">
+  <title id="titulo">Arquitectura de MODUAR</title>
+  <desc id="detalle">El capataz y la jefa de obra entran por Nginx a la app web. La web llama al agente y al servicio de plano con el token de la persona. El agente consulta al modelo de IA, usa sus cinco herramientas y guarda la propuesta en Supabase, donde cada empresa ve solo lo suyo. La jefa de obra decide y todo queda en el registro.</desc>
+  <defs>
+    <marker id="flecha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#1d3fbf"/></marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="#f6f5f1"/>
+  <text x="40" y="58" font-size="32" font-weight="700">MODUAR · De la foto en terreno a la decisión de la jefa de obra</text>
+  <text x="40" y="90" font-size="18" fill="#5a5e66">Los números siguen el recorrido de un hallazgo. Entre servicios viaja el token de la persona, con su empresa y su rol.</text>
+
+  <!-- Docker compose -->
+  <rect x="320" y="120" width="860" height="680" rx="8" fill="#ffffff" stroke="#b8b4aa" stroke-width="2" stroke-dasharray="8 6"/>
+  <text x="344" y="150" font-size="16" font-weight="600" fill="#5a5e66">Docker Compose · un contenedor por servicio</text>
+
+  <!-- Personas -->
+  <g>
+    <rect x="40" y="190" width="200" height="130" rx="8" fill="#ffffff" stroke="#16181d" stroke-width="2"/>
+    <text x="60" y="226" font-size="22" font-weight="700">Capataz</text>
+    <text x="60" y="254" font-size="16" fill="#5a5e66">Celular</text>
+    <text x="60" y="294" font-size="16">Reporta en el chat</text>
+
+    <rect x="40" y="540" width="200" height="130" rx="8" fill="#ffffff" stroke="#16181d" stroke-width="2"/>
+    <text x="60" y="576" font-size="22" font-weight="700">Jefa de obra</text>
+    <text x="60" y="604" font-size="16" fill="#5a5e66">Notebook</text>
+    <text x="60" y="644" font-size="16">Aprueba o rechaza</text>
+  </g>
+
+  <!-- Nginx -->
+  <rect x="345" y="175" width="100" height="525" rx="8" fill="#eceae4" stroke="#b8b4aa" stroke-width="2"/>
+  <text x="395" y="425" font-size="20" font-weight="700" text-anchor="middle">Nginx</text>
+  <text x="395" y="451" font-size="15" fill="#5a5e66" text-anchor="middle">Única</text>
+  <text x="395" y="471" font-size="15" fill="#5a5e66" text-anchor="middle">entrada</text>
+
+  <!-- Web -->
+  <rect x="505" y="175" width="210" height="525" rx="8" fill="#ffffff" stroke="#16181d" stroke-width="2"/>
+  <text x="525" y="211" font-size="22" font-weight="700">Web</text>
+  <text x="525" y="237" font-size="16" fill="#5a5e66">Next.js, en el celular</text>
+  <text x="525" y="257" font-size="16" fill="#5a5e66">y en el notebook</text>
+  <g font-size="17">
+    <text x="525" y="370">Reportar</text>
+    <text x="525" y="404">Plano 2D y 3D</text>
+    <text x="525" y="438">Lista del día</text>
+    <text x="525" y="472">Aprobar</text>
+    <text x="525" y="506">Registro</text>
+  </g>
+
+  <!-- Agente -->
+  <rect x="860" y="175" width="295" height="375" rx="8" fill="#e6ebfb" stroke="#1d3fbf" stroke-width="3"/>
+  <text x="880" y="211" font-size="22" font-weight="700" fill="#122a80">Agente</text>
+  <text x="880" y="237" font-size="16" fill="#122a80">Hono y AI SDK de Vercel</text>
+  <rect x="876" y="254" width="263" height="156" rx="6" fill="#ffffff" stroke="#1d3fbf"/>
+  <text x="890" y="278" font-size="15" font-weight="700">Solo tiene 5 herramientas</text>
+  <g font-size="15" font-family="'IBM Plex Mono', Consolas, monospace">
+    <text x="890" y="303">buscar_recintos</text>
+    <text x="890" y="325">buscar_partidas</text>
+    <text x="890" y="347">ver_cuadrillas</text>
+    <text x="890" y="369">ver_hallazgos</text>
+    <text x="890" y="391">proponer_hallazgo</text>
+  </g>
+  <rect x="876" y="422" width="263" height="112" rx="6" fill="#ffffff" stroke="#1d3fbf"/>
+  <text x="890" y="446" font-size="15" font-weight="700">El código revisa antes de guardar</text>
+  <g font-size="15">
+    <text x="890" y="471">Prioridad mínima por riesgo</text>
+    <text x="890" y="493">Cuadrilla de la especialidad</text>
+    <text x="890" y="515">Solo su empresa y su obra</text>
+  </g>
+
+  <!-- Plano -->
+  <rect x="860" y="590" width="295" height="110" rx="8" fill="#ffffff" stroke="#16181d" stroke-width="2"/>
+  <text x="880" y="626" font-size="22" font-weight="700">Plano</text>
+  <text x="880" y="654" font-size="16">Convierte la planilla de recintos</text>
+  <text x="880" y="676" font-size="16">en un plano por capas</text>
+
+  <!-- Modelo -->
+  <rect x="1320" y="175" width="240" height="110" rx="8" fill="#ffffff" stroke="#16181d" stroke-width="2"/>
+  <text x="1340" y="211" font-size="22" font-weight="700">Modelo de IA</text>
+  <text x="1340" y="239" font-size="16" fill="#5a5e66">Ve la foto y elige</text>
+  <text x="1340" y="261" font-size="16" fill="#5a5e66">qué herramienta usar</text>
+
+  <!-- Supabase -->
+  <rect x="1320" y="330" width="240" height="470" rx="8" fill="#ffffff" stroke="#16181d" stroke-width="2"/>
+  <text x="1340" y="366" font-size="22" font-weight="700">Supabase</text>
+  <line x1="1340" y1="382" x2="1540" y2="382" stroke="#d9d6ce" stroke-width="2"/>
+  <text x="1340" y="412" font-size="17" font-weight="700">Postgres</text>
+  <text x="1340" y="436" font-size="16">Cada empresa ve solo</text>
+  <text x="1340" y="457" font-size="16">lo suyo (RLS)</text>
+  <text x="1340" y="486" font-size="16">El registro no se edita</text>
+  <text x="1340" y="507" font-size="16">ni se borra</text>
+  <line x1="1340" y1="530" x2="1540" y2="530" stroke="#d9d6ce" stroke-width="2"/>
+  <text x="1340" y="560" font-size="17" font-weight="700">Auth</text>
+  <text x="1340" y="584" font-size="16">Firma el token con</text>
+  <text x="1340" y="605" font-size="16">empresa y rol</text>
+  <line x1="1340" y1="628" x2="1540" y2="628" stroke="#d9d6ce" stroke-width="2"/>
+  <text x="1340" y="658" font-size="17" font-weight="700">Storage</text>
+  <text x="1340" y="682" font-size="16">Fotos privadas, una</text>
+  <text x="1340" y="703" font-size="16">carpeta por empresa</text>
+
+  <!-- Flechas -->
+  <g stroke="#1d3fbf" stroke-width="3" fill="none">
+    <path d="M240 255H343" marker-end="url(#flecha)"/>
+    <path d="M445 255H503" marker-end="url(#flecha)"/>
+    <path d="M240 605H343" marker-end="url(#flecha)"/>
+    <path d="M445 605H503" marker-end="url(#flecha)"/>
+    <path d="M610 700V756H1318" marker-end="url(#flecha)"/>
+    <path d="M715 290H858" marker-end="url(#flecha)"/>
+    <path d="M1157 230H1318" marker-start="url(#flecha)" marker-end="url(#flecha)"/>
+    <path d="M1155 450H1318" marker-end="url(#flecha)"/>
+    <path d="M717 645H858" marker-start="url(#flecha)"/>
+    <path d="M715 480H858" marker-end="url(#flecha)"/>
+  </g>
+
+  <!-- Etiquetas de las flechas -->
+  <g font-size="15" font-weight="600" text-anchor="middle">
+    <text x="280" y="286">foto y</text><text x="280" y="304">frase</text>
+    <text x="280" y="636">decide</text>
+    <text x="787" y="321">reporte</text>
+    <text x="787" y="511">decisión</text>
+    <text x="787" y="676">plano</text>
+    <text x="1248" y="261">foto, frase y</text><text x="1248" y="279">resultados</text>
+    <text x="1248" y="481">propuesta</text><text x="1248" y="499">y decisión</text>
+    <text x="650" y="782" text-anchor="start">guarda la foto · también inicia la sesión y lee la obra y las cuadrillas</text>
+  </g>
+
+  <!-- Números -->
+  <g font-size="16" font-weight="700" text-anchor="middle">
+    <g fill="#1d3fbf"><circle cx="280" cy="255" r="14"/><circle cx="630" cy="756" r="14"/><circle cx="787" cy="290" r="14"/><circle cx="1248" cy="230" r="14"/><circle cx="1248" cy="450" r="14"/><circle cx="787" cy="645" r="14"/><circle cx="280" cy="605" r="14"/><circle cx="787" cy="480" r="14"/></g>
+    <g fill="#ffffff"><text x="280" y="261">1</text><text x="630" y="762">2</text><text x="787" y="296">3</text><text x="1248" y="236">4</text><text x="1248" y="456">5</text><text x="787" y="651">6</text><text x="280" y="611">7</text><text x="787" y="486">8</text></g>
+  </g>
+
+  <text x="40" y="858" font-size="20" font-weight="700">El agente propone y la jefa de obra decide: el agente no tiene ninguna herramienta para aprobar.</text>
+</svg>
