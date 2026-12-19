@@ -84,3 +84,27 @@ export async function pedirHallazgos({ obraId, token, base = "", signal }: Pedir
   if (!lista.success) throw new ErrorPlano(MENSAJES_HALLAZGOS.respuesta_invalida!, "respuesta_invalida");
   return lista.data;
 }
+
+/** 3.23 · Guarda el plano editado (`PUT /api/plano`, contrato `API.guardarPlano`). */
+export async function guardarPlano({ plano, token, base = "" }: { plano: Plano; token: string; base?: string }): Promise<Plano> {
+  let res: Response;
+  try {
+    res = await fetch(`${base.replace(/\/$/, "")}${API.guardarPlano.ruta}`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify(plano),
+    });
+  } catch {
+    throw new ErrorPlano("No se pudo guardar el plano. Revisa la señal y vuelve a intentar.", "red");
+  }
+  const cuerpo: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const error = ErrorApi.safeParse(cuerpo);
+    const codigo = error.success ? error.data.error.codigo : "interno";
+    const mensaje = codigo === "sin_permiso" ? "Solo la jefa de obra y oficina técnica editan el plano." : error.success ? error.data.error.mensaje : `Error ${res.status}`;
+    throw new ErrorPlano(mensaje, codigo);
+  }
+  const guardado = Plano.safeParse(cuerpo);
+  if (!guardado.success) throw new ErrorPlano(MENSAJES.respuesta_invalida!, "respuesta_invalida");
+  return guardado.data;
+}

@@ -1,5 +1,5 @@
 import { buttonVariants } from "@trenoma/ui";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { ListaCad } from "@/components/cad/lista-cad";
 import { SubirCad } from "@/components/cad/subir-cad";
@@ -47,6 +47,14 @@ export default async function PlanosCad({ searchParams }: { searchParams: Promis
                     .join(" · ")}
                 </span>
               </div>
+              {puedeSubir && obra && (
+                <Link
+                  href={`/plano/cad/pasar?obra=${encodeURIComponent(obra.id)}&id=${encodeURIComponent(dibujo.id)}`}
+                  className={buttonVariants({ variant: "secondary", size: "sm", className: "self-start" })}
+                >
+                  <ArrowRight aria-hidden /> Pasar al plano de la obra
+                </Link>
+              )}
               <VisorCad key={dibujo.id} dibujo={dibujo} className="min-h-[480px] flex-1" />
               {dibujo.avisos.length > 0 && (
                 <ul aria-label="Avisos del plano" className="flex flex-col gap-1 text-sm">

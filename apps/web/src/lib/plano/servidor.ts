@@ -26,13 +26,18 @@ export interface PlanoPantalla {
  *   (`obraActual`: la de `?obra=` si es suya, o la primera de su empresa).
  *   Si falta algo o PLANO responde error, muestra el de ejemplo y lo dice.
  */
+/** 3.23 · En modo de ejemplo, los planos editados quedan en memoria del servidor (se borran al reiniciar). */
+export const planosEditadosEjemplo = (): Map<string, Plano> =>
+  ((globalThis as { __planosEditadosModuar?: Map<string, Plano> }).__planosEditadosModuar ??= new Map());
+
 export async function planoDePantalla({ obraId, ejemplo }: { obraId?: string; ejemplo?: string }): Promise<PlanoPantalla> {
   const elegido = planosEjemplo.find((p) => p.id === ejemplo) ?? planosEjemplo[0]!;
   if (modoEjemplo()) {
     // Los Aromos es la obra del modo de ejemplo: muestra lo reportado y decidido en la app. Los otros, sus datos fijos.
     const viva = elegido.id === "aromos";
+    const editado = planosEditadosEjemplo().get(elegido.id);
     const hallazgos = viva ? [...memoriaEjemplo().hallazgos.values()] : elegido.hallazgos;
-    return { plano: elegido.plano, hallazgos, aviso: "Plano de ejemplo con datos ficticios.", ejemplo: elegido.id, conDecisiones: viva, obraId: null };
+    return { plano: editado ?? elegido.plano, hallazgos, aviso: "Plano de ejemplo con datos ficticios.", ejemplo: elegido.id, conDecisiones: viva, obraId: null };
   }
 
   const respaldo = (aviso: string): PlanoPantalla => ({ plano: elegido.plano, hallazgos: [], aviso, ejemplo: null, conDecisiones: false, obraId: null });

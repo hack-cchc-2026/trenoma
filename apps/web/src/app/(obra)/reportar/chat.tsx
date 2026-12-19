@@ -1,10 +1,11 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { AgentePensando, Button, ComposerTerreno } from "@trenoma/ui";
+import { AgentePensando, Button, cn, ComposerTerreno } from "@trenoma/ui";
 import { DefaultChatTransport, type FileUIPart } from "ai";
 import { RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { almacenHistorial, type ChatGuardado } from "@/lib/chat/historial";
 import { ErrorSubida, mensajeDeError, reducirFoto, RUTA_CHAT, subirFoto } from "@/lib/chat/cliente";
 import type { MensajeObra, MetaMensaje } from "@/lib/chat/mensajes";
 import { Mensaje } from "./mensaje";
@@ -14,15 +15,27 @@ interface ChatProps {
   nombre: string;
   /** Obra a la que va el reporte. null si no hay: la página avisa antes de llegar aquí. */
   obraId: string | null;
+  /** 3.24: id de la persona (token.sub), para su historial de chats en este navegador. */
+  persona?: string;
+  /** Id del chat: si ya está en el historial, se retoma con sus mensajes. */
+  idChat?: string;
+  inicial?: ChatGuardado["mensajes"];
+  origen?: ChatGuardado["origen"];
+  /** Versión chica, para la burbuja. */
+  compacto?: boolean;
 }
 
 /**
  * Chat de terreno: el capataz saca o elige una foto, escribe una frase y la envía.
  * La foto se sube primero (`/reportar/foto`) y el mensaje va con su URL a useChat (`/reportar/chat`).
  */
-export function Chat({ nombre, obraId }: ChatProps) {
+export function Chat({ nombre, obraId, persona, idChat, inicial, origen = "reportar", compacto = false }: ChatProps) {
   const transporte = useMemo(() => new DefaultChatTransport<MensajeObra>({ api: RUTA_CHAT, body: { obra_id: obraId } }), [obraId]);
-  const { messages, sendMessage, status, error, regenerate, clearError } = useChat<MensajeObra>({ transport: transporte });
+  const { messages, sendMessage, status, error, regenerate, clearError } = useChat<MensajeObra>({
+    transport: transporte,
+    ...(idChat ? { id: idChat } : {}),
+    ...(inicial ? { messages: inicial } : {}),
+  });
 
   const [texto, setTexto] = useState("");
   const [foto, setFoto] = useState<FotoElegida | null>(null);
@@ -35,6 +48,12 @@ export function Chat({ nombre, obraId }: ChatProps) {
   const ocupado = trabajando || subiendo || !obraId;
   const ultimo = messages.at(-1);
   const esperandoTexto = status === "submitted" || (status === "streaming" && ultimo?.role === "assistant" && !ultimo.parts.some((p) => p.type === "text"));
+
+  // 3.24: cada vez que el agente termina de responder, el chat queda en el historial.
+  useEffect(() => {
+    if (!persona || !idChat || status !== "ready" || messages.length === 0) return;
+    almacenHistorial(persona, obraId).guardar(idChat, messages, origen);
+  }, [persona, idChat, obraId, origen, status, messages]);
 
   useEffect(() => {
     final.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -70,11 +89,15 @@ export function Chat({ nombre, obraId }: ChatProps) {
   }
 
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6">
+    <div className={cn("mx-auto flex min-h-0 w-full flex-1 flex-col", !compacto && "max-w-3xl")}>
+      <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto", compacto ? "px-3 py-4" : "px-4 py-6")}>
         {messages.length === 0 ? (
           <div className="my-auto">
-            <h1 className="text-3xl">Hola, {nombre}. ¿Qué viste en terreno?</h1>
+            {compacto ? (
+              <p className="text-lg font-semibold">Hola, {nombre}. ¿En qué te ayudo?</p>
+            ) : (
+              <h1 className="text-3xl">Hola, {nombre}. ¿Qué viste en terreno?</h1>
+            )}
             <p className="mt-2">Saca una foto y cuenta en una frase qué pasa y dónde. Por ejemplo: “Se está pasando el agua en el baño del D-204”.</p>
           </div>
         ) : (

@@ -1,7 +1,8 @@
 "use client";
 
-import { Badge, Button, Card, Field, Input, PRIORIDAD, ORDEN_PRIORIDAD, SemaforoIcono, Textarea, cn } from "@trenoma/ui";
-import { Building2, MapPin, Plus } from "lucide-react";
+import { Badge, Button, buttonVariants, Card, Field, Input, PRIORIDAD, ORDEN_PRIORIDAD, SemaforoIcono, Textarea, cn } from "@trenoma/ui";
+import { Building2, FileUp, MapPin, Plus } from "lucide-react";
+import Link from "next/link";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import type { Cartera, ConstruccionVista, ProyectoVista } from "@/lib/proyectos/servidor";
 import { entrar, nuevaConstruccion, nuevoProyecto, type Resultado } from "./acciones";
@@ -10,6 +11,8 @@ interface Props {
   cartera: Cartera;
   actualId: string | null;
   puedeGestionar: boolean;
+  /** 3.23: puede subir planos CAD y pasarlos al plano (jefa de obra y oficina técnica). */
+  puedeCad?: boolean;
   ejemplo: boolean;
 }
 
@@ -23,7 +26,7 @@ function Aviso({ resultado }: { resultado: Resultado | null }) {
   );
 }
 
-export function PantallaProyectos({ cartera, actualId, puedeGestionar, ejemplo }: Props) {
+export function PantallaProyectos({ cartera, actualId, puedeGestionar, puedeCad = false, ejemplo }: Props) {
   const { proyectos, sueltas, error } = cartera;
   const total = proyectos.reduce((n, p) => n + p.construcciones.length, 0) + sueltas.length;
   return (
@@ -56,7 +59,7 @@ export function PantallaProyectos({ cartera, actualId, puedeGestionar, ejemplo }
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {proyectos.map((p) => (
-            <TarjetaProyecto key={p.id} proyecto={p} actualId={actualId} puedeGestionar={puedeGestionar} />
+            <TarjetaProyecto key={p.id} proyecto={p} actualId={actualId} puedeGestionar={puedeGestionar} puedeCad={puedeCad} />
           ))}
         </div>
       )}
@@ -68,7 +71,7 @@ export function PantallaProyectos({ cartera, actualId, puedeGestionar, ejemplo }
           </h2>
           <Card className="divide-y divide-border">
             {sueltas.map((o) => (
-              <FilaConstruccion key={o.id} obra={o} actual={o.id === actualId} />
+              <FilaConstruccion key={o.id} obra={o} actual={o.id === actualId} puedeCad={puedeCad} />
             ))}
           </Card>
         </section>
@@ -133,7 +136,7 @@ function NuevoProyecto() {
   );
 }
 
-function TarjetaProyecto({ proyecto: p, actualId, puedeGestionar }: { proyecto: ProyectoVista; actualId: string | null; puedeGestionar: boolean }) {
+function TarjetaProyecto({ proyecto: p, actualId, puedeGestionar, puedeCad }: { proyecto: ProyectoVista; actualId: string | null; puedeGestionar: boolean; puedeCad: boolean }) {
   const abiertos = p.construcciones.reduce((n, o) => n + o.abiertos.rojo + o.abiertos.amarillo + o.abiertos.verde, 0);
   return (
     <Card className="flex flex-col">
@@ -158,7 +161,7 @@ function TarjetaProyecto({ proyecto: p, actualId, puedeGestionar }: { proyecto: 
         <ul className="divide-y divide-border">
           {p.construcciones.map((o) => (
             <li key={o.id}>
-              <FilaConstruccion obra={o} actual={o.id === actualId} />
+              <FilaConstruccion obra={o} actual={o.id === actualId} puedeCad={puedeCad} />
             </li>
           ))}
         </ul>
@@ -168,7 +171,7 @@ function TarjetaProyecto({ proyecto: p, actualId, puedeGestionar }: { proyecto: 
   );
 }
 
-function FilaConstruccion({ obra: o, actual }: { obra: ConstruccionVista; actual: boolean }) {
+function FilaConstruccion({ obra: o, actual, puedeCad = false }: { obra: ConstruccionVista; actual: boolean; puedeCad?: boolean }) {
   const colores = ORDEN_PRIORIDAD.filter((c) => o.abiertos[c] > 0);
   return (
     <div className={cn("flex flex-wrap items-center gap-3 px-5 py-3", actual && "bg-primary-soft shadow-[inset_3px_0_0_var(--color-foreground)]")}>
@@ -191,11 +194,22 @@ function FilaConstruccion({ obra: o, actual }: { obra: ConstruccionVista; actual
               ))}
         </p>
       </div>
-      <form action={entrar.bind(null, o.id)}>
-        <Button type="submit" variant={actual ? "ghost" : "secondary"} size="sm">
-          {actual ? "Seguir aquí" : "Entrar"}
-        </Button>
-      </form>
+      <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+        {puedeCad && (
+          <Link
+            href={`/plano/cad/pasar?obra=${encodeURIComponent(o.id)}`}
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
+            aria-label={`Añadir plano CAD a ${o.nombre}`}
+          >
+            <FileUp aria-hidden /> Añadir plano CAD
+          </Link>
+        )}
+        <form action={entrar.bind(null, o.id)}>
+          <Button type="submit" variant={actual ? "ghost" : "secondary"} size="sm">
+            {actual ? "Seguir aquí" : "Entrar"}
+          </Button>
+        </form>
+      </div>
     </div>
   );
 }

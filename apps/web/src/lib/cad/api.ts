@@ -2,7 +2,7 @@
  * Planos CAD de la obra en PLANO (`/api/plano/cad`, contratos `API.listarDibujosCad`, `verDibujoCad`,
  * `subirDibujoCad` y `borrarDibujoCad`). `empresa_id` no se manda: el servicio lo lee del token.
  */
-import { API, DibujoCad, ErrorApi, ResumenDibujoCad } from "@trenoma/contracts";
+import { API, DibujoCad, ErrorApi, ResultadoPlanoCad, ResumenDibujoCad, type EntradaPlanoDesdeCad } from "@trenoma/contracts";
 
 export interface PedirCad {
   obraId: string;
@@ -81,6 +81,15 @@ export async function subirDibujoCad({ obraId, token, base, archivo }: PedirCad 
   form.set("archivo", archivo, archivo.name);
   form.set("obra_id", obraId);
   return validar(ResumenDibujoCad, await pedir(url(base, API.subirDibujoCad.ruta), { token, method: "POST", body: form }));
+}
+
+/** 3.23 · Pasa un plano CAD subido al plano de la obra (`POST /api/plano/cad/:id/plano`). */
+export async function pasarCadAPlano({ token, base, id, entrada }: Omit<PedirCad, "obraId"> & { id: string; entrada: EntradaPlanoDesdeCad }): Promise<ResultadoPlanoCad> {
+  const ruta = API.planoDesdeCad.ruta.replace(":id", encodeURIComponent(id));
+  return validar(
+    ResultadoPlanoCad,
+    await pedir(url(base, ruta), { token, method: "POST", body: JSON.stringify(entrada), headers: { "Content-Type": "application/json" } }),
+  );
 }
 
 /** Revisión antes de subir, en el navegador: el servicio vuelve a revisar el contenido. */

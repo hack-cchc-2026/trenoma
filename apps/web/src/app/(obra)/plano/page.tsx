@@ -1,6 +1,6 @@
 import { API } from "@trenoma/contracts";
 import { buttonVariants, cn } from "@trenoma/ui";
-import { FileStack } from "lucide-react";
+import { FileStack, PencilRuler } from "lucide-react";
 import Link from "next/link";
 import { PlanoConLista } from "@/components/plano";
 import { Refrescar } from "@/components/refrescar";
@@ -28,6 +28,16 @@ export default async function PlanoObra({ searchParams }: { searchParams: Promis
             <FileStack aria-hidden />
             Planos CAD
           </Link>
+          {/* 3.23: editar recintos, muros e instalaciones. */}
+          {API.guardarPlano.roles.includes(token.rol) && (
+            <Link
+              href={elegido ? `/plano/editar?ejemplo=${elegido}` : obraId ? `/plano/editar?obra=${encodeURIComponent(obraId)}` : "/plano/editar"}
+              className={buttonVariants({ variant: "secondary", size: "sm" })}
+            >
+              <PencilRuler aria-hidden />
+              Editar plano
+            </Link>
+          )}
         </div>
         {elegido && (
           <nav aria-label="Planos de ejemplo" className="flex flex-wrap gap-1">

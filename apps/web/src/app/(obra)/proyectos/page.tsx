@@ -1,4 +1,4 @@
-import { gestionanProyectos } from "@trenoma/contracts";
+import { API, gestionanProyectos } from "@trenoma/contracts";
 import { modoEjemplo } from "@/lib/entorno";
 import { obraActual } from "@/lib/obra";
 import { carteraDeSesion } from "@/lib/proyectos/servidor";
@@ -14,6 +14,7 @@ export default async function Proyectos() {
       cartera={cartera}
       actualId={actual?.id ?? null}
       puedeGestionar={gestionanProyectos.includes(token.rol)}
+      puedeCad={API.planoDesdeCad.roles.includes(token.rol)}
       ejemplo={modoEjemplo()}
     />
   );

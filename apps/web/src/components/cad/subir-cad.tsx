@@ -8,7 +8,7 @@ import { useId, useRef, useState } from "react";
 import { revisarArchivoCad } from "@/lib/cad/api";
 
 /** Subir un .dwg o .dxf a la obra. PLANO lo revisa, lo convierte y queda en la lista. */
-export function SubirCad({ obraId, className }: { obraId: string; className?: string }) {
+export function SubirCad({ obraId, className, destino = "/plano/cad?id=" }: { obraId: string; className?: string; /** A dónde ir al terminar; se le agrega el id. */ destino?: string }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const ayuda = useId();
@@ -39,7 +39,7 @@ export function SubirCad({ obraId, className }: { obraId: string; className?: st
       const { id } = ResumenDibujoCad.parse(cuerpo);
       setArchivo(null);
       if (input.current) input.current.value = "";
-      router.push(`/plano/cad?id=${encodeURIComponent(id)}`);
+      router.push(`${destino}${encodeURIComponent(id)}`);
       router.refresh();
     } catch {
       setError("No se pudo subir el plano. Revisa la señal y vuelve a intentar.");
