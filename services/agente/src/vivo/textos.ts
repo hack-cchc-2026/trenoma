@@ -55,6 +55,12 @@ export function sumar(nombre: string, nuevos: readonly EnFila[], fila: readonly 
 export const recordar = (nombre: string, e: Pick<EnFila, "codigo" | "tipo" | "lugar">) =>
   juntar(`${nombre}, ¿viste ${titulo(e)}? Si no puedes, dime y se lo paso a otra persona.`, OPCIONES);
 
+/** A la jefa: el encargo no le llegó a la persona. */
+export const noLeLlega = (nombre: string, e: Pick<EnFila, "codigo" | "tipo" | "lugar">) =>
+  juntar(`No le pude escribir a *${nombre}* por *${titulo(e)}*.`, "Avísale en persona y anota en la app lo que responda. Si hay otra persona que lo pueda tomar, se lo paso y te aviso.");
+export const yaNoVa = (nombre: string, e: Pick<EnFila, "codigo" | "tipo" | "lugar">) =>
+  `*${titulo(e)}* ya no va con ${nombre}, porque no le llegan mis mensajes. Busco a otra persona. Si ya hablaste con ${nombre}, dile que no siga.`;
+
 export const cancelado = (nombre: string, codigo: string) => `${nombre}, ${codigo} ya no va contigo. No sigas con ese.`;
 export const cerrado = (nombre: string, codigo: string) => `${nombre}, la jefa de obra cerró ${codigo}. Gracias.`;
 export const devuelto = (nombre: string, codigo: string, motivo: string) => `${nombre}, en ${codigo} todavía falta. La jefa de obra dice: "${motivo}"`;

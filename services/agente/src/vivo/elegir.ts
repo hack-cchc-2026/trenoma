@@ -34,6 +34,8 @@ export interface Persona {
   disponible: boolean;
   en_obra: boolean;
   con_celular: boolean;
+  /** Si le llegó lo último que se le mandó (o escribió). null: no se sabe. */
+  le_llega: boolean | null;
   documentos: number;
   /** Trabajos ya cerrados, por tipo. */
   cerrados: Record<string, number>;
@@ -102,6 +104,9 @@ export function puntuar(p: Persona, t: Trabajo): Candidato {
   if (!p.con_celular) {
     puntaje -= 15;
     razones.push("no tiene celular cargado");
+  } else if (p.le_llega === false) {
+    puntaje -= 30;
+    razones.push("no le llegan los mensajes");
   }
   if (p.id === t.propuesto_id) puntaje += 3;
 

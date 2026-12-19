@@ -28,6 +28,8 @@ await pg.exec(`
 
 let enviados: EnvioInterno[] = [];
 let resultado: ResultadoEnvio["estado"] | "caido" = "enviado";
+/** Celulares a los que nunca les llega, aunque WhatsApp funcione. */
+let sinWhatsApp: string[] = [];
 /** Qué responde el modelo cuando el agente de fondo le pregunta algo. null: no hay modelo. */
 let modelo: MockLanguageModelV4 | null = null;
 
@@ -37,6 +39,7 @@ const motor = crearMotor({
   modeloPara: async () => modelo,
   enviar: async (e) => {
     if (resultado === "caido") throw new Error("sin conexión");
+    if (e.telefono && sinWhatsApp.includes(e.telefono)) return "sin_whatsapp";
     if (resultado === "enviado") enviados.push(e);
     return resultado;
   },
@@ -56,6 +59,7 @@ beforeEach(async () => {
   await motor.revisar(andes.token.empresa_id, andes.obra_id);
   enviados = [];
   resultado = "enviado";
+  sinWhatsApp = [];
   modelo = null;
   await pg.exec(`
     alter table public.registro disable trigger all;
@@ -124,7 +128,7 @@ const pasarMinutos = (n: number) =>
 // ─── Lo que decide el código, sin base ───────────────────────────────────────
 
 const gasfiter = (id: string, cambios: Partial<Persona> = {}): Persona => ({
-  id, nombre: id, cuadrilla_id: "san", especialidad: "sanitaria", disponible: true, en_obra: true, con_celular: true, documentos: 0, cerrados: {}, carga: 0, en_rojo: false, nivel: null, ...cambios,
+  id, nombre: id, cuadrilla_id: "san", especialidad: "sanitaria", disponible: true, en_obra: true, con_celular: true, le_llega: null, documentos: 0, cerrados: {}, carga: 0, en_rojo: false, nivel: null, ...cambios,
 });
 const trabajo = { tipo: "Filtración", prioridad: "amarillo" as const, nivel: 2, especialidades: ["sanitaria"] as const, cuadrilla_id: null, propuesto_id: null, descartados: new Set<string>() };
 
@@ -370,6 +374,85 @@ test("sin WhatsApp: lo dice, no corre el tiempo, y la jefa registra lo que respo
   assert.equal((await vista()).encargos[0]!.estado, "enviado");
   await decidir(v.encargos[0]!.id, { accion: "cerrar" });
   assert.equal((await estadoDe(h.id)).estado, "cerrado");
+});
+
+test("si no le llega el WhatsApp, le avisa a la jefa una vez y se lo pasa a alguien a quien sí le llega", async () => {
+  sinWhatsApp = [TEL.ana];
+  await pedir(andes, "POST", "/api/agente/asistencia", { obra_id: andes.obra_id, trabajador_id: "ana", presente: true });
+  const h = await reportar("amarillo", { trabajador_propuesto_id: "ana" });
+  await revisar();
+  await revisar();
+  assert.deepEqual(await encargos(), [[h.codigo, "reparar", "Ana Díaz", "enviado"]]);
+  assert.equal(aJefa().length, 1, "una sola vez");
+  assert.match(aJefa()[0]!, new RegExp(`No le pude escribir a \\*Ana Díaz\\* por \\*${h.codigo}[^]*en persona`));
+
+  // No hay nadie más a quien le llegue: sigue con ella, y el aviso a la jefa no cuenta como si lo hubiera leído.
+  await pasarMinutos(30);
+  await revisar();
+  assert.equal((await encargos())[0]![3], "enviado");
+  assert.equal(aJefa().length, 1);
+
+  await escribe(TEL.beto, "llegué");
+  assert.equal((await estadoDe(h.id)).trabajador_id, "beto");
+  assert.match(a_(TEL.beto)[0]!, /Beto Lara, te toca/);
+  assert.match(aJefa()[1]!, /ya no va con Ana Díaz/);
+  assert.equal(aJefa().length, 2);
+  assert.equal((await encargos()).find((e) => e[2] === "Ana Díaz")![3], "sin_respuesta");
+  assert.ok((await vista()).pasos.some((p) => p.clase === "reasigno" && p.por_que === "A Ana Díaz no le llegan los mensajes."));
+
+  // El siguiente va directo a quien le llega, aunque la propuesta fuera Ana y Beto ya tenga uno.
+  const otro = await reportar("amarillo", { trabajador_propuesto_id: "ana" });
+  await revisar();
+  assert.equal((await estadoDe(otro.id)).trabajador_id, "beto");
+});
+
+test("si le llegó el encargo pero no el recordatorio, tampoco queda pegado", async () => {
+  await escribe(TEL.ana, "llegué");
+  const h = await reportar("amarillo");
+  await revisar();
+  sinWhatsApp = [TEL.ana];
+  await pasarMinutos(11);
+  for (let i = 0; i < 3; i++) await revisar();
+  assert.match(aJefa()[0]!, /No le pude escribir a \*Ana Díaz\*/);
+  await escribe(TEL.beto, "llegué");
+  assert.equal((await estadoDe(h.id)).trabajador_id, "beto");
+});
+
+test("con WhatsApp sin vincular no descarta a la gente de a uno", async () => {
+  await escribe(TEL.ana, "llegué");
+  await escribe(TEL.beto, "llegué");
+  resultado = "sin_whatsapp";
+  const h = await reportar("amarillo", { trabajador_propuesto_id: "ana" });
+  for (let i = 0; i < 4; i++) await revisar();
+  assert.deepEqual(await encargos(), [[h.codigo, "reparar", "Ana Díaz", "enviado"]]);
+});
+
+test("si la jefa anota que aceptó en persona, no se lo pasa a nadie", async () => {
+  sinWhatsApp = [TEL.ana];
+  await pedir(andes, "POST", "/api/agente/asistencia", { obra_id: andes.obra_id, trabajador_id: "ana", presente: true });
+  const h = await reportar("amarillo", { trabajador_propuesto_id: "ana" });
+  await revisar();
+  assert.equal((await decidir((await vista()).encargos[0]!.id, { accion: "responder", respuesta: "acepta" })).status, 200);
+  await escribe(TEL.beto, "llegué");
+  await pasarMinutos(30);
+  await revisar();
+  assert.deepEqual(await encargos(), [[h.codigo, "reparar", "Ana Díaz", "aceptado"]]);
+});
+
+test("si WhatsApp estuvo horas caído, al volver le pide el trabajo de nuevo", async () => {
+  await escribe(TEL.ana, "llegué");
+  resultado = "caido";
+  const h = await reportar("amarillo");
+  await revisar();
+  await pasarMinutos(200);
+  await revisar();
+  resultado = "enviado";
+  await revisar();
+  await revisar();
+  assert.equal(a_(TEL.ana).length, 1);
+  assert.match(a_(TEL.ana)[0]!, new RegExp(`te toca \\*${h.codigo}`));
+  assert.deepEqual(await encargos(), [[h.codigo, "reparar", "Ana Díaz", "enviado"]]);
+  assert.equal(aJefa().length, 0);
 });
 
 test("si WhatsApp se cae, los mensajes esperan y salen en orden", async () => {

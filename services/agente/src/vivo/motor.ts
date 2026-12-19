@@ -3,7 +3,7 @@ import type { LanguageModel } from "ai";
 import type { Base, Consultar } from "../base.ts";
 import { sinNormativa } from "../normativa.ts";
 import type { TIPOS } from "../tipos.ts";
-import { candidatos, enFrase, ESPECIALIDADES, finalistas, type Persona } from "./elegir.ts";
+import { candidatos, enFrase, ESPECIALIDADES, finalistas, type Persona, type Trabajo } from "./elegir.ts";
 import { ordenar, type EnFila } from "./fila.ts";
 import { elegirFinalista } from "./ia.ts";
 import * as textos from "./textos.ts";
@@ -12,7 +12,7 @@ import * as textos from "./textos.ts";
  * El agente de fondo. No guarda en qué iba: en cada vuelta mira cómo está la obra y hace lo que falta. Por eso da lo
  * mismo si lo reinician, si la jefa decide en otra pantalla o si dos cosas pasan a la vez.
  *
- * Una vuelta: ubica lo que quedó sin ubicar, pone los encargos al día con los hallazgos, revisa quién no respondió,
+ * Una vuelta: ubica lo que quedó sin ubicar, pone los encargos al día con los hallazgos, revisa a quién no le llegó y quién no respondió,
  * elige persona para lo que no tiene, ordena la fila de cada uno y deja los mensajes listos para enviar.
  */
 
@@ -81,9 +81,11 @@ export async function escribir({ q, empresa, obra }: Contexto, a: { trabajador_i
   ]);
 }
 
-export async function escribirJefas(c: Contexto, texto: string, encargo_id: string | null = null) {
+/** Devuelve a cuántas les escribió. */
+export async function escribirJefas(c: Contexto, texto: string, encargo_id: string | null = null): Promise<number> {
   const jefas = await c.q<{ id: string }>("select id from public.usuario where empresa_id = $1 and rol = 'jefa_obra' and activo order by nombre", [c.empresa]);
   for (const j of jefas) await escribir(c, { usuario_id: j.id }, texto, encargo_id);
+  return jefas.length;
 }
 
 /**
@@ -184,6 +186,62 @@ async function ponerAlDia(c: Contexto) {
   }
 }
 
+/**
+ * Encargos que no le llegaron a la persona. El reloj de `revisarEsperas` no corre para ellos, así que sin esto se quedan ahí.
+ * - Si WhatsApp estuvo caído y el mensaje se venció, se le pide de nuevo.
+ * - Si no le llega, se le avisa una vez a la jefa. Se busca a otra persona solo si WhatsApp funciona y hay alguien en la
+ *   obra a quien sí le llegan: si no, con WhatsApp sin vincular la obra entera quedaría descartada de a uno.
+ */
+async function revisarEntregas(c: Contexto) {
+  const { q, empresa, obra } = c;
+  const filas = await q<{
+    id: string; nombre: string; trabajador_id: string; hallazgo_id: string; codigo: string; tipo: string; lugar: string | null;
+    vencido: boolean; avisada: boolean; funciona: boolean;
+  }>(
+    `select e.id, t.nombre, e.trabajador_id, h.id as hallazgo_id, h.codigo, h.tipo, ${LUGAR} as lugar, u.vencido,
+            exists (select 1 from public.mensaje_agente m where m.empresa_id = e.empresa_id and m.encargo_id = e.id and m.usuario_id is not null
+                    and m.creado_en >= e.enviado_en) as avisada,
+            exists (select 1 from public.mensaje_agente m where m.empresa_id = e.empresa_id and m.estado = 'enviado' and m.creado_en > u.creado_en) as funciona
+     from public.encargo e
+     join public.hallazgo h on h.id = e.hallazgo_id and h.empresa_id = e.empresa_id
+     join public.trabajador t on t.id = e.trabajador_id and t.empresa_id = e.empresa_id
+     left join public.recinto r on r.id = h.recinto_id and r.empresa_id = h.empresa_id
+     join lateral (
+       select m.creado_en, m.estado = 'fallido' and m.intentos < ${MAX_INTENTOS} as vencido from public.mensaje_agente m
+       where m.empresa_id = e.empresa_id and m.encargo_id = e.id and m.trabajador_id = e.trabajador_id and m.direccion = 'sale'
+         and m.estado in ('sin_whatsapp', 'fallido') and m.creado_en >= coalesce(e.recordado_en, e.enviado_en)
+       order by m.creado_en desc limit 1
+     ) u on true
+     where e.empresa_id = $1 and e.obra_id = $2 and e.estado = 'enviado'
+       and not exists (select 1 from public.mensaje_agente m where m.empresa_id = e.empresa_id and m.encargo_id = e.id and m.trabajador_id = e.trabajador_id
+                       and m.estado in ('enviado', 'pendiente') and m.creado_en >= coalesce(e.recordado_en, e.enviado_en))
+     order by h.prioridad, h.creado_en`,
+    [empresa, obra],
+  );
+  if (filas.length === 0) return;
+
+  const personas = filas.some((e) => e.funciona && !e.vencido) ? await leerPersonas(c) : [];
+  for (const e of filas) {
+    if (e.vencido) {
+      await q("update public.encargo set estado = 'en_fila', avisado_en = null where empresa_id = $1 and id = $2", [empresa, e.id]);
+      continue;
+    }
+    if (e.funciona) {
+      const [h] = await q<FilaHallazgo>(`${LEER_HALLAZGO} and h.id = $3`, [empresa, obra, e.hallazgo_id]);
+      const alcanzables = personas.filter((p) => p.en_obra && p.con_celular && p.le_llega === true);
+      if (h && candidatos(alcanzables, trabajoDe(h, new Set([...h.descartados, e.trabajador_id]))).length > 0) {
+        await soltar(c, e, "sin_respuesta");
+        if (e.avisada) await escribirJefas(c, textos.yaNoVa(e.nombre, e));
+        await anotar(c, "reasigno", `Busca a otra persona para ${e.codigo}`, `A ${e.nombre} no le llegan los mensajes.`, e.hallazgo_id);
+        continue;
+      }
+    }
+    if (!e.avisada && (await escribirJefas(c, textos.noLeLlega(e.nombre, e), e.id)) > 0) {
+      await anotar(c, "recordo", `Le pidió a la jefa de obra avisarle a ${e.nombre} por ${e.codigo}`, "No le llegó el mensaje.", e.hallazgo_id);
+    }
+  }
+}
+
 /** Insiste una vez y después busca a otra persona. Solo cuenta desde que el mensaje salió de verdad. */
 async function revisarEsperas(c: Contexto) {
   const filas = await c.q<{ id: string; nombre: string; trabajador_id: string; hallazgo_id: string; codigo: string; tipo: string; lugar: string | null; recordado: boolean }>(
@@ -194,7 +252,7 @@ async function revisarEsperas(c: Contexto) {
      left join public.recinto r on r.id = h.recinto_id and r.empresa_id = h.empresa_id
      where e.empresa_id = $1 and e.obra_id = $2 and e.estado = 'enviado'
        and coalesce(e.recordado_en, e.enviado_en) < now() - make_interval(mins => case when h.prioridad = 'rojo' then ${ESPERA_MIN.rojo} else ${ESPERA_MIN.resto} end)
-       and exists (select 1 from public.mensaje_agente m where m.encargo_id = e.id and m.direccion = 'sale' and m.estado = 'enviado'
+       and exists (select 1 from public.mensaje_agente m where m.encargo_id = e.id and m.trabajador_id = e.trabajador_id and m.direccion = 'sale' and m.estado = 'enviado'
                    and m.creado_en >= coalesce(e.recordado_en, e.enviado_en))`,
     [c.empresa, c.obra],
   );
@@ -225,10 +283,7 @@ async function revisarEsperas(c: Contexto) {
   }
 }
 
-/** Hallazgos abiertos sin nadie a cargo, con sus candidatos ya puntuados. */
-async function sinEncargo({ q, empresa, obra }: Contexto): Promise<Pendiente[]> {
-  const hallazgos = await q<FilaHallazgo>(
-    `select h.id, h.codigo, h.tipo, h.prioridad, h.estado, h.manual, h.solucion_propuesta as solucion,
+const LEER_HALLAZGO = `select h.id, h.codigo, h.tipo, h.prioridad, h.estado, h.manual, h.solucion_propuesta as solucion,
             ${LUGAR} as lugar, r.nivel, p.especialidad, h.cuadrilla_id, h.trabajador_id,
             h.cuadrilla_propuesta_id, h.trabajador_propuesto_id, cp.especialidad as especialidad_propuesta,
             coalesce((select json_agg(distinct e.trabajador_id) from public.encargo e
@@ -237,22 +292,31 @@ async function sinEncargo({ q, empresa, obra }: Contexto): Promise<Pendiente[]> 
      left join public.recinto r on r.id = h.recinto_id and r.empresa_id = h.empresa_id
      left join public.partida p on p.id = h.partida_id and p.empresa_id = h.empresa_id
      left join public.cuadrilla cp on cp.id = h.cuadrilla_propuesta_id and cp.empresa_id = h.empresa_id
-     where h.empresa_id = $1 and h.obra_id = $2
-       and (h.estado in ('aprobado', 'modificado') or (h.estado = 'propuesto' and not h.manual))
-       and not exists (select 1 from public.encargo e where e.hallazgo_id = h.id and e.tipo = 'reparar'
-                       and e.estado in ('por_aprobar', 'en_fila', 'enviado', 'aceptado', 'terminado'))
-       -- Ya avisó que no hay nadie: no insiste hasta que cambie quién está o la jefa lo toque.
-       and not exists (
-         select 1 from public.paso_agente a where a.hallazgo_id = h.id and a.clase = 'aviso' and a.cuando > now() - interval '2 hours'
-           and a.cuando > h.actualizado_en
-           and a.cuando > coalesce((select max(greatest(s.entrada, s.salida)) from public.asistencia s where s.obra_id = h.obra_id), '-infinity'))
-     order by h.prioridad, h.creado_en limit ${MAX_POR_VUELTA}`,
-    [empresa, obra],
-  );
-  if (hallazgos.length === 0) return [];
+     where h.empresa_id = $1 and h.obra_id = $2`;
 
-  const personas = await q<Persona>(
+/** Qué se busca en una persona para ese hallazgo. Si la jefa aprobó solo la cuadrilla, tiene que ser de ahí. */
+function trabajoDe(h: FilaHallazgo, descartados: ReadonlySet<string>): Trabajo {
+  const especialidad = h.especialidad ?? h.especialidad_propuesta;
+  return {
+    tipo: h.tipo,
+    prioridad: h.prioridad,
+    nivel: h.nivel,
+    especialidades: especialidad ? [especialidad] : (ESPECIALIDADES[h.tipo as keyof typeof TIPOS] ?? []),
+    cuadrilla_id: h.estado !== "propuesto" && !h.trabajador_id ? h.cuadrilla_id : null,
+    propuesto_id: h.trabajador_propuesto_id,
+    descartados,
+  };
+}
+
+/** Toda la gente de la obra, con lo que se mira para elegir. */
+const leerPersonas = ({ q, empresa, obra }: Contexto) =>
+  q<Persona>(
     `select t.id, t.nombre, t.cuadrilla_id, c.especialidad, t.disponible, t.telefono is not null as con_celular,
+            -- Lo último que se supo: escribió, le llegó o no le llegó. Lo que venció esperando a WhatsApp no dice nada.
+            (select m.estado = 'enviado' from public.mensaje_agente m
+             where m.empresa_id = t.empresa_id and m.trabajador_id = t.id and m.creado_en > now() - interval '24 hours'
+               and (m.estado in ('enviado', 'sin_whatsapp') or (m.estado = 'fallido' and m.intentos >= ${MAX_INTENTOS}))
+             order by m.creado_en desc limit 1) as le_llega,
             exists (select 1 from public.en_obra o where o.trabajador_id = t.id and o.obra_id = c.obra_id) as en_obra,
             coalesce(d.documentos, 0) as documentos,
             coalesce((select json_object_agg(x.tipo, x.n) from (
@@ -270,22 +334,32 @@ async function sinEncargo({ q, empresa, obra }: Contexto): Promise<Pendiente[]> 
     [empresa, obra],
   );
 
+/** Hallazgos abiertos sin nadie a cargo, con sus candidatos ya puntuados. */
+async function sinEncargo(c: Contexto): Promise<Pendiente[]> {
+  const { q, empresa, obra } = c;
+  const hallazgos = await q<FilaHallazgo>(
+    `${LEER_HALLAZGO}
+       and (h.estado in ('aprobado', 'modificado') or (h.estado = 'propuesto' and not h.manual))
+       and not exists (select 1 from public.encargo e where e.hallazgo_id = h.id and e.tipo = 'reparar'
+                       and e.estado in ('por_aprobar', 'en_fila', 'enviado', 'aceptado', 'terminado'))
+       -- Ya avisó que no hay nadie: no insiste hasta que cambie quién está o la jefa lo toque.
+       and not exists (
+         select 1 from public.paso_agente a where a.hallazgo_id = h.id and a.clase = 'aviso' and a.cuando > now() - interval '2 hours'
+           and a.cuando > h.actualizado_en
+           and a.cuando > coalesce((select max(greatest(s.entrada, s.salida)) from public.asistencia s where s.obra_id = h.obra_id), '-infinity'))
+     order by h.prioridad, h.creado_en limit ${MAX_POR_VUELTA}`,
+    [empresa, obra],
+  );
+  if (hallazgos.length === 0) return [];
+
+  const personas = await leerPersonas(c);
+
   return hallazgos.map((h) => {
     const descartados = new Set(h.descartados);
-    const aprobado = h.estado !== "propuesto";
-    if (aprobado && h.trabajador_id && !descartados.has(h.trabajador_id)) {
+    if (h.estado !== "propuesto" && h.trabajador_id && !descartados.has(h.trabajador_id)) {
       return { h, directo: { trabajador_id: h.trabajador_id, cuadrilla_id: h.cuadrilla_id! }, todos: [] };
     }
-    const especialidad = h.especialidad ?? h.especialidad_propuesta;
-    const todos = candidatos(personas, {
-      tipo: h.tipo,
-      prioridad: h.prioridad,
-      nivel: h.nivel,
-      especialidades: especialidad ? [especialidad] : (ESPECIALIDADES[h.tipo as keyof typeof TIPOS] ?? []),
-      cuadrilla_id: aprobado && !h.trabajador_id ? h.cuadrilla_id : null,
-      propuesto_id: h.trabajador_propuesto_id,
-      descartados,
-    });
+    const todos = candidatos(personas, trabajoDe(h, descartados));
     // Quien va primero para este ya cuenta con uno más para el siguiente de la misma vuelta.
     const mejor = personas.find((p) => p.id === todos[0]?.trabajador.id);
     if (mejor) mejor.carga++;
@@ -423,6 +497,7 @@ export function crearMotor({ base, modeloPara, enviar, respiroMs = 1500 }: Opcio
       await ponerAlDia(c);
       if (!(await leerObra(c))) return null;
       await ubicar(c);
+      await revisarEntregas(c);
       await revisarEsperas(c);
       return sinEncargo(c);
     });
