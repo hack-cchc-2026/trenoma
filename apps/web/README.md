@@ -17,7 +17,7 @@ Antes de escribir UI: [packages/ui/DISENO.md](../../packages/ui/DISENO.md).
 | `/reportar` | Capataz, prevencionista, jefa de obra | 1.5: listo en modo de ejemplo; falta conectar al agente |
 | `/plano` | Todos | 1.2, 1.7 y 2.3 listos en modo de ejemplo: 2D y 3D con semáforo y lista del día |
 | `/aprobar` | Jefa de obra | 2.4 lista; falta probarla con cuentas reales |
-| `/registro` | Todos | 2.5: registro de acciones |
+| `/registro` | Todos | 2.5 lista en modo de ejemplo; falta probarla con cuentas reales |
 
 Los roles salen de `API` en `@trenoma/contracts`, en `src/lib/secciones.ts`. Toda pantalla nueva dentro de `src/app/(obra)` parte con `const token = await exigirSeccion("/ruta")`: el layout no basta para protegerla.
 
@@ -134,3 +134,18 @@ En el plano, la leyenda del semáforo es también el **filtro**: tres botones (H
 | `src/components/plano/visor-plano.tsx` | Filtro del semáforo y `seleccionado` para elegir un hallazgo desde fuera |
 | `test/semaforo.test.ts` | Pruebas del orden, el nivel de servicio, el filtro y los conteos |
 
+## Registro y pausa del agente (tarea 2.5)
+
+`/registro` muestra quién hizo qué, cuándo y por qué, del más nuevo al más antiguo, con `Registro` de `@trenoma/ui`. Arriba va `AgenteEstado`: todos ven si el agente está activo, y solo la jefa de obra tiene **Pausar** (pide confirmar, con motivo opcional) y **Reanudar**. La pausa y su motivo quedan en el registro a nombre de quien la hizo. La pantalla se actualiza sola cada 20 segundos.
+
+- **Modo de ejemplo:** el registro de contracts más lo que se pausa o reanuda, en memoria del servidor.
+- **Con Supabase:** `GET /api/registro`, `GET /api/agente` y `PUT /api/agente` al agente (`AGENTE_URL`) con el token de la sesión. La base escribe la acción en el registro sola. Si no se sabe si el agente está activo, lo dice y no muestra el botón.
+
+| Archivo | Qué hace |
+|---|---|
+| `src/app/(obra)/registro/pantalla.tsx` | Pantalla: estado del agente, confirmar la pausa y la bitácora |
+| `src/app/(obra)/registro/acciones.ts` | Acción de servidor: revisa sesión, rol y entrada antes de pausar |
+| `src/lib/registro/servidor.ts` | Modo de ejemplo o llamadas al agente |
+| `src/lib/registro/api.ts` | Llamadas al agente según el contrato, sin React ni Next |
+| `src/lib/registro/cuando.ts` | "Hoy 10:14", "Ayer 19:02" en hora de Chile, y el orden |
+| `test/registro.test.ts` | Pruebas de las llamadas y del formato de la hora |
