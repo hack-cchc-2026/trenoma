@@ -31,7 +31,7 @@ PUERTO_AUTH_PRUEBA=54399 \
 node docs/pruebas/foto-al-plano.ts
 ```
 
-Para esto el contenedor del plano necesita `SUPABASE_URL=http://host.docker.internal:54399` y `extra_hosts: ["host.docker.internal:host-gateway"]` (con un archivo `-f` extra, sin tocar el compose). Cada corrida suma un hallazgo en esa base.
+Para esto el contenedor del plano necesita `SUPABASE_URL=http://host.docker.internal:54399` y `extra_hosts: ["host.docker.internal:host-gateway"]` (con un archivo `-f` extra, sin tocar el compose). Cada corrida suma un hallazgo en esa base. Con `PLANO_YA_CARGADO=1` no sube la planilla y usa el plano que el servicio cargó al partir.
 
 ### Qué se simula
 

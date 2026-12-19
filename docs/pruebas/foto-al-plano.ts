@@ -290,11 +290,14 @@ async function main() {
 
   try {
     paso("1. Plano de Los Aromos desde la planilla de datos/");
-    const form = new FormData();
-    form.append("planilla", new Blob([archivo("datos/planilla-los-aromos.csv")], { type: "text/csv" }), "planilla-los-aromos.csv");
-    form.append("obra_id", OBRA);
-    const subida = await llamar(plano, "/api/plano/planilla", { method: "POST", headers: { authorization: `Bearer ${firmar(PERSONAS.jefa, supabasePlano)}` }, body: form });
-    revisar(subida.ok, `la jefa de obra sube la planilla (${subida.status})`, await subida.clone().text());
+    // PLANO_YA_CARGADO=1: usa el plano que el servicio cargó al partir (src/semilla.ts), sin subir la planilla.
+    if (process.env.PLANO_YA_CARGADO !== "1") {
+      const form = new FormData();
+      form.append("planilla", new Blob([archivo("datos/planilla-los-aromos.csv")], { type: "text/csv" }), "planilla-los-aromos.csv");
+      form.append("obra_id", OBRA);
+      const subida = await llamar(plano, "/api/plano/planilla", { method: "POST", headers: { authorization: `Bearer ${firmar(PERSONAS.jefa, supabasePlano)}` }, body: form });
+      revisar(subida.ok, `la jefa de obra sube la planilla (${subida.status})`, await subida.clone().text());
+    }
     const vista = await llamar(plano, `/api/plano?obra_id=${OBRA}`, { headers: { authorization: `Bearer ${firmar(PERSONAS.capataz, supabasePlano)}` } });
     const elPlano = Plano.parse(await vista.json());
     revisar(elPlano.obra_id === OBRA && elPlano.empresa_id === ANDES, `el capataz ve el plano de su obra (${elPlano.recintos.length} recintos, pisos ${elPlano.niveles.map((n) => n.numero).join(" y ")})`);
