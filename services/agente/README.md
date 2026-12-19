@@ -185,7 +185,7 @@ Sin `--ollama` usan el modelo de las variables de la terminal; con `--ollama`, O
 
 ## Herramientas
 
-Todas leen, menos `proponer_hallazgo`. Las que leen corren en una transacción de solo lectura (`set transaction read only`): aunque una consulta intentara escribir, la base la rechaza.
+Todas leen, menos `proponer_hallazgo` y `avisar_trabajos`. Las que leen corren en una transacción de solo lectura (`set transaction read only`): aunque una consulta intentara escribir, la base la rechaza.
 
 **Para reportar:**
 
@@ -196,7 +196,16 @@ Todas leen, menos `proponer_hallazgo`. Las que leen corren en una transacción d
 | `ver_cuadrillas` | Cuadrillas con sus trabajadores, quién está disponible y cuántos hallazgos abiertos tiene. Filtra por especialidad o por el nombre de la cuadrilla o de un trabajador |
 | `ver_hallazgos` | Hallazgos, para no repetir. También filtra por abiertos, estado, prioridad, nivel de servicio (vencido, por vencer…), piso y texto, y ordena por recientes o urgentes |
 | `ver_soluciones` | Cómo resolver un tipo de problema: la pauta y cómo se resolvió antes en esa obra |
-| `proponer_hallazgo` | Guarda una propuesta. Es la única que escribe |
+| `proponer_hallazgo` | Guarda una propuesta. Su resultado trae `que_sigue`: qué pasa después según la autonomía de la obra |
+
+**Para avisar y ordenar el trabajo (3.28, `src/vivo/chat.ts`):**
+
+| Herramienta | Qué hace |
+|---|---|
+| `ver_trabajos` | "¿Qué tiene que hacer Ana?", "¿a quién le avisaste?", "¿puedes avisarle a la gente?": la lista de cada persona en orden, si le llegó el WhatsApp, si respondió, qué espera a la jefa, qué no tiene a nadie y cuánto hace solo el agente en esa obra |
+| `avisar_trabajos` | "Avísales a todos", "ordena las prioridades", "insístele al del H-014": hace correr al agente de fondo ahora y devuelve lo que hizo. Con un código le insiste a quien lo tiene, como máximo cada 10 minutos |
+
+`avisar_trabajos` no tiene permisos propios: asigna y escribe lo mismo que haría el agente de fondo solo, con los límites de la autonomía y de la base. No aprueba lo rojo, no elige a una persona a pedido, no cambia la prioridad y no manda textos libres.
 
 **Para responder preguntas de la obra (3.13):**
 
@@ -215,7 +224,7 @@ Las preguntas no guardan nada: las instrucciones le dicen al modelo qué herrami
 2. Ninguna herramienta acepta empresa, obra ni usuario. Si el modelo los manda, la llamada se rechaza.
 3. Cada consulta filtra por empresa y obra, y además corre con los permisos del usuario, así que la base aplica sus reglas RLS. Hay pruebas para cada candado por separado.
 
-Frente a instrucciones escondidas en un mensaje o una foto, lo que protege es que el agente no tiene con qué obedecerlas: no puede aprobar, cambiar, cerrar ni borrar. Además tiene tope de 3 hallazgos y 14 pasos por mensaje, y del chat se descartan los mensajes de sistema y los resultados de herramientas.
+Frente a instrucciones escondidas en un mensaje o una foto, lo que protege es que el agente no tiene con qué obedecerlas: no puede aprobar, cambiar, cerrar ni borrar, y los avisos que pide son textos fijos a quien ya tiene el trabajo. Además tiene tope de 3 hallazgos y 14 pasos por mensaje, y del chat se descartan los mensajes de sistema y los resultados de herramientas.
 
 ## Agregar una herramienta
 

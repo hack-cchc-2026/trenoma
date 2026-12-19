@@ -55,6 +55,10 @@ export function sumar(nombre: string, nuevos: readonly EnFila[], fila: readonly 
 export const recordar = (nombre: string, e: Pick<EnFila, "codigo" | "tipo" | "lugar">) =>
   juntar(`${nombre}, ¿viste ${titulo(e)}? Si no puedes, dime y se lo paso a otra persona.`, OPCIONES);
 
+/** Ya dijo que va y alguien pregunta por el trabajo. */
+export const comoVas = (nombre: string, e: Pick<EnFila, "codigo" | "tipo" | "lugar">) =>
+  juntar(`${nombre}, ¿cómo vas con ${titulo(e)}?`, "Si ya terminaste, responde *3* con una foto. Si no puedes seguir, responde *2*.");
+
 /** A la jefa: el encargo no le llegó a la persona. */
 export const noLeLlega = (nombre: string, e: Pick<EnFila, "codigo" | "tipo" | "lugar">) =>
   juntar(`No le pude escribir a *${nombre}* por *${titulo(e)}*.`, "Avísale en persona y anota en la app lo que responda. Si hay otra persona que lo pueda tomar, se lo paso y te aviso.");

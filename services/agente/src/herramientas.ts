@@ -9,6 +9,8 @@ import { conNormativa, reglasDe, sinNormativa } from "./normativa.ts";
 import { revisarPrioridad } from "./prioridad.ts";
 import { conProteccion, fallaDeSolucion, PAUTAS } from "./soluciones.ts";
 import { NOMBRES_TIPOS } from "./tipos.ts";
+import { avisarTrabajos, queSigue, verTrabajos } from "./vivo/chat.ts";
+import type { Motor } from "./vivo/motor.ts";
 
 const MAX_FILAS = 50;
 /** El registro es largo: basta lo último para responder. */
@@ -84,18 +86,21 @@ const opcional = <T extends z.ZodType>(esquema: T) =>
  * - La entrada es `z.strictObject` y nunca pide empresa, obra ni usuario: salen de `alcance`.
  * - Toda consulta filtra por `empresa_id = $1 and obra_id = $2`, además de las reglas RLS de la base.
  * - Lo que el modelo puede no saber va con `opcional`, para aceptar a los que omiten esas llaves.
- * - Ninguna aprueba, cambia, cierra ni borra. Eso lo decide una persona en la app.
+ * - Ninguna aprueba, cambia, cierra ni borra. Eso lo decide una persona en la app. `avisar_trabajos` solo hace correr al
+ *   agente de fondo, que asigna hasta donde la jefa lo autorizó en esa obra.
  * - Las que solo consultan usan `leer`: la transacción queda de solo lectura y la base rechaza cualquier escritura.
  * - Si agrupan u ordenan por algo que elige el modelo, el SQL sale de una lista fija como `GRUPOS`.
  * - Las fallas se lanzan como error: si se devuelven, la app las muestra como un paso terminado.
  *
  * @param alProponer recibe cada hallazgo guardado, para mostrarlo en el chat
+ * @param motor el agente de fondo (3.28). Sin él no hay a quién pedirle que avise
  */
 export function crearHerramientas(
   base: Base,
   alcance: Alcance,
   { frases, fotos }: Pick<Conversacion, "frases" | "fotos">,
   alProponer: (hallazgo: Hallazgo) => void = () => {},
+  motor?: Motor,
 ) {
   const ids = [alcance.token.empresa_id, alcance.obra_id];
   let propuestas = 0;
@@ -421,6 +426,36 @@ export function crearHerramientas(
         }),
     }),
 
+    ver_trabajos: tool({
+      description:
+        "Muestra qué tiene que hacer cada persona de la obra y en qué orden, si ya se le avisó por WhatsApp, si respondió, qué espera el visto bueno de la jefa y qué no tiene a nadie. También dice cuánto hace solo el agente en esta obra.",
+      inputSchema: z.strictObject({
+        texto: z.string().default("").describe("Nombre de una persona o código como H-003. Vacío trae todo."),
+      }),
+      execute: ({ texto }) => {
+        const buscado = /\d/.test(texto) ? codigoHallazgo(texto) : texto;
+        return leer((consultar) => verTrabajos(consultar, alcance, (donde) => calza(buscado, donde)));
+      },
+    }),
+
+    avisar_trabajos: tool({
+      description:
+        "Reparte y avisa ahora: asigna lo que no tiene a nadie hasta donde lo permite la jefa de obra, ordena la lista de cada persona por prioridad y le escribe por WhatsApp a quien corresponde. Con un código, además le insiste a quien tiene ese hallazgo. Úsala solo si la persona pide avisar, asignar, repartir u ordenar. Devuelve lo que hizo y cómo quedó.",
+      inputSchema: z.strictObject({
+        codigo: opcional(z.string()).describe('Código del hallazgo, como "H-003", o null para toda la obra'),
+      }),
+      execute: async ({ codigo }) => {
+        if (!motor) throw new ErrorHerramienta("En este servidor el agente no puede avisar. No se le escribió a nadie");
+        try {
+          return await avisarTrabajos(motor, base, alcance, codigo === null ? null : codigoHallazgo(codigo));
+        } catch (e) {
+          if (e instanceof ErrorHerramienta) throw e;
+          console.error(e);
+          throw new ErrorHerramienta("No se pudo terminar de avisar. Revisa con ver_trabajos qué alcanzó a salir");
+        }
+      },
+    }),
+
     proponer_hallazgo: tool({
       description:
         "Guarda el hallazgo como propuesta para que la jefa de obra lo apruebe, cambie o rechace. Úsala una vez por problema, con códigos e ids que hayan devuelto las otras herramientas.",
@@ -475,7 +510,7 @@ export function crearHerramientas(
         const { agregado } = protegida;
         // Normativa del tipo (3.5): la cita el código al final, el modelo no la elige.
         const { solucion, citadas } = conNormativa(p.tipo, protegida.solucion);
-        const hallazgo = await correr(async (consultar) => {
+        const { hallazgo, sigue } = await correr(async (consultar) => {
           const buscarId = async (tabla: "recinto" | "partida", codigo: string | null) => {
             if (codigo === null) return null;
             const [fila] = await consultar<{ id: string }>(
@@ -512,7 +547,7 @@ export function crearHerramientas(
             "select dato from public.hallazgo_contrato where empresa_id = $1 and obra_id = $2 and id = $3",
             [...ids, guardado.id],
           );
-          return fila!.dato;
+          return { hallazgo: fila!.dato, sigue: motor ? await queSigue(consultar, ids, revisada.prioridad) : null };
         }).catch((e) => {
           propuestas--; // No se guardó: puede corregir e intentar de nuevo.
           throw e;
@@ -532,6 +567,7 @@ export function crearHerramientas(
           trabajador: asignacion_propuesta?.trabajador?.nombre ?? null,
           con_foto: foto_url !== null,
           plazo: revisada.plazo,
+          ...(sigue !== null && { que_sigue: sigue }),
           normativa: citadas.map((r) => r.norma),
           ...(avisos.length > 0 && { aviso: avisos.join(". ") }),
         };

@@ -6,6 +6,7 @@ import { exigirObra } from "./hallazgos.ts";
 import { crearHerramientas } from "./herramientas.ts";
 import { INSTRUCCIONES } from "./instrucciones.ts";
 import { leerMensajes } from "./mensajes.ts";
+import type { Motor } from "./vivo/motor.ts";
 
 /** Vueltas máximas entre el modelo y las herramientas en un mensaje: un reporte usa 7 si las llama de a una, más correcciones. */
 export const MAX_PASOS = 14;
@@ -18,13 +19,15 @@ export interface OpcionesAgente {
   mensajes: unknown[];
   /** Recibe cada hallazgo guardado. */
   alProponer?: (hallazgo: Hallazgo) => void;
+  /** El agente de fondo, para avisarle a la gente cuando lo piden en el chat. */
+  motor?: Motor;
 }
 
 /**
  * Arma el agente para un mensaje de un usuario en una obra. Se crea uno por petición, porque sus
  * herramientas quedan atadas a esa empresa y esa obra.
  */
-export async function prepararAgente({ modelo, base, alcance, mensajes, alProponer }: OpcionesAgente) {
+export async function prepararAgente({ modelo, base, alcance, mensajes, alProponer, motor }: OpcionesAgente) {
   const conversacion = leerMensajes(mensajes);
 
   const obra = await base.comoUsuario(alcance.token, (consultar) => exigirObra(consultar, alcance));
@@ -33,7 +36,7 @@ export async function prepararAgente({ modelo, base, alcance, mensajes, alPropon
   const agente = new ToolLoopAgent({
     model: modelo,
     instructions: INSTRUCCIONES,
-    tools: crearHerramientas(base, alcance, conversacion, alProponer),
+    tools: crearHerramientas(base, alcance, conversacion, alProponer, motor),
     stopWhen: isStepCount(MAX_PASOS),
   });
   return { agente, mensajes: conversacion.mensajes };

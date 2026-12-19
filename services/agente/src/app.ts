@@ -81,6 +81,7 @@ export function crearApp({ autorizar, base, modelo, ia, motor, secreto }: Opcion
       alcance: { token, obra_id: entrada.data.obra_id },
       mensajes: entrada.data.messages,
       alProponer: (h) => mostrar(h),
+      motor,
     });
     const onError = (e: unknown) => {
       if (e instanceof ErrorHerramienta) return e.message;

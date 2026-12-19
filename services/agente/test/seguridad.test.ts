@@ -98,6 +98,8 @@ test("las herramientas de consulta (3.13) no leen nada de la otra empresa, ni co
     ["ver_hallazgos", { codigo_recinto: null, estado: null, abiertos: true, prioridad: null, servicio: null, nivel: null, texto: "SECRETO", orden: "recientes" }],
     ["ver_cuadrillas", { especialidad: null, texto: "Henríquez" }],
     ["ver_obra", {}],
+    ["ver_trabajos", { texto: "" }],
+    ["ver_trabajos", { texto: "H-002" }],
     ["ver_registro", { codigo_hallazgo: null, accion: null, quien: null, dias: null }],
     ["ver_registro", { codigo_hallazgo: "H-002", accion: "proponer", quien: "agente", dias: 30 }],
   ];
@@ -136,10 +138,10 @@ test("no acepta campos para cambiar de empresa, obra, autor ni estado", async ()
 
 test("no hay herramienta para aprobar, cambiar, rechazar, cerrar ni pausar; pedirla no cambia nada", async () => {
   const nombres = Object.keys(crearHerramientas(base, andes, { frases: [FRASE], fotos: [] })).sort();
-  // Todas leen menos proponer_hallazgo (3.13 sumó contar_hallazgos, ver_hallazgo, ver_obra y ver_registro).
+  // Todas leen menos proponer_hallazgo y avisar_trabajos, que hace correr al agente de fondo con sus propios límites (0010).
   assert.deepEqual(nombres, [
-    "buscar_partidas", "buscar_recintos", "contar_hallazgos", "proponer_hallazgo", "ver_cuadrillas",
-    "ver_hallazgo", "ver_hallazgos", "ver_obra", "ver_registro", "ver_soluciones",
+    "avisar_trabajos", "buscar_partidas", "buscar_recintos", "contar_hallazgos", "proponer_hallazgo", "ver_cuadrillas",
+    "ver_hallazgo", "ver_hallazgos", "ver_obra", "ver_registro", "ver_soluciones", "ver_trabajos",
   ]);
 
   const modelo = modeloCon(

@@ -16,6 +16,8 @@ const HERRAMIENTAS: Record<string, string> = {
   contar_hallazgos: "contar hallazgos",
   ver_registro: "revisar el registro",
   ver_obra: "revisar la obra",
+  ver_trabajos: "ver qué tiene cada persona",
+  avisar_trabajos: "repartir y avisar el trabajo",
   proponer_hallazgo: "proponer el hallazgo",
 };
 

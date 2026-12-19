@@ -89,6 +89,7 @@ const LECTURAS = [
   ["contar_hallazgos", { agrupar: "tipo" }, "TIPO-ANDES", "TIPO-BIOBIO"],
   ["ver_registro", {}, "REGISTRO-ANDES", "REGISTRO-BIOBIO"],
   ["ver_obra", {}, "Edificio Los Aromos", "Condominio El Roble"],
+  ["ver_trabajos", {}, "TIPO-ANDES", "TIPO-BIOBIO"],
 ] as const;
 
 for (const [candado, con] of [["con las reglas de la base", base], ["solo con el filtro de las herramientas", sinRls]] as const) {
