@@ -9,23 +9,26 @@
  * `pnpm ui:check` falla si los dos archivos no coinciden.
  */
 
-/** Neutros: papel y tinta de plano. */
+/** Neutros del tema monocromo: blanco, grises y tinta casi negra. */
 export const neutro = {
-  papel: "#f6f5f1",
+  papel: "#ffffff",
   superficie: "#ffffff",
-  hundido: "#eceae4",
-  borde: "#d9d6ce",
-  bordeFuerte: "#b8b4aa",
-  tintaSuave: "#5a5e66",
-  tinta: "#16181d",
+  hundido: "#f5f5f5",
+  borde: "#e5e5e5",
+  bordeFuerte: "#d4d4d4",
+  tintaSuave: "#525252",
+  tinta: "#0a0a0a",
 } as const;
 
-/** Azul plano: color de marca y de acción principal. */
+/**
+ * Color de marca y de acción principal. Se llama `azul` por historia: en el
+ * tema minimalista es negro, para no cambiar nombres en las apps.
+ */
 export const plano = {
-  azul: "#1d3fbf",
-  azulHover: "#17339b",
-  azulSuave: "#e6ebfb",
-  azulTinta: "#122a80",
+  azul: "#0a0a0a",
+  azulHover: "#262626",
+  azulSuave: "#f5f5f5",
+  azulTinta: "#0a0a0a",
 } as const;
 
 /**
@@ -45,13 +48,13 @@ export const destructivo = "#b42318";
 
 /** Capas del plano multicapa (2D y 3D). */
 export const capa = {
-  arquitectura: "#1d3fbf",
-  estructura: "#4b5160",
+  arquitectura: "#0a0a0a",
+  estructura: "#737373",
   electrica: "#7c4ddb",
   sanitaria: "#0b8aa0",
   clima: "#b4489b",
-  recinto: "#e4e9f7",
-  cuadricula: "#d3dae6",
+  recinto: "#f5f5f5",
+  cuadricula: "#e5e5e5",
 } as const;
 
 export type Prioridad = keyof typeof semaforo;

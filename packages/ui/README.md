@@ -28,7 +28,7 @@ Sistema de diseño de MODUAR: tokens, tema de Tailwind v4 compatible con shadcn/
    @source "../../../packages/ui/src";
    ```
 
-   El tema trae las fuentes (Archivo e IBM Plex Mono vía `@fontsource`, sirven sin internet). No uses `next/font` ni otras fuentes.
+   El tema trae las fuentes (Inter, Inter Tight y JetBrains Mono vía `@fontsource`, sirven sin internet). No uses `next/font` ni otras fuentes.
 
 4. Usar:
 

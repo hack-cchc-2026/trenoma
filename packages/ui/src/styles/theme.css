@@ -10,25 +10,26 @@
  * No agregues colores sueltos en las apps: si falta uno, agrégalo aquí y en tokens.ts.
  */
 
-@import "@fontsource-variable/archivo/wdth.css";
-@import "@fontsource/ibm-plex-mono/400.css";
-@import "@fontsource/ibm-plex-mono/500.css";
+@import "@fontsource-variable/inter/wght.css";
+@import "@fontsource-variable/inter-tight/wght.css";
+@import "@fontsource-variable/jetbrains-mono/wght.css";
 
 :root {
-  /* ── Referencia: neutros (papel y tinta) ───────────────────────── */
-  --tr-papel: #f6f5f1;
+  /* ── Referencia: neutros (blanco y tinta, tema monocromo) ──────── */
+  --tr-papel: #ffffff;
   --tr-superficie: #ffffff;
-  --tr-hundido: #eceae4;
-  --tr-borde: #d9d6ce;
-  --tr-borde-fuerte: #b8b4aa;
-  --tr-tinta-suave: #5a5e66;
-  --tr-tinta: #16181d;
+  --tr-hundido: #f5f5f5;
+  --tr-borde: #e5e5e5;
+  --tr-borde-fuerte: #d4d4d4;
+  --tr-tinta-suave: #525252;
+  --tr-tinta: #0a0a0a;
 
-  /* ── Referencia: azul plano (marca y acción) ───────────────────── */
-  --tr-azul: #1d3fbf;
-  --tr-azul-hover: #17339b;
-  --tr-azul-suave: #e6ebfb;
-  --tr-azul-tinta: #122a80;
+  /* ── Referencia: color de marca y acción. Se llama "azul" por historia;
+     en el tema minimalista es negro, así no cambian las clases. ─── */
+  --tr-azul: #0a0a0a;
+  --tr-azul-hover: #262626;
+  --tr-azul-suave: #f5f5f5;
+  --tr-azul-tinta: #0a0a0a;
 
   /* ── Semáforo de prioridad (solo prioridad, nunca decoración) ──── */
   --rojo: #d92d20;
@@ -42,13 +43,13 @@
   --verde-tinta: #116236;
 
   /* ── Capas del plano ───────────────────────────────────────────── */
-  --capa-arquitectura: #1d3fbf;
-  --capa-estructura: #4b5160;
+  --capa-arquitectura: #0a0a0a;
+  --capa-estructura: #737373;
   --capa-electrica: #7c4ddb;
   --capa-sanitaria: #0b8aa0;
   --capa-clima: #b4489b;
-  --capa-recinto: #e4e9f7;
-  --capa-cuadricula: #d3dae6;
+  --capa-recinto: #f5f5f5;
+  --capa-cuadricula: #e5e5e5;
 
   /* ── Semánticos con nombres de shadcn/ui ───────────────────────── */
   --background: var(--tr-papel);
@@ -74,7 +75,7 @@
   --border-strong: var(--tr-borde-fuerte);
   --input: var(--tr-borde-fuerte);
   --ring: var(--tr-azul);
-  --radius: 0.375rem;
+  --radius: 0.5rem;
 
   /* Gráficos (indicadores): primero el semáforo, luego neutros/marca */
   --chart-1: var(--rojo);
@@ -150,15 +151,16 @@
   --color-capa-recinto: var(--capa-recinto);
   --color-capa-cuadricula: var(--capa-cuadricula);
 
-  --font-sans: "Archivo Variable", "Archivo", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-titulo: "Inter Tight Variable", "Inter Tight", var(--font-sans);
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);
   --radius-xl: calc(var(--radius) + 6px);
 
-  --shadow-flotante: 0 1px 2px rgb(22 24 29 / 0.06), 0 8px 24px -6px rgb(22 24 29 / 0.18);
+  --shadow-flotante: 0 1px 2px rgb(10 10 10 / 0.05), 0 8px 24px -6px rgb(10 10 10 / 0.12);
 
   --ease-obra: cubic-bezier(0.2, 0, 0, 1);
   --animate-pulso-rojo: pulso-rojo 1.6s var(--ease-obra) infinite;
@@ -179,7 +181,7 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-feature-settings: "ss01", "tnum" 0;
+    font-feature-settings: "cv11", "ss01";
   }
   h1, h2, h3, h4 {
     @apply font-display text-balance;
@@ -196,12 +198,11 @@
   }
 }
 
-/* Títulos: Archivo condensado, como rótulo de plano */
+/* Títulos: Inter Tight, apretado y sobrio */
 @utility font-display {
-  font-family: var(--font-sans);
-  font-stretch: 82%;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-family: var(--font-titulo);
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 /* Datos técnicos: zona, m², códigos de partida, horas, IDs */

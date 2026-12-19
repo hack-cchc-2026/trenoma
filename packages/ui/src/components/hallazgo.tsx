@@ -181,7 +181,7 @@ export function HallazgoFila({ hallazgo: h, seleccionado, onClick, className }: 
       aria-current={seleccionado || undefined}
       className={cn(
         "flex min-h-14 w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors hover:bg-muted",
-        seleccionado && "bg-primary-soft hover:bg-primary-soft",
+        seleccionado && "bg-primary-soft shadow-[inset_3px_0_0_var(--color-foreground)] hover:bg-primary-soft",
         className,
       )}
     >

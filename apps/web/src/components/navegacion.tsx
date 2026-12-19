@@ -32,7 +32,9 @@ export function Navegacion({ secciones }: { secciones: { ruta: RutaSeccion; etiq
             aria-current={activa ? "page" : undefined}
             className={cn(
               "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-sm font-semibold transition-colors hover:bg-muted md:min-h-11 md:flex-none md:flex-row md:gap-2 md:px-3",
-              activa ? "bg-primary-soft text-primary-ink hover:bg-primary-soft" : "text-foreground",
+              activa
+                ? "bg-primary-soft text-primary-ink shadow-[inset_0_2px_0_var(--color-foreground)] hover:bg-primary-soft md:shadow-[inset_0_-2px_0_var(--color-foreground)]"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             <Icono className="size-5" aria-hidden />

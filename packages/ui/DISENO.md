@@ -1,6 +1,6 @@
 # MODUAR · Sistema de diseño
 
-> **Plano técnico para la obra.** Papel, tinta y azul de plano. El rojo, el amarillo y el verde son del semáforo y de nadie más. Lo que propone el agente va con **borde punteado** hasta que la jefa de obra lo aprueba.
+> **Minimalista y monocromo.** Blanco, grises y tinta casi negra. El rojo, el amarillo y el verde son del semáforo y de nadie más. Lo que propone el agente va con **borde punteado** hasta que la jefa de obra lo aprueba.
 
 Este documento son las reglas. El código está en `packages/ui` y el catálogo visual se abre con `pnpm ui` (http://localhost:5173).
 
@@ -32,17 +32,17 @@ Fuente: `src/styles/theme.css` (CSS/Tailwind) y `src/tokens.ts` (JS, para SVG y 
 
 | Rol | Clase Tailwind | Uso |
 |---|---|---|
-| Fondo de página | `bg-background` | Papel `#f6f5f1` |
+| Fondo de página | `bg-background` | Blanco `#ffffff` |
 | Superficie | `bg-card` | Tarjetas, paneles, inputs |
-| Hundido | `bg-muted` | Hover, zonas secundarias |
-| Texto | `text-foreground` | Tinta `#16181d` |
+| Hundido | `bg-muted` | Hover, zonas secundarias (`#f5f5f5`) |
+| Texto | `text-foreground` | Tinta `#0a0a0a` |
 | Texto secundario | `text-muted-foreground` | Metadatos, ayudas. Nunca para información crítica |
 | Bordes | `border-border`, `border-border-strong`, `border-input` | Separadores, contorno de botones secundarios y campos |
-| Marca y acción | `bg-primary`, `text-primary`, `bg-primary-soft`, `text-primary-ink`, `hover:bg-primary-hover` | Azul plano `#1d3fbf`: botón principal, links, selección, agente |
+| Marca y acción | `bg-primary`, `text-primary`, `bg-primary-soft`, `text-primary-ink`, `hover:bg-primary-hover` | Negro `#0a0a0a` (el token se llama `azul` por historia): botón principal, links, selección, agente. La selección se marca con fondo gris **y** una raya negra, no solo con el fondo |
 | Destructivo | `bg-destructive`, `text-destructive` | Errores de formulario y borrar. **No** es prioridad |
 | Semáforo | `bg-rojo` `bg-rojo-suave` `text-rojo-tinta` (igual con `amarillo` y `verde`) | **Solo prioridad de hallazgos** |
 | Capas del plano | `bg-capa-arquitectura` `…-estructura` `…-electrica` `…-sanitaria` `…-clima` `…-recinto` `…-cuadricula` | Visor 2D/3D y sus leyendas |
-| Gráficos | `chart-1`…`chart-5` | 1-3 = semáforo, 4 = azul, 5 = grafito |
+| Gráficos | `chart-1`…`chart-5` | 1-3 = semáforo, 4 = negro, 5 = gris |
 
 Reglas:
 - **Prohibido** escribir colores sueltos (`#hex`, `bg-red-500`, `text-gray-400`, `bg-blue-600`…). Si falta un color, se agrega al tema (y se avisa).
@@ -53,9 +53,9 @@ Reglas:
 
 | Clase | Fuente | Uso |
 |---|---|---|
-| `font-sans` (por defecto) | Archivo | Todo el texto de interfaz |
-| `font-display` (automático en `h1`–`h4`) | Archivo condensado 82 %, 650 | Títulos, cifras grandes. Como rótulo de plano |
-| `dato` | IBM Plex Mono, tabular | Zonas (`D-304`), m², códigos de partida, horas, IDs, escalas |
+| `font-sans` (por defecto) | Inter | Todo el texto de interfaz |
+| `font-display` (automático en `h1`–`h4`) | Inter Tight 600, −0,02 em | Títulos, cifras grandes |
+| `dato` | JetBrains Mono, tabular | Zonas (`D-304`), m², códigos de partida, horas, IDs, escalas |
 | `rotulo` | Mono 11 px, mayúsculas, espaciado | Encabezados de sección pequeños, etiquetas de capa, "Propuesta del agente" |
 
 Escala: la de Tailwind. Cuerpo `text-base` (16 px) en celular; `text-sm` solo para metadatos; `text-xs` solo para badges y `dato`. Títulos de pantalla `text-2xl`–`text-4xl`.
@@ -119,7 +119,7 @@ Si un componente de shadcn/ui hace falta (Dialog, Sheet, Tabs, Select, Toast…)
 
 ## 4. Plano 2D y 3D
 
-- **Lienzo 2D:** SVG sobre `fondo-plano`. Recintos con relleno `capa.recinto` y trazo `capa.arquitectura` 1.5 px; nombre del recinto en `IBM Plex Mono` 11 px color `capa.arquitectura`.
+- **Lienzo 2D:** SVG sobre `fondo-plano`. Recintos con relleno `capa.recinto` y trazo `capa.arquitectura` 1.5 px; nombre del recinto en `JetBrains Mono` 11 px color `capa.arquitectura`.
 - **Instalaciones:** sanitaria trazo discontinuo `6 4`, eléctrica punteado `2 4`, clima continuo. Cada una con su color de capa.
 - **Hallazgos en el plano:** misma forma del semáforo (octágono / triángulo / círculo) dentro de un círculo blanco con borde del color. Nunca un pin genérico.
 - **Controles:** `PanelFlotante` arriba a la izquierda con `VistaSelector` + `CapaToggle`; leyenda del semáforo y escala abajo a la derecha.

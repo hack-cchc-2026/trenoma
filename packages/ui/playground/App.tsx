@@ -105,7 +105,7 @@ export function App() {
                 <Muestra key={k} nombre={k} hex={v} />
               ))}
             </Grupo>
-            <Grupo titulo="Azul plano (marca y acción)">
+            <Grupo titulo="Marca y acción (negro)">
               {Object.entries(plano).map(([k, v]) => (
                 <Muestra key={k} nombre={k} hex={v} />
               ))}
@@ -127,7 +127,7 @@ export function App() {
           <div className="grid gap-6 md:grid-cols-[1fr_1fr]">
             <Card>
               <CardContent className="space-y-3 pt-4">
-                <p className="rotulo text-muted-foreground">font-display · Archivo condensado</p>
+                <p className="rotulo text-muted-foreground">font-display · Inter Tight</p>
                 <p className="font-display text-5xl leading-none">Hallazgo H-031</p>
                 <p className="font-display text-3xl">Lista priorizada del día</p>
                 <p className="font-display text-xl">Propuesta del agente</p>
@@ -135,11 +135,11 @@ export function App() {
             </Card>
             <Card>
               <CardContent className="space-y-3 pt-4">
-                <p className="rotulo text-muted-foreground">font-sans · Archivo</p>
+                <p className="rotulo text-muted-foreground">font-sans · Inter</p>
                 <p className="text-base">
                   Texto de lectura a 16 px. El capataz lee esto al sol con el celular en una mano.
                 </p>
-                <p className="rotulo text-muted-foreground">dato · IBM Plex Mono</p>
+                <p className="rotulo text-muted-foreground">dato · JetBrains Mono</p>
                 <p className="dato text-base">D-304 · 12,40 m² · 3.2.1 · 09:42</p>
                 <p className="rotulo text-muted-foreground">rotulo</p>
                 <p className="rotulo">Capas · Partidas · Cuadrillas</p>
@@ -351,7 +351,7 @@ function PlanoDemo() {
           recintos.map((r) => (
             <g key={r.id}>
               <rect x={r.x} y={r.y} width={r.w} height={r.h} fill={capa.recinto} stroke={capa.arquitectura} strokeWidth={1.5} />
-              <text x={r.x + 8} y={r.y + 18} fontSize={11} fontFamily="IBM Plex Mono" fill={capa.arquitectura}>
+              <text x={r.x + 8} y={r.y + 18} fontSize={11} fontFamily="JetBrains Mono Variable" fill={capa.arquitectura}>
                 {r.id}
               </text>
             </g>

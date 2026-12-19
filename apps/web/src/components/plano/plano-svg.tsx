@@ -20,7 +20,7 @@ export const ESCALA = 50;
 const MARGEN = 24;
 /** Espacio extra abajo para la barra de escala. */
 const PIE = 30;
-const MONO = "'IBM Plex Mono', ui-monospace, monospace";
+const MONO = "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace";
 
 /** Cómo se dibuja cada capa (DISENO.md §4). */
 const ESTILO_LINEA: Record<CapaPlanoId, { ancho: number; guiones?: string }> = {
