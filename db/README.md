@@ -7,9 +7,11 @@ Esquema de Supabase Postgres, RLS por `empresa_id`, login con roles y registro d
 - `migrations/0001_esquema.sql`: tablas, RLS, reglas del hallazgo y registro de acciones.
 - `migrations/0002_storage_fotos.sql`: bucket privado `fotos` separado por empresa (solo Supabase).
 - `migrations/0003_vistas_contrato.sql`: vistas que entregan `Hallazgo`, `Registro` y `EstadoAgente` listos (ver abajo).
+- `migrations/0004_codigo_hallazgo.sql`: si un hallazgo llega sin `codigo`, la base pone el siguiente de la obra (`H-001`, `H-002`…).
 - `local/00_supabase.sql`: roles y `auth.*` de Supabase para el Postgres local. **No correr en Supabase.**
 - `pruebas/aislamiento.sql`: prueba de aislamiento entre empresas y de las reglas. Deshace todo al terminar.
 - `pruebas/vistas.sql`: prueba de las vistas de 0003 e imprime muestras JSON. Deshace todo al terminar.
+- `pruebas/codigo.sql`: prueba del correlativo de 0004. Deshace todo al terminar.
 - `aplicar.sh`: carga migraciones y seed y corre las pruebas.
 
 ## Aplicar
