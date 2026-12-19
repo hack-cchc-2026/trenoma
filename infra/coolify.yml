@@ -90,7 +90,7 @@ services:
 
   # Puente de WhatsApp (services/whatsapp). Sin SUPABASE_SECRET_KEY queda en espera, sin conectarse.
   # Para activarlo, en Coolify: SUPABASE_SECRET_KEY (solo llega aquí) y WHATSAPP_URL=http://whatsapp:4004 (la usa la web),
-  # y desplegar de nuevo. El QR para vincular el chip sale en los logs de este servicio.
+  # y desplegar de nuevo. Cada empresa vincula su número con un QR en Ajustes.
   whatsapp:
     build:
       context: .
@@ -111,7 +111,7 @@ services:
       SUPABASE_URL: ${SUPABASE_URL}
       SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY}
       SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY}
-      # Sesión vinculada y números registrados en Ajustes.
+      # Sesión vinculada de cada empresa y números registrados en Ajustes.
       WHATSAPP_DATOS: /datos-whatsapp
     volumes:
       - whatsapp-datos:/datos-whatsapp

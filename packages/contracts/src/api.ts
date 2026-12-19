@@ -5,7 +5,7 @@ import { ConfigIA, EntradaConfigIA, PruebaIA } from "./ia.ts";
 import { FilaRecinto } from "./obra.ts";
 import { Plano } from "./plano.ts";
 import { Registro } from "./registro.ts";
-import { EntradaWhatsApp, EstadoWhatsApp } from "./whatsapp.ts";
+import { EntradaWhatsApp, EstadoWhatsApp, VinculoWhatsApp } from "./whatsapp.ts";
 
 // Las entradas son estrictas: un campo de más, como empresa_id, se rechaza.
 // La única excepción es el chat, donde el AI SDK agrega campos propios y zod descarta lo que sobra.
@@ -103,6 +103,10 @@ export const API = {
    */
   verWhatsApp: { metodo: "GET", ruta: "/api/whatsapp", roles: todos, entrada: null, salida: EstadoWhatsApp },
   guardarWhatsApp: { metodo: "PUT", ruta: "/api/whatsapp", roles: todos, entrada: EntradaWhatsApp, salida: EstadoWhatsApp },
+  /** Número de WhatsApp de la empresa: ver el QR, vincularlo y desvincularlo. La empresa sale del token. */
+  verVinculoWhatsApp: { metodo: "GET", ruta: "/api/whatsapp/vinculo", roles: ["jefa_obra"] as Rol[], entrada: null, salida: VinculoWhatsApp },
+  vincularWhatsApp: { metodo: "POST", ruta: "/api/whatsapp/vinculo", roles: ["jefa_obra"] as Rol[], entrada: null, salida: VinculoWhatsApp },
+  desvincularWhatsApp: { metodo: "DELETE", ruta: "/api/whatsapp/vinculo", roles: ["jefa_obra"] as Rol[], entrada: null, salida: VinculoWhatsApp },
   verPlano: { metodo: "GET", ruta: "/api/plano", roles: todos, entrada: PorObra, salida: Plano },
   generarPlano: {
     metodo: "POST",

@@ -1,6 +1,7 @@
 import { API, type ErrorApi, type EstadoWhatsApp, type NumeroWhatsApp, type Rol, type Token } from "@trenoma/contracts";
 import { ErrorSesion } from "@trenoma/login";
 import { Hono, type Context } from "hono";
+import { SinEspacio, type Conexiones } from "./conexiones.ts";
 import type { Contacto } from "./contactos.ts";
 import { NumeroOcupado, type Numeros } from "./numeros.ts";
 import type { Supabase, UsuarioEmpresa } from "./supabase.ts";
@@ -14,8 +15,8 @@ export interface OpcionesHttp {
   numeros: Numeros;
   /** Los del .env (`WHATSAPP_CONTACTOS`): respaldo para la demo, no se cambian desde la pantalla. */
   fijos: Map<string, Contacto>;
-  /** Si el puente está vinculado y con qué número. */
-  vinculo: () => { conectado: boolean; numero: string | null };
+  /** El número vinculado de cada empresa. */
+  conexiones: Pick<Conexiones, "estado" | "vincular" | "desvincular">;
 }
 
 const STATUS = { entrada_invalida: 400, sin_sesion: 401, sin_permiso: 403, no_existe: 404, estado_invalido: 409, agente_en_pausa: 409, interno: 500 } as const;
@@ -25,8 +26,11 @@ const fallar = (c: Context, codigo: ErrorApi["error"]["codigo"], mensaje: string
  * API de Ajustes para el WhatsApp de cada persona: `GET` y `PUT /api/whatsapp` (contratos `API.verWhatsApp`
  * y `API.guardarWhatsApp`). Las personas de la empresa se leen con el token de quien pregunta, así que
  * RLS deja ver y asignar solo a gente de su misma empresa.
+ *
+ * Y para el número de la empresa, `GET`, `POST` y `DELETE /api/whatsapp/vinculo`, solo para la jefa de obra:
+ * la empresa es siempre la del token.
  */
-export function crearHttp({ autorizar, supabase, numeros, fijos, vinculo }: OpcionesHttp) {
+export function crearHttp({ autorizar, supabase, numeros, fijos, conexiones }: OpcionesHttp) {
   const app = new Hono();
   const correosFijos = () => new Map([...fijos.values()].map((c) => [c.correo, c.telefono]));
 
@@ -46,16 +50,16 @@ export function crearHttp({ autorizar, supabase, numeros, fijos, vinculo }: Opci
   async function estado(token: Token, jwt: string): Promise<EstadoWhatsApp> {
     const usuarios = await supabase.usuarios(jwt);
     const yo = usuarios.find((u) => u.id === token.sub) ?? { id: token.sub, nombre: token.nombre, rol: token.rol, email: "" };
-    const { conectado, numero } = vinculo();
+    const { estado: vinculo, numero } = conexiones.estado(token.empresa_id);
     return {
-      conectado,
+      conectado: vinculo === "conectado",
       numero_agente: numero,
       mio: vista(yo),
       equipo: token.rol === "jefa_obra" ? usuarios.map(vista) : null,
     };
   }
 
-  app.get("/salud", (c) => c.json({ ok: true, servicio: "whatsapp", ...vinculo() }));
+  app.get("/salud", (c) => c.json({ ok: true, servicio: "whatsapp" }));
 
   app.get(API.verWhatsApp.ruta, async (c) => {
     const authorization = c.req.header("authorization");
@@ -107,6 +111,26 @@ export function crearHttp({ autorizar, supabase, numeros, fijos, vinculo }: Opci
     return c.json(await estado(token, jwt));
   });
 
+  app.get(API.verVinculoWhatsApp.ruta, async (c) => {
+    const token = await autorizar(c.req.header("authorization"), API.verVinculoWhatsApp.roles);
+    return c.json(conexiones.estado(token.empresa_id));
+  });
+
+  app.post(API.vincularWhatsApp.ruta, async (c) => {
+    const token = await autorizar(c.req.header("authorization"), API.vincularWhatsApp.roles);
+    try {
+      return c.json(conexiones.vincular(token.empresa_id));
+    } catch (e) {
+      if (!(e instanceof SinEspacio)) throw e;
+      return fallar(c, "estado_invalido", "No queda espacio para vincular otro número en este sitio");
+    }
+  });
+
+  app.delete(API.desvincularWhatsApp.ruta, async (c) => {
+    const token = await autorizar(c.req.header("authorization"), API.desvincularWhatsApp.roles);
+    return c.json(await conexiones.desvincular(token.empresa_id));
+  });
+
   app.notFound((c) => fallar(c, "no_existe", "Esa ruta no existe"));
   app.onError((e, c) => {
     if (e instanceof ErrorSesion) return c.json(e.cuerpo, e.status);
@@ -116,12 +140,16 @@ export function crearHttp({ autorizar, supabase, numeros, fijos, vinculo }: Opci
   return app;
 }
 
-/** Busca al dueño de un teléfono: primero el .env (respaldo de la demo), después lo registrado en Ajustes. */
-export function buscadorDe(fijos: Map<string, Contacto>, numeros: Numeros) {
+/**
+ * Busca al dueño de un teléfono entre la gente de una empresa: primero el .env (respaldo de la demo, su empresa
+ * la revisa el puente al abrir la sesión), después lo registrado en Ajustes.
+ */
+export function buscadorDe(fijos: Map<string, Contacto>, numeros: Numeros, empresa_id: string) {
   return (telefono: string): Contacto | undefined => {
     const fijo = fijos.get(telefono);
     if (fijo) return fijo;
     const guardado = numeros.porTelefono(telefono);
-    return guardado && { telefono, correo: guardado.correo, obra_id: null };
+    if (guardado?.empresa_id !== empresa_id) return undefined;
+    return { telefono, correo: guardado.correo, obra_id: null };
   };
 }

@@ -1,9 +1,9 @@
 import "server-only";
-import { EntradaWhatsApp, type EstadoWhatsApp, type NumeroWhatsApp, type Token } from "@trenoma/contracts";
+import { API, EntradaWhatsApp, type EstadoWhatsApp, type NumeroWhatsApp, type Token, type VinculoWhatsApp } from "@trenoma/contracts";
 import { usuarios } from "@trenoma/contracts/ejemplos";
 import { jwtSesion } from "@/lib/chat/sesion-api";
 import { modoEjemplo } from "@/lib/entorno";
-import { enviarWhatsApp, ErrorWhatsApp, pedirWhatsApp, type PedidoWhatsApp } from "./api.ts";
+import { enviarWhatsApp, ErrorWhatsApp, pedirVinculo, pedirWhatsApp, type AccionVinculo, type PedidoWhatsApp } from "./api.ts";
 
 /** Origen del puente de WhatsApp (services/whatsapp), por ejemplo "http://localhost:4004". Vacío = no conectado. */
 export function urlWhatsApp(): string | null {
@@ -16,6 +16,8 @@ export interface AjustesWhatsApp {
   /** false: este servidor no tiene el puente de WhatsApp. No es una falla, reintentar no sirve. */
   disponible: boolean;
   estado: EstadoWhatsApp | null;
+  /** El número de la empresa y su QR. Solo para la jefa de obra; null para el resto. */
+  vinculo: VinculoWhatsApp | null;
   aviso: string | null;
   error: string | null;
 }
@@ -40,15 +42,24 @@ async function pedido(): Promise<PedidoWhatsApp> {
 
 export async function whatsappDePantalla(token: Token): Promise<AjustesWhatsApp> {
   if (modoEjemplo()) {
-    return { disponible: true, estado: estadoEjemplo(token), aviso: "Modo de ejemplo: el número queda en memoria y nadie lo recibe por WhatsApp.", error: null };
+    return { disponible: true, estado: estadoEjemplo(token), vinculo: null, aviso: "Modo de ejemplo: el número queda en memoria y nadie lo recibe por WhatsApp.", error: null };
   }
   // Sin WHATSAPP_URL en el .env. Ver services/whatsapp/README.md.
-  if (!urlWhatsApp()) return { disponible: false, estado: null, aviso: null, error: null };
+  if (!urlWhatsApp()) return { disponible: false, estado: null, vinculo: null, aviso: null, error: null };
   try {
-    return { disponible: true, estado: await pedirWhatsApp(await pedido()), aviso: null, error: null };
+    const p = await pedido();
+    const vincula = API.verVinculoWhatsApp.roles.includes(token.rol);
+    const [estado, vinculo] = await Promise.all([pedirWhatsApp(p), vincula ? pedirVinculo(p, "ver") : null]);
+    return { disponible: true, estado, vinculo, aviso: null, error: null };
   } catch (e) {
-    return { disponible: true, estado: null, aviso: null, error: e instanceof ErrorWhatsApp ? e.message : "No se pudo leer tu WhatsApp. Vuelve a intentar." };
+    return { disponible: true, estado: null, vinculo: null, aviso: null, error: e instanceof ErrorWhatsApp ? e.message : "No se pudo leer tu WhatsApp. Vuelve a intentar." };
   }
+}
+
+/** Ver, vincular o desvincular el número de la empresa. El puente revisa el rol y saca la empresa del token. */
+export async function vinculoWhatsApp(accion: AccionVinculo): Promise<VinculoWhatsApp> {
+  if (modoEjemplo()) throw new ErrorWhatsApp("En el modo de ejemplo no se vincula WhatsApp.");
+  return pedirVinculo(await pedido(), accion);
 }
 
 /** Quien llama ya revisó la sesión. El permiso sobre otra persona lo decide el puente (o aquí, en modo de ejemplo). */

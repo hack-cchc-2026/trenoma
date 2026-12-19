@@ -15,6 +15,8 @@ export interface Entrante {
 }
 
 export interface OpcionesPuente {
+  /** Empresa dueña del número que recibe. Quien sea de otra no pasa al agente. */
+  empresa_id: string;
   /** Quién es el dueño de ese teléfono: lo registrado en Ajustes o, de respaldo, el .env. */
   buscar: (telefono: string) => Contacto | undefined;
   supabase: Supabase;
@@ -145,6 +147,15 @@ export function crearPuente(opciones: OpcionesPuente) {
       console.error(`[whatsapp] no se pudo responder a ${telefono}:`, e),
     );
 
+  /** Una sola respuesta al día por número: nada de mensajes seguidos a quien no está en la lista. */
+  async function avisarNoRegistrado(telefono: string) {
+    const ultimo = avisados.get(telefono);
+    if (ultimo !== undefined && ahora() - ultimo < AVISO_NO_REGISTRADO_MS) return;
+    avisados.set(telefono, ahora());
+    console.log(`[whatsapp] mensaje de un número no registrado (${telefono.slice(0, -4)}····)`);
+    return responder(telefono, TEXTOS.noRegistrado);
+  }
+
   async function turno(contacto: Contacto, estado: Estado) {
     const lote = estado.pendientes.splice(0);
     if (lote.length === 0) return;
@@ -164,6 +175,8 @@ export function crearPuente(opciones: OpcionesPuente) {
       console.error(`[whatsapp] sin sesión para ${contacto.correo}:`, (e as Error).message);
       return responder(telefono, TEXTOS.sinSesion);
     }
+    // La empresa la dice la sesión, no la lista de números: alguien pudo cambiar de empresa.
+    if (sesion.token.empresa_id !== opciones.empresa_id) return avisarNoRegistrado(telefono);
     const obra_id = contacto.obra_id ?? (await supabase.obraPorDefecto(sesion).catch(() => null));
     if (!obra_id) return responder(telefono, TEXTOS.sinObra);
 
@@ -212,14 +225,7 @@ export function crearPuente(opciones: OpcionesPuente) {
     /** Recibe un mensaje. No espera la respuesta del agente. */
     async recibir(entrante: Entrante): Promise<void> {
       const contacto = buscar(entrante.telefono);
-      if (!contacto) {
-        // Una sola respuesta al día por número: nada de mensajes a quien no está en la lista.
-        const ultimo = avisados.get(entrante.telefono);
-        if (ultimo !== undefined && ahora() - ultimo < AVISO_NO_REGISTRADO_MS) return;
-        avisados.set(entrante.telefono, ahora());
-        console.log(`[whatsapp] mensaje de un número no registrado (${entrante.telefono.slice(0, -4)}····)`);
-        return responder(entrante.telefono, TEXTOS.noRegistrado);
-      }
+      if (!contacto) return avisarNoRegistrado(entrante.telefono);
 
       const comando = entrante.texto.trim().toLowerCase().replace(/^\//, "");
       const estado = estadoDe(contacto.telefono);

@@ -70,9 +70,8 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
-  # Puente de WhatsApp (Baileys), solo con --profile whatsapp. El QR para vincular el número
-  # sale en los logs: docker compose -f infra/docker-compose.yml logs -f whatsapp
-  # La sesión vinculada y los números que registra cada persona en Ajustes quedan en el volumen
+  # Puente de WhatsApp (Baileys), solo con --profile whatsapp. Cada empresa vincula su número
+  # con un QR en Ajustes. Las sesiones vinculadas y los números que registra cada persona en Ajustes quedan en el volumen
   # whatsapp-datos. Ver services/whatsapp/README.md.
   whatsapp:
     <<: *node

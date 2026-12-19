@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import type { EstadoWhatsApp } from "@trenoma/contracts";
-import { celularLegible, enviarWhatsApp, ErrorWhatsApp, pedirWhatsApp, SIN_RED_WHATSAPP } from "../src/lib/whatsapp/api.ts";
+import type { EstadoWhatsApp, VinculoWhatsApp } from "@trenoma/contracts";
+import { celularLegible, enviarWhatsApp, ErrorWhatsApp, pedirVinculo, pedirWhatsApp, SIN_RED_WHATSAPP, trazoQR } from "../src/lib/whatsapp/api.ts";
 
 const original = globalThis.fetch;
 afterEach(() => {
@@ -43,4 +43,23 @@ test("los errores del puente llegan con su mensaje, y sin puente se dice qué re
     throw new TypeError("fetch failed");
   };
   await assert.rejects(pedirWhatsApp(pedido), new ErrorWhatsApp(SIN_RED_WHATSAPP));
+});
+
+test("ver, vincular y desvincular el número de la empresa, con la sesión de la persona", async () => {
+  const vinculo: VinculoWhatsApp = { estado: "vinculando", numero: null, qr: ["101", "010", "101"], aviso: null };
+  const pedidos: Request[] = [];
+  globalThis.fetch = async (url, init) => {
+    pedidos.push(new Request(url, init));
+    return responder(200, vinculo);
+  };
+  for (const accion of ["ver", "vincular", "desvincular"] as const) assert.deepEqual(await pedirVinculo(pedido, accion), vinculo);
+  assert.deepEqual(
+    pedidos.map((p) => `${p.method} ${p.url}`),
+    ["GET", "POST", "DELETE"].map((m) => `${m} http://whatsapp:4004/api/whatsapp/vinculo`),
+  );
+  assert.ok(pedidos.every((p) => p.headers.get("authorization") === "Bearer jwt"));
+});
+
+test("el QR se dibuja juntando los cuadros oscuros de cada fila", () => {
+  assert.equal(trazoQR(["110", "001"]), "M0 0h2v1h-2zM2 1h1v1h-1z");
 });

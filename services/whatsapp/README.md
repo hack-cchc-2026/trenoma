@@ -22,6 +22,17 @@ La jefa de obra lo ve y lo decide en `/aprobar`, como cualquier otro hallazgo.
 > está registrado le contesta una sola vez al día. Para algo más que la demo, lo correcto es la API
 > oficial (WhatsApp Cloud API).
 
+## Un número por empresa
+
+La jefa de obra vincula el número de su empresa en **Ajustes → WhatsApp → Vincular número**: la app muestra el QR
+y lo escanea con el celular que va a atender el agente. Cada empresa tiene su propia conexión y su propio puente:
+
+- Su número atiende solo a la gente registrada de esa empresa. A alguien de otra le responde que no está registrado,
+  aunque esté en la lista fija del `.env`: manda la empresa de su sesión.
+- El mismo número no puede quedar en dos empresas. La segunda se desvincula sola, sin decir de quién es.
+- El QR se muestra 3 minutos. Si nadie lo escanea, se corta y hay que volver a tocar el botón.
+- Hay un máximo de empresas vinculadas a la vez (`WHATSAPP_MAX_NUMEROS`, 10 por defecto), porque cada una ocupa memoria.
+
 ## Cómo funciona
 
 1. **Quién escribe.** Cada persona registra su WhatsApp en **Ajustes** de la app (todos los roles ven esa
@@ -50,7 +61,8 @@ Escribiendo `nuevo` se empieza un reporte desde cero; `ayuda` explica cómo repo
 ## API de Ajustes
 
 El puente expone `GET` y `PUT /api/whatsapp` (contratos `API.verWhatsApp` y `API.guardarWhatsApp`) en el
-puerto 4004. La web la llama desde su servidor con `WHATSAPP_URL`, y nginx también la pasa en
+puerto 4004. Para el número de la empresa, `GET`, `POST` y `DELETE /api/whatsapp/vinculo` (`API.verVinculoWhatsApp`,
+`vincularWhatsApp` y `desvincularWhatsApp`), solo para la jefa de obra: la empresa es la del token. La web la llama desde su servidor con `WHATSAPP_URL`, y nginx también la pasa en
 `/api/whatsapp`. Las personas de la empresa se leen de `usuario` con el token de quien pregunta, así que RLS
 deja ver y asignar solo a gente de su misma empresa. Si el número choca con alguien de otra empresa, la
 respuesta no dice de quién es.
@@ -66,8 +78,9 @@ En el `.env` de la raíz (ver `infra/.env.example`):
 | `SUPABASE_PUBLISHABLE_KEY` | Leer las personas de la empresa, la obra y subir la foto, siempre como la persona |
 | `WHATSAPP_URL` | Para la web: dónde está la API del puente. En docker compose ya viene `http://whatsapp:4004`; con `pnpm dev`, `http://localhost:4004` |
 | `AGENTE_URL` | Dónde está el agente. Por defecto `http://localhost:4002`; en docker compose ya viene `http://agente:4001` |
-| `WHATSAPP_DATOS` | Carpeta con la sesión vinculada (`sesion/`) y los números (`numeros.json`). Por defecto `services/whatsapp/.datos-whatsapp/` (ignorada por git) |
+| `WHATSAPP_DATOS` | Carpeta con la sesión vinculada de cada empresa (`sesiones/<empresa_id>/`) y los números (`numeros.json`). Por defecto `services/whatsapp/.datos-whatsapp/` (ignorada por git) |
 | `WHATSAPP_CONTACTOS` | Opcional, respaldo para la demo: números fijos `telefono=correo` o `telefono=correo/obra_id`, separados por comas. En Ajustes salen como "Fijo en el servidor" y no se cambian ahí |
+| `WHATSAPP_MAX_NUMEROS` | Cuántas empresas pueden tener su número vinculado a la vez, 10 por defecto |
 | `FOTOS_BUCKET` | Bucket de fotos, `fotos` por defecto |
 | `WHATSAPP_LOG` | Detalle de Baileys: `warn` (por defecto), `info` o `debug` |
 
@@ -82,15 +95,15 @@ reportar, un rol que pueda hacerlo (capataz, prevencionista o jefa de obra).
      y `pnpm --filter @trenoma/web dev` (con `WHATSAPP_URL=http://localhost:4004` en el `.env`).
    - Con Docker: `docker compose -f infra/docker-compose.yml --profile whatsapp up -d --build` y después
      `docker compose -f infra/docker-compose.yml logs -f whatsapp`.
-3. En la terminal aparece un QR. En el celular del chip: **WhatsApp → Configuración → Dispositivos
-   vinculados → Vincular un dispositivo**, y escanéalo. El QR cambia cada ~20 segundos; si vence, sale otro.
-4. Cuando diga `WhatsApp conectado como 569…`, entra a la app como el capataz, abre **Ajustes** y guarda su
-   WhatsApp (el de su celular, no el del chip). Ajustes muestra a qué número escribirle.
-5. Desde el celular del capataz, escríbele al chip una foto con "filtración en el baño del 204".
+3. Entra a la app como la jefa de obra, abre **Ajustes → WhatsApp** y toca **Vincular número**. En el celular del chip:
+   **WhatsApp → Dispositivos vinculados → Vincular un dispositivo**, y escanea el QR. La pantalla pasa sola a "Conectado".
+4. Cada persona entra a **Ajustes** y guarda su WhatsApp (el de su celular, no el del chip). Ahí mismo sale a qué número
+   escribirle.
+5. Desde el celular del capataz, escríbele al chip una foto con "filtración en el baño del 304".
 
-La sesión queda guardada (carpeta `.datos-whatsapp/` o volumen `whatsapp-datos`): al reiniciar no pide QR.
-Si se desvincula desde el celular, el puente borra la sesión y muestra un QR nuevo. Para cambiar de número,
-borra la carpeta `sesion/` de los datos. No corras dos puentes con la misma sesión.
+La sesión queda guardada (carpeta `.datos-whatsapp/` o volumen `whatsapp-datos`): al reiniciar no pide QR. Para cambiar de
+número, usa **Desvincular número** en Ajustes. Si se desvincula desde el celular, Ajustes lo avisa. No corras dos puentes con
+la misma sesión. Las sesiones vinculadas antes de este cambio (carpeta `sesion/`) ya no se usan: hay que vincular de nuevo.
 
 ## Pruebas
 

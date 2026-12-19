@@ -33,10 +33,30 @@ export const NumeroWhatsApp = z.object({
 });
 export type NumeroWhatsApp = z.infer<typeof NumeroWhatsApp>;
 
+/**
+ * El número de WhatsApp de la empresa, el que atiende el agente. Lo vincula la jefa de obra en Ajustes
+ * escaneando un QR; cada empresa tiene el suyo.
+ */
+export const VinculoWhatsApp = z.object({
+  estado: z.enum([
+    "sin_vincular",
+    "vinculando", // mostrando el QR
+    "conectado",
+    "reconectando", // vinculado, pero sin conexión por ahora
+  ]),
+  /** "56912345678", o null si no está conectado. */
+  numero: z.string().nullable(),
+  /** Filas del QR, con "1" en los cuadros oscuros. Cambia cada pocos segundos: hay que volver a pedirlo. */
+  qr: z.array(z.string().regex(/^[01]+$/)).nullable(),
+  /** Por qué se cortó el último intento de vincular, para mostrarlo tal cual. */
+  aviso: z.string().nullable(),
+});
+export type VinculoWhatsApp = z.infer<typeof VinculoWhatsApp>;
+
 export const EstadoWhatsApp = z.object({
-  /** El puente está vinculado a WhatsApp y recibiendo mensajes. */
+  /** El número de la empresa está vinculado y recibiendo mensajes. */
   conectado: z.boolean(),
-  /** Número al que se le escribe al agente, o null si no está vinculado. */
+  /** Número de la empresa al que se le escribe al agente, o null si no está vinculado. */
   numero_agente: z.string().nullable(),
   mio: NumeroWhatsApp,
   /** Toda la empresa. Solo para la jefa de obra; null para el resto. */

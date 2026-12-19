@@ -1,9 +1,9 @@
 "use server";
 
-import { EntradaWhatsApp, type EstadoWhatsApp } from "@trenoma/contracts";
+import { EntradaWhatsApp, type EstadoWhatsApp, type VinculoWhatsApp } from "@trenoma/contracts";
 import { revalidatePath } from "next/cache";
-import { ErrorWhatsApp } from "@/lib/whatsapp/api";
-import { guardarNumero } from "@/lib/whatsapp/servidor";
+import { ErrorWhatsApp, type AccionVinculo } from "@/lib/whatsapp/api";
+import { guardarNumero, vinculoWhatsApp } from "@/lib/whatsapp/servidor";
 import { obtenerSesion } from "@/lib/sesion";
 
 export type ResultadoWhatsApp = { ok: true; mensaje: string; estado: EstadoWhatsApp } | { ok: false; mensaje: string };
@@ -23,5 +23,20 @@ export async function guardarWhatsApp(datos: unknown): Promise<ResultadoWhatsApp
     return { ok: false, mensaje: "No se pudo guardar el número. Vuelve a intentar." };
   } finally {
     revalidatePath("/ajustes");
+  }
+}
+
+export type ResultadoVinculo = { ok: true; vinculo: VinculoWhatsApp } | { ok: false; mensaje: string };
+
+/** El número de WhatsApp de la empresa: ver el QR, vincularlo o desvincularlo. El permiso lo decide el puente. */
+export async function moverVinculo(accion: AccionVinculo): Promise<ResultadoVinculo> {
+  if (!(await obtenerSesion())) return { ok: false, mensaje: "Tu sesión venció. Vuelve a entrar." };
+  if (accion !== "ver" && accion !== "vincular" && accion !== "desvincular") return { ok: false, mensaje: "Esa acción no existe." };
+  try {
+    return { ok: true, vinculo: await vinculoWhatsApp(accion) };
+  } catch (e) {
+    if (e instanceof ErrorWhatsApp) return { ok: false, mensaje: e.message };
+    console.error("[ajustes] no se pudo cambiar el número de la empresa:", e);
+    return { ok: false, mensaje: "No se pudo cambiar el número de la empresa. Vuelve a intentar." };
   }
 }

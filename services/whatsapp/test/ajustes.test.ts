@@ -3,9 +3,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { EstadoWhatsApp, ErrorApi, type Token } from "@trenoma/contracts";
+import { EstadoWhatsApp, ErrorApi, VinculoWhatsApp, type Token } from "@trenoma/contracts";
 import { ErrorSesion } from "@trenoma/login";
 import { andes, biobio, crearBase, jefa, jefaBiobio } from "../../agente/test/apoyo.ts";
+import { SinEspacio } from "../src/conexiones.ts";
 import { leerContactos } from "../src/contactos.ts";
 import { buscadorDe, crearHttp } from "../src/http.ts";
 import { crearNumeros } from "../src/numeros.ts";
@@ -22,17 +23,34 @@ const supabase: Supabase = {
   subirFoto: async () => null,
 };
 
-function armar(env = "", archivo: string | null = null) {
+function armar(env = "", archivo: string | null = null, lleno = false) {
+  const movidas: string[] = [];
   const numeros = crearNumeros(archivo);
   const fijos = leerContactos(env);
   const app = crearHttp({
     supabase,
     numeros,
     fijos,
-    vinculo: () => ({ conectado: true, numero: "56900000000" }),
-    autorizar: async (authorization) => {
+    // Solo Andes Sur tiene su número vinculado.
+    conexiones: {
+      estado: (empresa_id) =>
+        empresa_id === andes.token.empresa_id
+          ? { estado: "conectado", numero: "56900000000", qr: null, aviso: null }
+          : { estado: "sin_vincular", numero: null, qr: null, aviso: null },
+      vincular: (empresa_id) => {
+        if (lleno) throw new SinEspacio();
+        movidas.push(`vincular ${empresa_id}`);
+        return { estado: "vinculando", numero: null, qr: ["101", "010", "101"], aviso: null };
+      },
+      desvincular: async (empresa_id) => {
+        movidas.push(`desvincular ${empresa_id}`);
+        return { estado: "sin_vincular", numero: null, qr: null, aviso: null };
+      },
+    },
+    autorizar: async (authorization, roles) => {
       const token = tokenDe(authorization?.slice(7) ?? "");
       if (!token) throw new ErrorSesion("sin_sesion", "Inicia sesión");
+      if (!roles.includes(token.rol)) throw new ErrorSesion("sin_permiso", "Tu rol no puede hacer esto");
       return token as Token;
     },
   });
@@ -45,11 +63,16 @@ function armar(env = "", archivo: string | null = null) {
     const json: unknown = await r.json();
     return r.ok ? { status: r.status, estado: EstadoWhatsApp.parse(json) } : { status: r.status, error: ErrorApi.parse(json).error };
   };
-  return { pedir, numeros, buscar: buscadorDe(fijos, numeros) };
+  const vinculo = async (quien: { token: Token }, metodo: "GET" | "POST" | "DELETE") => {
+    const r = await app.request("/api/whatsapp/vinculo", { method: metodo, headers: { Authorization: `Bearer jwt-${quien.token.sub}` } });
+    const json: unknown = await r.json();
+    return r.ok ? { status: r.status, vinculo: VinculoWhatsApp.parse(json) } : { status: r.status, error: ErrorApi.parse(json).error };
+  };
+  return { app, pedir, vinculo, movidas, numeros, buscar: buscadorDe(fijos, numeros, andes.token.empresa_id), buscarBiobio: buscadorDe(fijos, numeros, biobio.token.empresa_id) };
 }
 
 test("cada persona ve y registra su propio WhatsApp, y el puente la encuentra por ese número", async () => {
-  const { pedir, buscar } = armar();
+  const { pedir, buscar, buscarBiobio } = armar();
   const antes = await pedir(andes, "GET");
   assert.equal(antes.estado?.mio.telefono, null);
   assert.equal(antes.estado?.equipo, null, "el capataz no ve al resto");
@@ -60,6 +83,7 @@ test("cada persona ve y registra su propio WhatsApp, y el puente la encuentra po
   assert.equal(r.estado?.mio.telefono, "56911111111");
   assert.equal(r.estado?.mio.actualizado_por?.nombre, "Pedro Soto");
   assert.deepEqual(buscar("56911111111"), { telefono: "56911111111", correo: "pedro@andes-sur.example", obra_id: null });
+  assert.equal(buscarBiobio("56911111111"), undefined, "el número de otra empresa no lo conoce");
 
   // Borrar.
   const borrado = await pedir(andes, "PUT", { telefono: null });
@@ -130,4 +154,31 @@ test("los números quedan guardados en el archivo del servidor", async () => {
   } finally {
     rmSync(carpeta, { recursive: true, force: true });
   }
+});
+
+test("cada empresa ve solo su propio número vinculado", async () => {
+  const { pedir, vinculo, app } = armar();
+  assert.equal((await pedir(andes, "GET")).estado?.numero_agente, "56900000000");
+  const otra = await pedir(jefaBiobio, "GET");
+  assert.equal(otra.estado?.conectado, false);
+  assert.equal(otra.estado?.numero_agente, null);
+  assert.equal((await vinculo(jefaBiobio, "GET")).vinculo?.numero, null);
+  // La ruta de salud es pública: no dice nada de los números.
+  assert.deepEqual(await (await app.request("/salud")).json(), { ok: true, servicio: "whatsapp" });
+});
+
+test("solo la jefa de obra vincula y desvincula, y siempre el número de su empresa", async () => {
+  const { vinculo, movidas } = armar();
+  for (const metodo of ["GET", "POST", "DELETE"] as const) assert.equal((await vinculo(andes, metodo)).status, 403, metodo);
+  assert.deepEqual(movidas, []);
+
+  const r = await vinculo(jefa, "POST");
+  assert.equal(r.vinculo?.estado, "vinculando");
+  assert.deepEqual(r.vinculo?.qr, ["101", "010", "101"]);
+  assert.equal((await vinculo(jefaBiobio, "DELETE")).vinculo?.estado, "sin_vincular");
+  assert.deepEqual(movidas, [`vincular ${jefa.token.empresa_id}`, `desvincular ${jefaBiobio.token.empresa_id}`]);
+
+  const lleno = await armar("", null, true).vinculo(jefa, "POST");
+  assert.equal(lleno.status, 409);
+  assert.match(lleno.error!.mensaje, /No queda espacio/);
 });

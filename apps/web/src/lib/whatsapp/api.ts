@@ -1,8 +1,9 @@
 /**
  * WhatsApp de cada persona, contra el puente (services/whatsapp): `GET` y `PUT /api/whatsapp`
- * (contratos `API.verWhatsApp` y `API.guardarWhatsApp`).
+ * (contratos `API.verWhatsApp` y `API.guardarWhatsApp`). Y el número de la empresa, que la jefa de obra
+ * vincula con un QR: `/api/whatsapp/vinculo`.
  */
-import { API, ErrorApi, EstadoWhatsApp, type EntradaWhatsApp } from "@trenoma/contracts";
+import { API, ErrorApi, EstadoWhatsApp, VinculoWhatsApp, type EntradaWhatsApp } from "@trenoma/contracts";
 
 export class ErrorWhatsApp extends Error {
   constructor(message: string) {
@@ -25,10 +26,16 @@ const MENSAJES: Partial<Record<ErrorApi["error"]["codigo"], string>> = {
   no_existe: "Esa persona no está en tu empresa.",
 };
 
-async function llamar(metodo: "GET" | "PUT", { token, base }: PedidoWhatsApp, cuerpo?: EntradaWhatsApp): Promise<EstadoWhatsApp> {
+interface Llamada<T> {
+  metodo: string;
+  ruta: string;
+  salida: { safeParse: (json: unknown) => { success: true; data: T } | { success: false } };
+}
+
+async function llamar<T>({ metodo, ruta, salida }: Llamada<T>, { token, base }: PedidoWhatsApp, cuerpo?: EntradaWhatsApp): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${base.replace(/\/$/, "")}${API.verWhatsApp.ruta}`, {
+    res = await fetch(`${base.replace(/\/$/, "")}${ruta}`, {
       method: metodo,
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json", ...(cuerpo ? { "Content-Type": "application/json" } : {}) },
       ...(cuerpo ? { body: JSON.stringify(cuerpo) } : {}),
@@ -44,13 +51,22 @@ async function llamar(metodo: "GET" | "PUT", { token, base }: PedidoWhatsApp, cu
     const { codigo, mensaje } = error.data.error;
     throw new ErrorWhatsApp(MENSAJES[codigo] ?? `${mensaje.replace(/\.$/, "")}.`);
   }
-  const estado = EstadoWhatsApp.safeParse(json);
-  if (!estado.success) throw new ErrorWhatsApp(SIN_RED_WHATSAPP);
-  return estado.data;
+  const respuesta = salida.safeParse(json);
+  if (!respuesta.success) throw new ErrorWhatsApp(SIN_RED_WHATSAPP);
+  return respuesta.data;
 }
 
-export const pedirWhatsApp = (p: PedidoWhatsApp) => llamar("GET", p);
-export const enviarWhatsApp = (p: PedidoWhatsApp, entrada: EntradaWhatsApp) => llamar("PUT", p, entrada);
+export const pedirWhatsApp = (p: PedidoWhatsApp): Promise<EstadoWhatsApp> => llamar(API.verWhatsApp, p);
+export const enviarWhatsApp = (p: PedidoWhatsApp, entrada: EntradaWhatsApp): Promise<EstadoWhatsApp> => llamar(API.guardarWhatsApp, p, entrada);
+
+const VINCULO = { ver: API.verVinculoWhatsApp, vincular: API.vincularWhatsApp, desvincular: API.desvincularWhatsApp } as const;
+export type AccionVinculo = keyof typeof VINCULO;
+export const pedirVinculo = (p: PedidoWhatsApp, accion: AccionVinculo): Promise<VinculoWhatsApp> => llamar(VINCULO[accion], p);
+
+/** Dibuja el QR como un solo trazo de SVG, en una cuadrícula de 1 por cuadro. */
+export function trazoQR(filas: string[]): string {
+  return filas.flatMap((fila, y) => [...fila.matchAll(/1+/g)].map((m) => `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`)).join("");
+}
 
 /** "56912345678" → "+56 9 1234 5678". */
 export function celularLegible(telefono: string | null): string {

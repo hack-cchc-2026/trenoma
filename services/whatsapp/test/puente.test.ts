@@ -71,7 +71,7 @@ function supabaseFalso(opciones: { falla?: boolean } = {}) {
 }
 
 /** El puente conectado a la app del agente sin red. Devuelve lo enviado por WhatsApp y lo que recibió el agente. */
-function armar(modelo = reporteCompleto(), opciones: { falla?: boolean } = {}) {
+function armar(modelo = reporteCompleto(), opciones: { falla?: boolean; empresa_id?: string } = {}) {
   const enviados: { telefono: string; texto: string }[] = [];
   const pedidos: { obra_id: string; messages: MensajeChat[] }[] = [];
   const app = crearApp({
@@ -85,6 +85,7 @@ function armar(modelo = reporteCompleto(), opciones: { falla?: boolean } = {}) {
   });
   const { supabase, fotos } = supabaseFalso(opciones);
   const puente = crearPuente({
+    empresa_id: opciones.empresa_id ?? andes.token.empresa_id,
     buscar,
     supabase,
     agenteUrl: "http://agente",
@@ -256,4 +257,15 @@ test("de un mensaje de Baileys se toma el texto, la foto o el tipo de lo que no 
   assert.equal(unaVez?.foto?.mediaType, "image/jpeg");
   assert.equal((await leerMensaje(msg({ audioMessage: {} }), descargar))?.otro, "audio");
   assert.equal(await leerMensaje(msg({ reactionMessage: { text: "👍" } }), descargar), null);
+});
+
+test("alguien de otra empresa que escribe a este número no llega al agente", async () => {
+  // Pedro está en la lista fija del .env, pero este número es de otra empresa: lo frena su sesión.
+  const { recibir, puente, enviados, pedidos, fotos } = armar(reporteCompleto(), { empresa_id: "bbbbbbbb-0000-4000-8000-000000000001" });
+  await recibir({ texto: "Filtración en el baño del 204", foto: foto() });
+  await puente.terminar();
+  assert.deepEqual(enviados.map((e) => e.texto), [TEXTOS.noRegistrado]);
+  assert.equal(pedidos.length, 0);
+  assert.equal(fotos.length, 0, "tampoco sube la foto");
+  assert.equal((await hallazgos()).length, 0);
 });

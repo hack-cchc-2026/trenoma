@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { celularLegible, SIN_RED_WHATSAPP } from "@/lib/whatsapp/api";
 import type { AjustesWhatsApp } from "@/lib/whatsapp/servidor";
 import { guardarWhatsApp } from "./acciones-whatsapp";
+import { VincularWhatsApp } from "./vinculo-whatsapp";
 
 type Aviso = { ok: boolean; mensaje: string; de: string };
 
@@ -70,7 +71,7 @@ function EditarNumero({
 }
 
 /** Ajustes · WhatsApp: cada persona registra su número para reportar por WhatsApp; la jefa ve el de su equipo. */
-export function SeccionWhatsApp({ disponible, estado: inicial, aviso, error, principal }: AjustesWhatsApp & { principal: boolean }) {
+export function SeccionWhatsApp({ disponible, estado: inicial, vinculo, aviso, error, principal }: AjustesWhatsApp & { principal: boolean }) {
   const router = useRouter();
   const [estado, setEstado] = useState(inicial);
   const [editando, setEditando] = useState<string | null>(null);
@@ -144,11 +145,20 @@ export function SeccionWhatsApp({ disponible, estado: inicial, aviso, error, pri
               tu número.
             </>
           ) : (
-            "Registra tu número para reportar por WhatsApp. El agente responde solo a los números registrados."
+            vinculo
+              ? "Vincula el número de la empresa y registra el tuyo. El agente atiende solo a los números registrados."
+              : "Tu empresa todavía no tiene su WhatsApp conectado. Puedes dejar registrado tu número desde ya."
           )}
         </p>
         {aviso && <p className="mt-1 text-sm text-muted-foreground">{aviso}</p>}
       </div>
+
+      {vinculo && (
+        <VincularWhatsApp
+          inicial={vinculo}
+          alCambiar={(v) => setEstado((e) => e && { ...e, conectado: v.estado === "conectado", numero_agente: v.numero })}
+        />
+      )}
 
       {mio.fijo ? (
         <p>
@@ -159,7 +169,7 @@ export function SeccionWhatsApp({ disponible, estado: inicial, aviso, error, pri
       )}
       {avisoDe(mio.usuario.id)}
 
-      {estado.equipo && (
+      {estado.equipo?.some((n) => n.usuario.id !== mio.usuario.id) && (
         <div className="flex flex-col gap-2">
           <h3 className="rotulo">Tu equipo</h3>
           <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
