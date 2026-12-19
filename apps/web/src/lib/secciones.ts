@@ -15,6 +15,8 @@ export const SECCIONES = [
   // En el celular se abre desde el encabezado: la barra de abajo ya va llena.
   { ruta: "/indicadores", etiqueta: "Indicadores", roles: ROLES_INDICADORES, escritorio: true },
   { ruta: "/registro", etiqueta: "Registro", roles: API.listarRegistro.roles },
+  // Archivos de la empresa y plantilla de trabajadores. En el celular se abre desde el encabezado.
+  { ruta: "/db", etiqueta: "DB", roles: Rol.options, escritorio: true },
   // Todos: cada persona registra su WhatsApp. El modelo de IA dentro de Ajustes sigue siendo solo de la jefa.
   { ruta: "/ajustes", etiqueta: "Ajustes", roles: Rol.options },
 ] as const;

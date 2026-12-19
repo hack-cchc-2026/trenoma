@@ -1,6 +1,6 @@
 import { API } from "@trenoma/contracts";
 import { buttonVariants, Encabezado } from "@trenoma/ui";
-import { ChartColumn, FolderKanban, LogOut } from "lucide-react";
+import { ChartColumn, Database, FolderKanban, LogOut } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -34,6 +34,13 @@ export default async function LayoutObra({ children }: { children: ReactNode }) 
               <ChartColumn aria-hidden />
             </Link>
           )}
+          <Link
+            href="/db"
+            className={buttonVariants({ variant: "ghost", size: "icon", className: "md:hidden" })}
+            aria-label="DB: archivos y trabajadores"
+          >
+            <Database aria-hidden />
+          </Link>
           <Link
             href="/proyectos"
             className={buttonVariants({ variant: "ghost", size: "icon", className: "md:hidden" })}
