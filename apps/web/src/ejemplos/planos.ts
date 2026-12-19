@@ -7,6 +7,9 @@
  *   `datos/planilla-casa-fzk.csv`, con los dos hallazgos de `docs/pruebas/casa-dos-pisos.ts` y uno verde más en la galería.
  * - dosPisos: casa ficticia de 10 × 8 m con piezas en ambos pisos, generada por PLANO desde su modelo IFC
  *   (`services/plano/scripts/casa-dos-pisos.ts`). Se ve con techo en el 3D.
+ * - duplex: duplex de 2 pisos leído por PLANO desde un DWG real (dos plantas lado a lado, sin capa de recintos):
+ *   recintos deducidos de los muros, nombres por muebles, escalera y muros de línea doble. Sin hallazgos.
+ *   Se regenera con `planoDesdeCad` (services/plano/src/cad) si cambia el lector.
  */
 import { Hallazgo, Plano } from "@trenoma/contracts";
 import { hallazgos, plano as planoAromos } from "@trenoma/contracts/ejemplos";
@@ -14,6 +17,7 @@ import conMedidas from "./plano-con-medidas.json" with { type: "json" };
 import casaFzk from "./plano-casa-fzk.json" with { type: "json" };
 import casaDosPisos from "./plano-casa-dos-pisos.json" with { type: "json" };
 import soloM2 from "./plano-solo-m2.json" with { type: "json" };
+import duplexDwg from "./plano-duplex-dwg.json" with { type: "json" };
 import { marcoDe } from "../lib/plano/geometria.ts";
 
 const planoCasa = Plano.parse(casaFzk);
@@ -179,6 +183,7 @@ export const planosEjemplo: PlanoEjemplo[] = [
   { id: "medidas", nombre: "Planilla con medidas · 2 pisos", corto: "Con medidas", plano: Plano.parse(conMedidas), hallazgos: [] },
   { id: "casa", nombre: "Casa FZK · casa real de 2 pisos con hallazgos", corto: "Casa FZK", plano: planoCasa, hallazgos: hallazgosCasa },
   { id: "dos-pisos", nombre: "Casa de 2 pisos · piezas en ambos pisos, con techo", corto: "Casa 2 pisos", plano: planoDosPisos, hallazgos: hallazgosDosPisos },
+  { id: "duplex", nombre: "Duplex desde un DWG · 2 plantas, recintos deducidos", corto: "Duplex DWG", plano: Plano.parse(duplexDwg), hallazgos: [] },
   { id: "solo-m2", nombre: "Planilla solo con m² · subterráneo", corto: "Solo m²", plano: Plano.parse(soloM2), hallazgos: [] },
 ];
 
