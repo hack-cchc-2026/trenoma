@@ -15,6 +15,7 @@ import { inflateRawSync } from "node:zlib";
 import { esEspecialidad, TIPO_GENERICO, tipoInstalacion, type CapaPlanoId, type FormaInstalacion } from "@trenoma/contracts";
 import * as W from "web-ifc";
 import { deducirRecintos } from "./recintos-muros.ts";
+import { maximo, minimo } from "./util.ts";
 
 export interface P2 {
   x: number;
@@ -277,9 +278,9 @@ export function eje(puntos: P2[]): P2[] | null {
   const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy);
   const d = { x: Math.cos(ang), y: Math.sin(ang) };
   const ts = puntos.map((p) => (p.x - mx) * d.x + (p.y - my) * d.y);
-  const t0 = Math.min(...ts);
-  const t1 = Math.max(...ts);
-  const ancho = Math.max(...puntos.map((p) => Math.abs(-(p.x - mx) * d.y + (p.y - my) * d.x))) * 2;
+  const t0 = minimo(ts);
+  const t1 = maximo(ts);
+  const ancho = maximo(puntos.map((p) => Math.abs(-(p.x - mx) * d.y + (p.y - my) * d.x))) * 2;
   if (t1 - t0 < 0.3 || t1 - t0 < ancho * 2) return null;
   return [
     { x: mx + d.x * t0, y: my + d.y * t0 },
@@ -736,7 +737,7 @@ export async function leerIfc(entrada: Uint8Array, opciones: OpcionesLectura = {
     if (reubicados) avisos.push(`${reubicados} recinto(s) no decían en qué piso están; los ubiqué por su altura.`);
     for (const [i, p] of pisos.entries()) {
       const propios = espacios.filter((e) => e.piso === p.id);
-      const alto = propios.length ? Math.max(...propios.map((e) => e.zMax - p.cota)) : 0;
+      const alto = propios.length ? maximo(propios.map((e) => e.zMax - p.cota)) : 0;
       const hastaSiguiente = pisos[i + 1] ? pisos[i + 1]!.cota - p.cota : 0;
       p.altura = Math.min(8, Math.max(2, alto > 0.5 ? alto : hastaSiguiente > 0.5 ? hastaSiguiente : 2.5));
     }
@@ -744,16 +745,16 @@ export async function leerIfc(entrada: Uint8Array, opciones: OpcionesLectura = {
     // Caja del edificio, para saber qué muros son de fachada si el modelo no lo dice.
     const todos = espacios.flatMap((e) => e.poligono);
     const caja = {
-      x0: Math.min(...todos.map((p) => p.x)),
-      x1: Math.max(...todos.map((p) => p.x)),
-      y0: Math.min(...todos.map((p) => p.y)),
-      y1: Math.max(...todos.map((p) => p.y)),
+      x0: minimo(todos.map((p) => p.x)),
+      x1: maximo(todos.map((p) => p.x)),
+      y0: minimo(todos.map((p) => p.y)),
+      y1: maximo(todos.map((p) => p.y)),
     };
     const enFachada = (pol: P2[]) => {
       const m = 0.6;
       const xs = pol.map((p) => p.x);
       const ys = pol.map((p) => p.y);
-      return Math.min(...xs) < caja.x0 + m || Math.max(...xs) > caja.x1 - m || Math.min(...ys) < caja.y0 + m || Math.max(...ys) > caja.y1 - m;
+      return minimo(xs) < caja.x0 + m || maximo(xs) > caja.x1 - m || minimo(ys) < caja.y0 + m || maximo(ys) > caja.y1 - m;
     };
 
     // Muros, pilares e instalaciones.

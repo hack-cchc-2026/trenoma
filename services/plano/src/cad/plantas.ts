@@ -8,6 +8,7 @@
  */
 import type { Punto } from "@trenoma/contracts";
 import { detectarEscaleras } from "./escaleras.ts";
+import { maximo, minimo } from "../util.ts";
 
 export interface Planta {
   /** Lo que es de esta planta: trazos y textos cuyo centro cae en [desde, hasta) del eje. */
@@ -112,7 +113,7 @@ export function detectarPlantas(capas: Punto[][][], opciones: OpcionesPlantas = 
       const todos = propias.flat();
       const xs = todos.flatMap((t) => t.map((p) => p.x));
       const ys = todos.flatMap((t) => t.map((p) => p.y));
-      return { x0: Math.min(...xs), y0: Math.min(...ys), escaleras: detectarEscaleras(propias).map((e) => caja(e.poligono)) };
+      return { x0: minimo(xs), y0: minimo(ys), escaleras: detectarEscaleras(propias).map((e) => caja(e.poligono)) };
     });
     const base = deCada[0]!;
     const plantas = grupos.map(({ desde, hasta, titulo }, i): Planta => {
@@ -157,8 +158,8 @@ function caja(ps: Punto[]) {
  */
 function cortesEn(trazos: Punto[][], eje: "x" | "y", separacion: number, ladoMinimo: number): [number, number][] {
   const v = (p: Punto) => (eje === "x" ? p.x : p.y);
-  const min = Math.min(...trazos.flatMap((t) => t.map(v)));
-  const max = Math.max(...trazos.flatMap((t) => t.map(v)));
+  const min = minimo(trazos.flatMap((t) => t.map(v)));
+  const max = maximo(trazos.flatMap((t) => t.map(v)));
   const n = Math.ceil((max - min) / BIN) + 1;
   if (n > 200_000) return [];
   // Largo de muro en cada franja del eje (un muro a lo largo del eje reparte su largo).

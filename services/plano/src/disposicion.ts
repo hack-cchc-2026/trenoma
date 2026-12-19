@@ -12,6 +12,7 @@
  * Los grupos 2 y 3 se ponen a la derecha de lo anterior, separados 2 m.
  */
 import type { FilaPlanilla } from "./planilla.ts";
+import { maximo, minimo } from "./util.ts";
 
 export interface Rect {
   x: number;
@@ -49,13 +50,13 @@ export function disponerPiso(filas: FilaPlanilla[]): RecintoUbicado[] {
     return { fila: f, rect: { x: f.x!, y: f.y!, w, h }, metodo: "coordenadas" };
   });
 
-  let origenX = ubicados.length ? Math.max(...ubicados.map((u) => u.rect.x + u.rect.w)) + SEPARACION_GRUPOS : 0;
-  const origenY = ubicados.length ? Math.min(...ubicados.map((u) => u.rect.y)) : 0;
+  let origenX = ubicados.length ? maximo(ubicados.map((u) => u.rect.x + u.rect.w)) + SEPARACION_GRUPOS : 0;
+  const origenY = ubicados.length ? minimo(ubicados.map((u) => u.rect.y)) : 0;
 
   if (conMedidas.length) {
     const est = estanteria(conMedidas, origenX, origenY);
     ubicados.push(...est);
-    origenX = Math.max(...est.map((u) => u.rect.x + u.rect.w)) + SEPARACION_GRUPOS;
+    origenX = maximo(est.map((u) => u.rect.x + u.rect.w)) + SEPARACION_GRUPOS;
   }
   if (soloSuperficie.length) {
     const total = soloSuperficie.reduce((s, f) => s + areaDe(f), 0);
@@ -101,8 +102,8 @@ export function squarify<T>(items: { item: T; area: number }[], contenedor: Rect
 
   const peor = (fila: number[], lado: number) => {
     const suma = fila.reduce((s, a) => s + a, 0);
-    const max = Math.max(...fila);
-    const min = Math.min(...fila);
+    const max = maximo(fila);
+    const min = minimo(fila);
     return Math.max((lado * lado * max) / (suma * suma), (suma * suma) / (lado * lado * min));
   };
 

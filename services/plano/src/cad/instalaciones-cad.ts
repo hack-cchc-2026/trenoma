@@ -25,7 +25,7 @@ import {
   type Punto,
   type TextoCad,
 } from "@trenoma/contracts";
-import { redondear } from "../util.ts";
+import { redondear, maximo, minimo } from "../util.ts";
 
 export interface SimboloM {
   bloque: string;
@@ -169,10 +169,10 @@ interface Caja {
 const cajaDe = (p: Punto, ancho: number, largo: number, margen = 0): Caja => ({ x0: p.x - ancho / 2 - margen, y0: p.y - largo / 2 - margen, x1: p.x + ancho / 2 + margen, y1: p.y + largo / 2 + margen });
 const enCaja = (p: Punto, c: Caja) => p.x >= c.x0 && p.x <= c.x1 && p.y >= c.y0 && p.y <= c.y1;
 const cajaDePuntos = (ps: Punto[]): Caja => ({
-  x0: Math.min(...ps.map((p) => p.x)),
-  y0: Math.min(...ps.map((p) => p.y)),
-  x1: Math.max(...ps.map((p) => p.x)),
-  y1: Math.max(...ps.map((p) => p.y)),
+  x0: minimo(ps.map((p) => p.x)),
+  y0: minimo(ps.map((p) => p.y)),
+  x1: maximo(ps.map((p) => p.x)),
+  y1: maximo(ps.map((p) => p.y)),
 });
 const cerrado = (ps: Punto[]) => ps.length >= 3 && Math.hypot(ps[0]!.x - ps.at(-1)!.x, ps[0]!.y - ps.at(-1)!.y) < 0.02;
 

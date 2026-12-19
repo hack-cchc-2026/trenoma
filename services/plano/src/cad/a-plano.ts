@@ -36,7 +36,7 @@ import { CAPA_ELECTRODOMESTICOS, CAPA_MUEBLES, nombresPorMuebles } from "./muebl
 import { centro, dentroDe as dentroPlanta, detectarPlantas, type Planta } from "./plantas.ts";
 import { deducirRecintosCad } from "./recintos-cad.ts";
 import { instalacionesDelPiso, listaEquipos, type SimboloM } from "./instalaciones-cad.ts";
-import { redondear } from "../util.ts";
+import { redondear, maximo, minimo } from "../util.ts";
 
 /** Espesor con que se dibuja un muro trazado como línea. */
 export const ESPESOR_TRAZO = 0.06;
@@ -100,7 +100,7 @@ function aPuntos(trazo: number[], k: number): Punto[] {
   return ps;
 }
 
-const diagonal = (ps: Punto[]) => Math.hypot(Math.max(...ps.map((p) => p.x)) - Math.min(...ps.map((p) => p.x)), Math.max(...ps.map((p) => p.y)) - Math.min(...ps.map((p) => p.y)));
+const diagonal = (ps: Punto[]) => Math.hypot(maximo(ps.map((p) => p.x)) - minimo(ps.map((p) => p.x)), maximo(ps.map((p) => p.y)) - minimo(ps.map((p) => p.y)));
 const largoDe = (ps: Punto[]) => ps.slice(1).reduce((L, p, i) => L + Math.hypot(p.x - ps[i]!.x, p.y - ps[i]!.y), 0);
 const cerrado = (ps: Punto[]) => ps.length >= 4 && Math.hypot(ps[0]!.x - ps.at(-1)!.x, ps[0]!.y - ps.at(-1)!.y) < 0.02;
 
@@ -177,7 +177,7 @@ function codigosUnicos(textos: TextoM[]): Set<string> {
 /** Un punto que cae dentro del polígono (el centro de la fila del medio). */
 function puntoInterior(pol: Punto[]): Punto {
   const ys = pol.map((p) => p.y);
-  const y = (Math.min(...ys) + Math.max(...ys)) / 2 + 1e-6;
+  const y = (minimo(ys) + maximo(ys)) / 2 + 1e-6;
   const xs: number[] = [];
   for (let i = 0, j = pol.length - 1; i < pol.length; j = i++) {
     const a = pol[i]!;
@@ -412,7 +412,7 @@ function pisoDesdeCapas(capas: CapaMetros[], nivel: number, altura: number, tama
   if (!poligonos.length) {
     const ps = capas.filter((c) => c.destino !== "omitir").flatMap((c) => c.trazos.flat());
     const [x0, y0, x1, y1] = ps.length
-      ? [Math.min(...ps.map((p) => p.x)), Math.min(...ps.map((p) => p.y)), Math.max(...ps.map((p) => p.x)), Math.max(...ps.map((p) => p.y))]
+      ? [minimo(ps.map((p) => p.x)), minimo(ps.map((p) => p.y)), maximo(ps.map((p) => p.x)), maximo(ps.map((p) => p.y))]
       : [0, 0, tamaño.ancho, tamaño.largo];
     const [ax, ay, bx, by] = x1 - x0 >= 0.5 && y1 - y0 >= 0.5 ? [x0, y0, x1, y1] : [0, 0, tamaño.ancho, tamaño.largo];
     poligonos = [[{ x: r3(ax), y: r3(ay) }, { x: r3(bx), y: r3(ay) }, { x: r3(bx), y: r3(by) }, { x: r3(ax), y: r3(by) }]];
@@ -434,7 +434,7 @@ function pisoDesdeCapas(capas: CapaMetros[], nivel: number, altura: number, tama
   const prefijo = nivel < 0 ? `S${-nivel}` : `${nivel}`;
   const recintos: Recinto[] = poligonos
     .map((pol) => ({ pol, ...rotular(pol, textos, unicos) }))
-    .sort((a, b) => Math.min(...a.pol.map((p) => p.y)) - Math.min(...b.pol.map((p) => p.y)) || Math.min(...a.pol.map((p) => p.x)) - Math.min(...b.pol.map((p) => p.x)))
+    .sort((a, b) => minimo(a.pol.map((p) => p.y)) - minimo(b.pol.map((p) => p.y)) || minimo(a.pol.map((p) => p.x)) - minimo(b.pol.map((p) => p.x)))
     .map(({ pol, nombre, codigo }, i) => {
       let c = codigo && !usados.has(codigo) ? codigo : `R-${prefijo}${String(i + 1).padStart(2, "0")}`;
       while (usados.has(c)) c += "b";
