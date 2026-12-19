@@ -8,9 +8,9 @@ import { normalizarUrl } from "./formulario.ts";
 
 // Modo de ejemplo: no hay agente, así que solo se recuerda la elección en memoria. Ninguna llave se guarda.
 const DEFECTO_EJEMPLO: ConfigIA = {
-  proveedor: "ollama",
-  url: "http://localhost:11434",
-  modelo: "qwen3-vl:8b",
+  proveedor: "openai",
+  url: "https://api.openai.com/v1",
+  modelo: "gpt-4.1-mini",
   tiene_llave: false,
   origen: "env",
   actualizado_por: null,

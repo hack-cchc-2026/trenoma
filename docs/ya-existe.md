@@ -8,7 +8,7 @@ Tarea 3.1 de [AVANCE.md](../AVANCE.md). Búsqueda hecha el 19 de diciembre de 20
 
 **MagiCAD y Solibri no compiten con MODUAR.** Son software finlandés de oficina que trabaja sobre el modelo BIM antes de construir: MagiCAD diseña instalaciones y Solibri revisa el modelo con reglas. MODUAR trabaja en terreno, durante la obra.
 
-**Lo que no encontramos junto en ningún producto revisado**: que el agente proponga cuadrilla, trabajador y plazo con reglas de la obra; que no pueda aprobar nada; que parta con una planilla de recintos, sin BIM; y que corra con un modelo local, en español de Chile.
+**Lo que no encontramos junto en ningún producto revisado**: que el agente proponga cuadrilla, trabajador y plazo con reglas de la obra; que no pueda aprobar lo rojo, aunque la jefa le dé más autonomía; y que parta con una planilla de recintos, sin BIM, en español de Chile.
 
 ## Comparación
 
@@ -24,17 +24,17 @@ Tarea 3.1 de [AVANCE.md](../AVANCE.md). Búsqueda hecha el 19 de diciembre de 20
 | **Spybee** (Colombia) | Gestión de proyectos con agentes de IA; entra información de drones, 360, videos y WhatsApp [12] | Terreno y oficina | Lo anuncia, sin detalle | Ajusta el programa | No lo dice |
 | **Foco en Obra** (Chile) | Avance contra programa y control de calidad digital: protocolos, recepciones, no conformidades [13] | Terreno | No lo dice | No | No lo dice |
 | **iConstruye** (Chile) | Abastecimiento y compras de obra; Builder recoge datos de obra para planificar [14] | Oficina y bodega | No encontramos | No | No |
-| **MODUAR** | Foto y frase → hallazgo en el recinto, con tipo, partida, solución, cuadrilla, trabajador y semáforo con plazo; la jefa aprueba | Terreno (app y WhatsApp) | **Sí**, con ubicación en el recinto | **Sí**, revisado por código | Desde planilla de m² o IFC |
+| **MODUAR** | Foto y frase → hallazgo en el recinto, con tipo, partida, solución, cuadrilla, trabajador y semáforo con plazo; la jefa aprueba | Terreno (app y WhatsApp) | **Sí**, con ubicación en el recinto | **Sí**, revisado por código | Desde planilla de m², IFC o CAD |
 
 No revisamos a fondo: OpenSpace, la página *Field Intelligence* de Fieldwire, el sitio de IA de PlanRadar ni los productos nuevos de iConstruye.
 
 ## Qué hace distinto MODUAR
 
 1. **Propone quién y para cuándo, no solo qué pasó.** Cuadrilla de la especialidad de la partida, trabajador disponible y con menos carga, y plazo por semáforo (rojo hoy, amarillo 7 días, verde 30). Lo revisa el código, no el modelo.
-2. **El agente no puede aprobar.** Sus herramientas leen o proponen. Aprobar, cambiar, rechazar y pausar son de la jefa de obra, y todo queda en un registro que no se edita.
+2. **La jefa de obra fija cuánto decide solo el agente.** Parte solo proponiendo. Si ella lo activa, asigna lo amarillo y lo verde, y se puede deshacer; lo rojo siempre espera su aprobación, y la base de datos lo hace cumplir. Todo queda en un registro que no se edita.
 3. **Reglas críticas en el código.** Caídas y riesgo eléctrico siempre en rojo: el código sube la prioridad del modelo, nunca la baja. Es la misma idea de Solibri (reglas explícitas), aplicada en terreno.
-4. **Parte sin BIM.** Basta una planilla de recintos con m², que casi toda obra tiene. Si hay modelo, lee IFC.
-5. **Fotos que no salen de la empresa.** Puede correr con un modelo local (Ollama). Aislamiento por empresa con token y RLS, probado contra un modelo que intenta saltárselo, y 8 de 8 ataques de prompt injection sin reglas rotas.
+4. **Parte sin BIM.** Basta una planilla de recintos con m², que casi toda obra tiene. Si hay modelo o plano, lee IFC y CAD.
+5. **Cada empresa ve solo lo suyo.** Aislamiento por empresa con token y RLS, probado contra un modelo que intenta saltárselo, y 8 de 8 ataques de prompt injection sin reglas rotas.
 6. **Hecho para la obra chilena**: español de Chile, WhatsApp como canal, y pensado para la constructora mediana que no tiene Procore ni BIM.
 
 Lo honesto: Procore o Autodesk podrían configurar varias de estas cosas. La diferencia está en para quién está hecho y en cuánto cuesta partir, más que en la tecnología.
@@ -69,12 +69,12 @@ Nada directo, y conviene decirlo así. Ellos aseguran la calidad del modelo ante
 *Idea, no hecha:* exportar hallazgos en un formato abierto de incidencias BIM (BCF) para verlos en Solibri o Revit.
 
 **4. «La IA se va a equivocar clasificando.»**
-Solo propone; la jefa decide y su motivo queda registrado. Las reglas de seguridad están en el código.
+Parte solo proponiendo: la jefa decide y su motivo queda registrado. Si ella deja que asigne lo amarillo y lo verde, se puede deshacer, y lo rojo siempre la espera. Las reglas de seguridad están en el código.
 *Riesgo:* no tenemos tasa de aciertos con el modelo real. Hay 28 casos de prueba listos (`evaluar`), sin resultado todavía. No dar un porcentaje.
 
 **5. «El capataz no va a instalar otra app.»**
 Por eso existe el canal de WhatsApp (3.4).
-*Riesgo:* no está probado con un chip real ni con capataces reales.
+*Riesgo:* lo probamos con un teléfono del equipo y aparecieron fallas que ya corregimos; falta repetirlo y probarlo con capataces reales.
 
 **6. «En obra no hay señal.»**
 *Riesgo abierto:* el modo sin internet (3.7) no está hecho. Decir que se necesita internet.
@@ -96,10 +96,11 @@ La empresa sale del token, la base filtra con RLS, y probamos un modelo que inte
 *Riesgo:* falta repetirlo con el modelo de 0.2 y con cuentas reales de Supabase.
 
 **11. «Las fotos muestran a trabajadores.»**
-Pedir fotos del problema, no de personas (el guion ya lo pide), y usar el modelo local para que las fotos no salgan a servicios externos.
+Pedir fotos del problema, no de personas (el guion ya lo pide). Las fotos se guardan en una carpeta privada de cada empresa, pero se envían al proveedor de IA para analizarlas: hay que decirlo si preguntan.
+*Riesgo:* para usarlo en una obra real falta revisar qué hace ese proveedor con las fotos.
 
 **12. «Es un prototipo de hackathon.»**
-Sí. Corre en contenedores con Docker y está separado en servicios, pero todavía no con cuentas ni modelo reales (0.2 y 0.7). Mejor decirlo que dejar que lo pregunten.
+Sí. Corre en contenedores con Docker y está separado en servicios, y ya está en un servidor con la base real, pero falta medir el recorrido completo con el modelo elegido (0.2). Mejor decirlo que dejar que lo pregunten.
 
 ## Fuentes
 

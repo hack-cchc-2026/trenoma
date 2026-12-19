@@ -4,11 +4,10 @@ import { FechaHora, PersonaRef } from "./comun.ts";
 /**
  * De dónde saca el agente su modelo de IA.
  * - gateway: Vercel AI Gateway, con `proveedor/modelo` (por ejemplo `openai/gpt-4.1-mini`).
- * - ollama: Ollama en un PC de la red, sin llave.
  * - openai: cualquier servicio que habla la API de chat de OpenAI (`/v1/chat/completions`):
- *   OpenAI, Groq, OpenRouter, DeepSeek, LM Studio, vLLM… con su URL base y su llave.
+ *   OpenAI, Gemini, Groq, OpenRouter, DeepSeek… con su URL base y su llave.
  */
-export const ProveedorIA = z.enum(["gateway", "ollama", "openai"]);
+export const ProveedorIA = z.enum(["gateway", "openai"]);
 export type ProveedorIA = z.infer<typeof ProveedorIA>;
 
 /** URL base http o https, sin espacios. */

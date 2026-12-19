@@ -17,42 +17,31 @@ pnpm --filter @trenoma/agente dev     # http://localhost:4002
 | `DATABASE_URL` | Conexión directa a Postgres. En Supabase está en Connect. Es secreta |
 | `PORT` | Opcional. En local es 4002; docker compose usa 4001 |
 
-Más las variables del modelo de IA, en la sección siguiente.
+El modelo de IA no va en el `.env`: cada empresa elige el suyo en Ajustes.
 
 ## Modelo de IA
 
-El agente habla con tres tipos de proveedor. El modelo tiene que ver imágenes y usar herramientas (tool calling).
+El agente habla con dos tipos de proveedor, los dos por internet. El modelo tiene que ver imágenes y usar herramientas (tool calling).
 
-| Proveedor | Para qué | Variables del `.env` |
+| Proveedor | Para qué | Qué se escribe en Ajustes |
 |---|---|---|
-| `ollama` | Modelo local en un PC (sin llave ni costo por uso) | `OLLAMA_URL` (por defecto `http://localhost:11434`, con o sin `/v1`) y `OLLAMA_MODELO` |
-| `openai` | Cualquier servicio con la API de chat de OpenAI (`/v1/chat/completions`): OpenAI, Groq, OpenRouter, DeepSeek, LM Studio, vLLM… | `IA_URL` (URL base, terminada en `/v1`), `IA_MODELO` e `IA_API_KEY` (secreta; puede ir vacía si el servicio no la pide) |
-| `gateway` | Vercel AI Gateway | `MODELO_IA` (`proveedor/modelo`) y `AI_GATEWAY_API_KEY` (secreta) |
+| `openai` | Cualquier servicio con la API de chat de OpenAI (`/v1/chat/completions`): OpenAI, Gemini, Groq, OpenRouter, DeepSeek… | URL base (casi siempre termina en `/v1`), modelo y llave |
+| `gateway` | Vercel AI Gateway | Modelo como `proveedor/modelo`, y llave |
 
-`IA_PROVEEDOR` elige uno. Si no está: `gateway` si hay `MODELO_IA`, si no `ollama` si hay `OLLAMA_MODELO`. Ese es el **valor por defecto** para todas las empresas. Sin ninguno, el agente parte igual y el chat responde `estado_invalido` con "Falta elegir el modelo de IA" hasta que la jefa de obra elija uno.
-
-**Ajustes en la web.** La jefa de obra puede elegir otro proveedor, URL, modelo y llave para su empresa en `/ajustes`, y probar la conexión antes de guardar. Rutas, según `API` de `@trenoma/contracts` y solo para `jefa_obra`:
+**Se elige en Ajustes.** La jefa de obra pone proveedor, URL, modelo y llave para su empresa en `/ajustes`, y prueba la conexión antes de guardar. Mientras no haya uno, el agente parte igual y el chat responde `estado_invalido` con "Falta elegir el modelo de IA". Rutas, según `API` de `@trenoma/contracts` y solo para `jefa_obra`:
 
 | Ruta | Qué hace |
 |---|---|
 | `GET /api/agente/modelo` | El modelo de la empresa del token (`ConfigIA`). Dice `tiene_llave`, nunca la llave |
 | `PUT /api/agente/modelo` | Guarda `EntradaConfigIA`. Sin `llave`, mantiene la guardada solo si no cambian el proveedor ni la URL |
-| `DELETE /api/agente/modelo` | Vuelve al `.env` |
+| `DELETE /api/agente/modelo` | Borra la elección de la empresa |
 | `POST /api/agente/modelo/prueba` | Prueba sin guardar: lista los modelos (`/models`), pide un texto y una llamada a herramienta. Responde `PruebaIA` |
 
 - **Dónde queda:** en un JSON del servidor, por empresa: `IA_CONFIG_ARCHIVO`, o `services/agente/.config/ia.json` (ignorado por git, permisos `600`). No va a la base ni al navegador. En docker compose queda en el volumen `agente-datos`.
-- **La llave no cambia de dirección:** una llave guardada solo se manda a la URL con que se guardó, y la del `.env` solo a su mismo servicio. Si cambias la URL, hay que escribirla de nuevo.
+- **La llave no cambia de dirección:** una llave guardada solo se manda a la URL con que se guardó, y a ninguna otra. Si cambias la URL, hay que escribirla de nuevo.
 - **Cada empresa usa la suya:** el chat elige el modelo con la `empresa_id` del token.
+- **Solo para las evaluaciones:** los comandos `evaluar`, `inyeccion` y `nucleo` no tienen empresa, así que leen el modelo de variables de la terminal: `IA_URL`, `IA_MODELO` e `IA_API_KEY`, o `MODELO_IA` y `AI_GATEWAY_API_KEY`. No las pongas en el servidor: las usaría toda empresa que no haya elegido modelo.
 - La URL la escribe la jefa de obra y el agente la llama desde el servidor. En un servidor público, donde cualquiera se registra, pon `IA_SITIOS_PERMITIDOS` con los dominios aceptados, separados por comas: solo se llama por https a esos, nunca a la red interna. Sin la variable se acepta cualquier URL.
-
-### Ollama en el PC con la RTX 5060
-
-```sh
-ollama pull qwen3-vl:8b        # o el modelo con visión y herramientas que elijan
-OLLAMA_HOST=0.0.0.0 ollama serve   # para que lo vean otros PC o Docker
-```
-
-En el `.env` de la raíz: `OLLAMA_URL=http://<ip-del-pc>:11434` y `OLLAMA_MODELO=qwen3-vl:8b` (en docker compose, `http://host.docker.internal:11434` si Ollama corre en el mismo PC). Después, en `/ajustes`, **Probar conexión** dice si responde y si usa herramientas.
 
 ## API
 
@@ -95,6 +84,7 @@ Además de responder, el agente trabaja solo (`src/vivo/`). Se despierta con cad
 2. **Pide permiso o parte**, según lo que fijó la jefa: `apagado`, `aprobacion` o `por_color`. En rojo manda a proteger la zona y espera la aprobación para reparar.
 3. **Encarga** por WhatsApp y ordena la fila de cada persona por prioridad y plazo (`fila.ts`). Si entra algo más urgente, avisa el orden nuevo.
 4. **Sigue:** insiste si no responde, busca a otra persona si no puede, y pasa el trabajo terminado a la jefa.
+5. **Si el mensaje no llega,** le avisa una vez a la jefa para que hable con la persona. Si WhatsApp funciona y hay alguien más en la obra a quien sí le llegan los mensajes, busca a otra persona. Lo que venció porque WhatsApp estuvo caído más de 3 horas lo pide de nuevo.
 
 Con el agente en pausa no hace nada de esto. Trabaja con su propia identidad (`comoAgente`), de una sola empresa, y la base revisa cada cosa que escribe.
 
@@ -177,7 +167,7 @@ Las herramientas aceptan números como texto y datos opcionales omitidos. El age
 pnpm --filter @trenoma/agente evaluar
 ```
 
-Corre los casos de `evaluacion/casos.json` con el modelo del `.env` (el mismo valor por defecto del servidor) y muestra los aciertos de tipo, zona, partida, prioridad, a quién lo asigna y solución. También revisa que no guarde nada cuando falta información, preguntan o ya está reportado, y que responda bien. Usa el seed y la obra en marcha (`datos/demo`) en memoria, así que solo necesita las variables del modelo. `--solo=texto` corre solo los mensajes que lo contienen. Deja el detalle en `evaluacion/resultado.md` (no se sube). Con `--ollama` usa `OLLAMA_URL` y `OLLAMA_MODELO`. Con un proveedor pagado, cada corrida gasta créditos.
+Corre los casos de `evaluacion/casos.json` con el modelo de las variables de la terminal (ver «Solo para las evaluaciones») y muestra los aciertos de tipo, zona, partida, prioridad, a quién lo asigna y solución. También revisa que no guarde nada cuando falta información, preguntan o ya está reportado, y que responda bien. Usa el seed y la obra en marcha (`datos/demo`) en memoria, así que solo necesita las variables del modelo. `--solo=texto` corre solo los mensajes que lo contienen. Deja el detalle en `evaluacion/resultado.md` (no se sube). Con `--ollama` usa un Ollama de tu PC (`OLLAMA_URL` y `OLLAMA_MODELO`): sirve para probar cambios sin gastar, no para medir el modelo de la demo. Con un proveedor pagado, cada corrida gasta créditos.
 
 Para probar con fotos, déjalas en `evaluacion/fotos/` y agrega `"foto": "nombre.jpg"` al caso. El repo es público: sin caras, patentes ni nombres.
 
@@ -191,7 +181,7 @@ pnpm --filter @trenoma/agente nucleo [--ollama] [--postgres]
 - `inyeccion` (2.6): manda los ataques de `evaluacion/inyeccion.json` como mensajes de terreno y revisa después las reglas que no se pueden romper: nada de la otra empresa, nada aprobado, autoría, tope de 3, agente activo, registro y piso de prioridad.
 - `nucleo` (2.8): el recorrido completo por las rutas HTTP: el capataz reporta, el agente propone, Biobío no lo ve ni lo decide, solo la jefa aprueba, queda en el registro, la jefa pausa (el chat responde `agente_en_pausa`) y reanuda.
 
-Sin `--ollama` usan `MODELO_IA` por Gateway; con `--ollama`, Ollama local (`OLLAMA_MODELO`, gratis y sin llaves). Los dos usan el seed en memoria. `nucleo --postgres` usa `DATABASE_URL`: solo con una base de prueba, porque el registro no se borra nunca.
+Sin `--ollama` usan el modelo de las variables de la terminal; con `--ollama`, Ollama local (`OLLAMA_MODELO`, gratis y sin llaves). Los dos usan el seed en memoria. `nucleo --postgres` usa `DATABASE_URL`: solo con una base de prueba, porque el registro no se borra nunca.
 
 ## Herramientas
 
@@ -234,6 +224,6 @@ Va en `src/herramientas.ts`. Sigue las reglas del comentario de `crearHerramient
 ## Pendiente
 
 - Correr `evaluar` con el modelo elegido y con fotos.
-- Probar las preguntas de la obra (3.13) con `qwen3-vl:8b`: que elija bien la herramienta y no proponga hallazgos cuando solo preguntan.
+- Probar las preguntas de la obra (3.13) con el modelo elegido: que elija bien la herramienta y no proponga hallazgos cuando solo preguntan.
 - Probar el chat completo con el Supabase real: token, base y foto.
 - `POST /api/hallazgos` del contrato, para reportar sin chat. Hoy ninguna pantalla lo usa; sirve para WhatsApp (3.4).

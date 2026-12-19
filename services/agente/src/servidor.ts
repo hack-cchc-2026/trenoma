@@ -2,7 +2,7 @@ import { serve } from "@hono/node-server";
 import { crearAutorizador } from "@trenoma/login";
 import { crearApp } from "./app.ts";
 import { conectar } from "./base.ts";
-import { configDelEnv, crearServicioIA, urlApi } from "./ia.ts";
+import { configDelEnv, crearServicioIA } from "./ia.ts";
 import { crearEnviar } from "./vivo/enviar.ts";
 import { crearMotor } from "./vivo/motor.ts";
 
@@ -17,7 +17,7 @@ const ia = crearServicioIA();
 const defecto = configDelEnv();
 console.log(
   defecto
-    ? `Modelo por defecto (.env): ${defecto.proveedor} · ${defecto.modelo}${defecto.url ? ` · ${urlApi(defecto)}` : ""}`
+    ? `Modelo por defecto (.env): ${defecto.proveedor} · ${defecto.modelo}${defecto.url ? ` · ${defecto.url}` : ""}`
     : "Sin modelo en el .env: la jefa de obra debe elegirlo en Ajustes. Ver services/agente/README.md",
 );
 

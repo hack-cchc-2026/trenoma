@@ -1,8 +1,8 @@
 # MODUAR en un servidor con Coolify. Mismos servicios que docker-compose.yml, con estas diferencias:
 # - No publica puertos: el dominio y el HTTPS los pone Coolify, apuntando al servicio nginx (puerto 80).
 # - La configuración de nginx va dentro de la imagen.
-# - Las variables se escriben en Coolify, nunca en el repo: SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DATABASE_URL y,
-#   si se quiere un modelo de IA por defecto, las de infra/.env.example. Sin ellas, se elige en Ajustes.
+# - Las variables se escriben en Coolify, nunca en el repo: SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY y
+#   DATABASE_URL. El modelo de IA no va ahí: cada empresa elige el suyo en Ajustes.
 # Coolify entrega todas las variables a todos los servicios: las que no le tocan a cada uno se tapan aquí
 # con "no-aplica". No sirve dejarlas vacías: Coolify rellena las vacías con el valor real.
 
@@ -12,6 +12,8 @@ x-sin-secretos: &sin-secretos
   IA_API_KEY: no-aplica
   AI_GATEWAY_API_KEY: no-aplica
   AGENTE_INTERNO_SECRETO: no-aplica
+  KAPSO_API_KEY: no-aplica
+  KAPSO_WEBHOOK_SECRET: no-aplica
 
 x-salud: &salud
   interval: 15s
@@ -64,6 +66,8 @@ services:
       SUPABASE_URL: ${SUPABASE_URL}
       DATABASE_URL: ${DATABASE_URL}
       SUPABASE_SECRET_KEY: no-aplica
+      KAPSO_API_KEY: no-aplica
+      KAPSO_WEBHOOK_SECRET: no-aplica
       # Agente vivo (3.28): manda y recibe WhatsApp de los trabajadores por el puente, con un secreto que solo conocen
       # los dos. Sin AGENTE_INTERNO_SECRETO en Coolify sigue decidiendo, pero no escribe.
       WHATSAPP_URL: http://whatsapp:4004

@@ -17,7 +17,7 @@ Las guías con el paso a paso siguen valiendo:
 | Parte | Qué prueba | Dónde | Quién (sugerido) |
 |---|---|---|---|
 | A | Pruebas automáticas | El repo, en un PC | Cualquiera |
-| B | El modelo de IA: que acierte y que responda a tiempo | PC con Ollama o llaves | Miguel |
+| B | El modelo de IA: que acierte y que responda a tiempo | Un PC con las llaves del modelo | Miguel |
 | C | El recorrido de la demo en el sitio real | moduar.sktrive.cl, celular y notebook | Los tres |
 | D | Reportar por WhatsApp | Sitio real y un teléfono | Miguel y Eliezer |
 | E | Planos: planilla, IFC, CAD, editor e instalaciones | Sitio real o modo de ejemplo | Eliezer y Basti |

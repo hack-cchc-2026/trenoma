@@ -10,7 +10,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import type { ConfigIA, EntradaConfigIA, PersonaRef, ProveedorIA, PruebaIA } from "@trenoma/contracts";
+import { ProveedorIA, type ConfigIA, type EntradaConfigIA, type PersonaRef, type PruebaIA } from "@trenoma/contracts";
 import { APICallError, createGateway, generateText, tool, type LanguageModel } from "ai";
 import { z } from "zod";
 import { ErrorAgente } from "./errores.ts";
@@ -31,23 +31,16 @@ interface Guardada extends Configuracion {
 
 type Entorno = Record<string, string | undefined>;
 
-export const OLLAMA_URL_DEFECTO = "http://localhost:11434";
-
-/**
- * URL base sin barra final. En Ollama, además, sin `/v1`: se agrega al llamar, así sirve escribir
- * `http://192.168.1.20:11434` o `http://192.168.1.20:11434/v1`.
- */
+/** URL base sin barra final. */
 export function normalizarUrl(proveedor: ProveedorIA, url: string | null | undefined): string | null {
   if (proveedor === "gateway") return null;
-  let limpia = (url ?? "").trim().replace(/\/+$/, "");
-  if (proveedor === "ollama") limpia = limpia.replace(/\/v1$/, "") || OLLAMA_URL_DEFECTO;
-  return limpia;
+  return (url ?? "").trim().replace(/\/+$/, "");
 }
 
 /**
  * Con `IA_SITIOS_PERMITIDOS` (dominios separados por comas) solo se acepta https hacia esos dominios. Hace falta
  * donde cualquiera puede registrarse: la URL la escribe la persona y la llama el servidor, que ve su red interna.
- * Sin la variable se acepta cualquiera, como el Ollama de otro PC.
+ * Sin la variable se acepta cualquiera.
  */
 export function sitioPermitido(c: Pick<Configuracion, "proveedor" | "url">, env: Entorno = process.env): boolean {
   const sitios = (env.IA_SITIOS_PERMITIDOS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
@@ -57,28 +50,24 @@ export function sitioPermitido(c: Pick<Configuracion, "proveedor" | "url">, env:
   return protocol === "https:" && port === "" && sitios.includes(hostname);
 }
 
-/** Dirección de la API de chat de OpenAI para ese proveedor. */
-export const urlApi = (c: Pick<Configuracion, "proveedor" | "url">) => (c.proveedor === "ollama" ? `${c.url}/v1` : c.url!);
-
 /**
  * Lo que dice el .env. Se elige con `IA_PROVEEDOR`; si no está, gateway cuando hay `MODELO_IA` y
- * Ollama cuando hay `OLLAMA_MODELO`. null si no alcanza para ningún modelo.
+ * openai cuando hay `IA_MODELO`. null si no alcanza para ningún modelo.
  */
 export function configDelEnv(env: Entorno = process.env): Configuracion | null {
   const elegido = env.IA_PROVEEDOR?.trim();
   const proveedor: ProveedorIA | null =
-    elegido === "gateway" || elegido === "ollama" || elegido === "openai"
+    elegido === "gateway" || elegido === "openai"
       ? elegido
       : env.MODELO_IA
         ? "gateway"
-        : env.OLLAMA_MODELO
-          ? "ollama"
+        : env.IA_MODELO
+          ? "openai"
           : null;
   if (!proveedor) return null;
   const valor = (nombre: string) => env[nombre]?.trim() || null;
   const [url, modelo, llave] = {
     gateway: [null, valor("MODELO_IA"), valor("AI_GATEWAY_API_KEY")],
-    ollama: [valor("OLLAMA_URL") ?? OLLAMA_URL_DEFECTO, valor("OLLAMA_MODELO"), null],
     openai: [valor("IA_URL"), valor("IA_MODELO"), valor("IA_API_KEY")],
   }[proveedor];
   if (!modelo || (proveedor === "openai" && !url)) return null;
@@ -100,7 +89,7 @@ function llaveEfectiva(c: Configuracion, env: Configuracion | null): string | nu
 /** El modelo del AI SDK para una configuración. */
 export function crearModelo(c: Configuracion): LanguageModel {
   if (c.proveedor === "gateway") return c.llave ? createGateway({ apiKey: c.llave })(c.modelo) : c.modelo;
-  return createOpenAICompatible({ name: c.proveedor, baseURL: urlApi(c), ...(c.llave ? { apiKey: c.llave } : {}) })(c.modelo);
+  return createOpenAICompatible({ name: c.proveedor, baseURL: c.url!, ...(c.llave ? { apiKey: c.llave } : {}) })(c.modelo);
 }
 
 /** Mensaje de error sin la llave, corto y en español. */
@@ -109,21 +98,21 @@ function explicar(e: unknown, c: Configuracion): string {
   const donde = c.proveedor === "gateway" ? "Vercel AI Gateway" : c.url;
   if (APICallError.isInstance(e)) {
     if (e.statusCode === 401 || e.statusCode === 403) return `${donde} rechazó la llave (${e.statusCode}). Revisa que esté bien copiada.`;
-    if (e.statusCode === 404) return `${donde} no encontró el modelo "${c.modelo}" (404). Revisa el nombre${c.proveedor === "ollama" ? ` o descárgalo con: ollama pull ${c.modelo}` : ""}.`;
+    if (e.statusCode === 404) return `${donde} no encontró el modelo "${c.modelo}" (404). Revisa el nombre.`;
     if (e.statusCode) return `${donde} respondió ${e.statusCode}: ${tapar(e.message)}`;
   }
   const texto = e instanceof Error ? `${e.message} ${e.cause instanceof Error ? e.cause.message : ""}` : String(e);
   if (/ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|fetch failed|Cannot connect/i.test(texto)) {
-    return `No se pudo conectar con ${donde}. Revisa que el servicio esté prendido y que la URL sea la correcta${c.proveedor === "ollama" ? " (si está en otro PC, Ollama debe escuchar en 0.0.0.0)" : ""}.`;
+    return `No se pudo conectar con ${donde}. Revisa que el servicio esté prendido y que la URL sea la correcta.`;
   }
-  if (/abort|timeout/i.test(texto)) return `${donde} no respondió a tiempo. Si es Ollama, la primera vez carga el modelo: prueba de nuevo.`;
+  if (/abort|timeout/i.test(texto)) return `${donde} no respondió a tiempo. Prueba de nuevo.`;
   return tapar(texto) || "La prueba falló sin decir por qué.";
 }
 
 /** Modelos que lista el servicio en `/models`. Vacío si no responde o no lo implementa. */
 async function listarModelos(c: Configuracion): Promise<string[]> {
   if (c.proveedor === "gateway") return [];
-  const res = await fetch(`${urlApi(c)}/models`, {
+  const res = await fetch(`${c.url}/models`, {
     headers: c.llave ? { Authorization: `Bearer ${c.llave}` } : {},
     signal: AbortSignal.timeout(8_000),
   });
@@ -204,7 +193,8 @@ export function crearServicioIA(opciones: OpcionesServicioIA = {}) {
   let datos: Promise<Record<string, Guardada>> | null = null;
   const leer = () =>
     (datos ??= readFile(archivo, "utf8").then(
-      (t) => JSON.parse(t) as Record<string, Guardada>,
+      // Lo guardado con un proveedor que ya no existe se ignora: esa empresa vuelve al valor por defecto.
+      (t) => Object.fromEntries(Object.entries(JSON.parse(t) as Record<string, Guardada>).filter(([, g]) => ProveedorIA.safeParse(g.proveedor).success)),
       (e: NodeJS.ErrnoException): Record<string, Guardada> => {
         if (e.code === "ENOENT") return {};
         throw e;
@@ -243,7 +233,7 @@ export function crearServicioIA(opciones: OpcionesServicioIA = {}) {
       const { proveedor, url, modelo, llave } = defecto;
       return { proveedor, url, modelo, tiene_llave: llave !== null, origen: "env", actualizado_por: null, actualizado_en: null };
     }
-    return { proveedor: "ollama", url: OLLAMA_URL_DEFECTO, modelo: "", tiene_llave: false, origen: "sin_configurar", actualizado_por: null, actualizado_en: null };
+    return { proveedor: "openai", url: "https://api.openai.com/v1", modelo: "", tiene_llave: false, origen: "sin_configurar", actualizado_por: null, actualizado_en: null };
   };
 
   /** La configuración que pide la entrada, resolviendo qué llave queda. */

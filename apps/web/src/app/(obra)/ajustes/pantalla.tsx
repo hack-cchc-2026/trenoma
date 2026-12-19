@@ -44,7 +44,7 @@ export function PantallaAjustes({ config: inicial, aviso, error }: AjustesIA) {
 
   const meta = PROVEEDORES[form.proveedor];
   const guardada = mantieneLlave(form, config);
-  const cambioServicio = config.tiene_llave && !guardada && !form.llave.trim() && !form.borrarLlave && meta.conLlave;
+  const cambioServicio = config.tiene_llave && !guardada && !form.llave.trim() && !form.borrarLlave;
 
   const cambiar = (cambios: Partial<Formulario>) => {
     setForm({ ...form, ...cambios });
@@ -117,7 +117,7 @@ export function PantallaAjustes({ config: inicial, aviso, error }: AjustesIA) {
       >
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-semibold">Proveedor</legend>
-          <div className="grid gap-2 md:grid-cols-3">
+          <div className="grid gap-2 md:grid-cols-2">
             {ORDEN_PROVEEDORES.map((p: ProveedorIA) => {
               const activo = p === form.proveedor;
               return (
@@ -152,11 +152,7 @@ export function PantallaAjustes({ config: inicial, aviso, error }: AjustesIA) {
         {form.proveedor !== "gateway" && (
           <Field
             label="URL base"
-            ayuda={
-              form.proveedor === "ollama"
-                ? "Del PC donde corre Ollama, con el puerto 11434. Si está en otro PC, Ollama debe escuchar en 0.0.0.0."
-                : "La que entrega el proveedor. Por ejemplo https://api.groq.com/openai/v1 o, para Gemini, https://generativelanguage.googleapis.com/v1beta/openai"
-            }
+            ayuda="La que entrega el proveedor. Por ejemplo https://api.groq.com/openai/v1 o, para Gemini, https://generativelanguage.googleapis.com/v1beta/openai"
           >
             {(props) => (
               <Input
@@ -179,11 +175,7 @@ export function PantallaAjustes({ config: inicial, aviso, error }: AjustesIA) {
         <Field
           label="Modelo"
           ayuda={
-            form.proveedor === "ollama"
-              ? "Debe ver fotos y usar herramientas. Descárgalo antes en ese PC con: ollama pull <modelo>"
-              : form.proveedor === "gateway"
-                ? "Como proveedor/modelo. Debe ver fotos y usar herramientas."
-                : "Debe ver fotos y usar herramientas (tool calling)."
+            form.proveedor === "gateway" ? "Como proveedor/modelo. Debe ver fotos y usar herramientas." : "Debe ver fotos y usar herramientas (tool calling)."
           }
         >
           {(props) => (
@@ -211,31 +203,29 @@ export function PantallaAjustes({ config: inicial, aviso, error }: AjustesIA) {
           )}
         </Field>
 
-        {meta.conLlave && (
-          <Field
-            label="Llave (API key)"
-            ayuda={
-              cambioServicio
-                ? "Cambiaste el servicio: escribe la llave de nuevo. La guardada no se manda a otra dirección."
-                : "Queda guardada en el servidor del agente y no se vuelve a mostrar."
-            }
-          >
-            {(props) => (
-              <Input
-                {...props}
-                type="password"
-                autoComplete="off"
-                spellCheck={false}
-                value={form.llave}
-                onChange={(e) => cambiar({ llave: e.target.value, borrarLlave: false })}
-                placeholder={guardada ? "Guardada. Déjala en blanco para mantenerla" : form.proveedor === "openai" ? "sk-…" : ""}
-                disabled={ocupado || form.borrarLlave}
-              />
-            )}
-          </Field>
-        )}
+        <Field
+          label="Llave (API key)"
+          ayuda={
+            cambioServicio
+              ? "Cambiaste el servicio: escribe la llave de nuevo. La guardada no se manda a otra dirección."
+              : "Queda guardada en el servidor del agente y no se vuelve a mostrar."
+          }
+        >
+          {(props) => (
+            <Input
+              {...props}
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={form.llave}
+              onChange={(e) => cambiar({ llave: e.target.value, borrarLlave: false })}
+              placeholder={guardada ? "Guardada. Déjala en blanco para mantenerla" : form.proveedor === "openai" ? "sk-…" : ""}
+              disabled={ocupado || form.borrarLlave}
+            />
+          )}
+        </Field>
 
-        {meta.conLlave && config.origen === "pantalla" && config.tiene_llave && form.proveedor === config.proveedor && (
+        {config.origen === "pantalla" && config.tiene_llave && form.proveedor === config.proveedor && (
           <label className="flex min-h-11 cursor-pointer items-center gap-3">
             <input
               type="checkbox"
@@ -249,7 +239,7 @@ export function PantallaAjustes({ config: inicial, aviso, error }: AjustesIA) {
         )}
 
         <div role="status" className="empty:hidden">
-          {accion === "probar" && <p className="text-muted-foreground">Probando… si es Ollama, la primera vez puede tardar un minuto mientras carga el modelo.</p>}
+          {accion === "probar" && <p className="text-muted-foreground">Probando… puede tardar un minuto.</p>}
           {prueba && (
             <div className={cn("rounded-md border px-3 py-2.5", prueba.ok ? "border-primary bg-primary-soft text-primary-ink" : "border-destructive text-destructive")}>
               <p>{prueba.mensaje}</p>

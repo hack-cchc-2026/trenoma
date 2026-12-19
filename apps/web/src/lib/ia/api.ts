@@ -63,6 +63,6 @@ export const enviarConfigIA = (p: PedidoIA, entrada: EntradaConfigIA) =>
 
 export const restaurarConfigIA = (p: PedidoIA) => llamar(API.restaurarConfigIA.ruta, p, ConfigIA, API.restaurarConfigIA.metodo, undefined, 15_000);
 
-/** La prueba puede tardar: Ollama carga el modelo la primera vez. */
+/** La prueba puede tardar: son dos llamadas al modelo. */
 export const probarConfigIA = (p: PedidoIA, entrada: EntradaConfigIA) =>
   llamar(API.probarConfigIA.ruta, p, PruebaIA, API.probarConfigIA.metodo, entrada, 200_000);

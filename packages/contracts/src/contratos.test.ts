@@ -93,8 +93,9 @@ test("token: exige empresa y un rol conocido", () => {
 
 test("configuración de IA: la URL es obligatoria fuera de gateway y no se aceptan campos de más", () => {
   assert.ok(EntradaConfigIA.safeParse({ proveedor: "gateway", modelo: "openai/gpt-4.1-mini" }).success);
-  assert.ok(EntradaConfigIA.safeParse({ proveedor: "ollama", url: "http://192.168.1.20:11434", modelo: "qwen3-vl:8b" }).success);
-  assert.equal(EntradaConfigIA.safeParse({ proveedor: "ollama", modelo: "qwen3-vl:8b" }).success, false);
+  assert.ok(EntradaConfigIA.safeParse({ proveedor: "openai", url: "https://api.groq.com/openai/v1", modelo: "m" }).success);
+  assert.equal(EntradaConfigIA.safeParse({ proveedor: "openai", modelo: "m" }).success, false);
+  assert.equal(EntradaConfigIA.safeParse({ proveedor: "ollama", url: "http://192.168.1.20:11434", modelo: "m" }).success, false, "el modelo local ya no es una opción");
   assert.equal(EntradaConfigIA.safeParse({ proveedor: "openai", url: "file:///etc/passwd", modelo: "x" }).success, false);
   assert.equal(EntradaConfigIA.safeParse({ proveedor: "openai", url: "javascript:alert(1)", modelo: "x" }).success, false);
   assert.equal(EntradaConfigIA.safeParse({ proveedor: "gateway", modelo: "x", empresa_id: "e-2" }).success, false);

@@ -37,10 +37,6 @@ test("el formulario arma la entrada del contrato: sin llave vacía y sin URL en 
   assert.deepEqual(entradaDe({ proveedor: "gateway", url: "https://algo", modelo: "openai/gpt-4.1-mini", llave: "", borrarLlave: false }), {
     entrada: { proveedor: "gateway", modelo: "openai/gpt-4.1-mini" },
   });
-  // Ollama no lleva llave aunque quede escrita de antes.
-  assert.deepEqual(entradaDe({ proveedor: "ollama", url: "http://192.168.1.20:11434", modelo: "qwen3-vl:8b", llave: "x", borrarLlave: false }), {
-    entrada: { proveedor: "ollama", url: "http://192.168.1.20:11434", modelo: "qwen3-vl:8b" },
-  });
   assert.deepEqual(entradaDe({ ...f, modelo: " " }), { error: "Falta el modelo" });
   assert.ok("error" in entradaDe({ ...f, url: "ftp://x" }));
 });
@@ -51,9 +47,9 @@ test("la llave guardada se mantiene solo con el mismo servicio", () => {
   assert.equal(mantieneLlave({ ...f, url: "https://api.groq.com/openai/v1/" }, config), true);
   assert.equal(mantieneLlave({ ...f, url: "https://otro.example/v1" }, config), false);
   assert.equal(mantieneLlave({ ...f, borrarLlave: true }, config), false);
-  const ollama = cambiarProveedor(f, "ollama", config);
-  assert.deepEqual(ollama, { proveedor: "ollama", url: "http://localhost:11434", modelo: "", llave: "", borrarLlave: false });
-  assert.deepEqual(cambiarProveedor(ollama, "openai", config), formularioDe(config), "volver al proveedor guardado recupera sus datos");
+  const gateway = cambiarProveedor(f, "gateway", config);
+  assert.deepEqual(gateway, { proveedor: "gateway", url: "", modelo: "", llave: "", borrarLlave: false });
+  assert.deepEqual(cambiarProveedor(gateway, "openai", config), formularioDe(config), "volver al proveedor guardado recupera sus datos");
 });
 
 test("pide y guarda con el token, sin empresa_id, y la respuesta no trae llave", async () => {

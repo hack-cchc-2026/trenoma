@@ -19,12 +19,13 @@ docker compose -f infra/docker-compose.yml up --build
   Queda en `localhost:54322` (usuario `postgres`, clave `moduar-local`).
   Para cargar de nuevo el esquema: `... --profile local down -v` y volver a levantar.
 - **Para la demo el `.env` tiene que estar completo.** El agente no parte sin `SUPABASE_URL` y
-  `DATABASE_URL`: se reinicia en bucle y nginx devuelve 503 en `/api/chat`. Sin modelo de IA
-  (Ollama, API compatible con OpenAI o Gateway) parte, pero el chat responde "Falta elegir el
-  modelo de IA" hasta que se ponga en el `.env` o en Ajustes. Revisa con
+  `DATABASE_URL`: se reinicia en bucle y nginx devuelve 503 en `/api/chat`. El modelo de IA no va en
+  el `.env`: hasta que la jefa de obra elija uno en Ajustes, el chat responde "Falta elegir el
+  modelo de IA". Revisa con
   `docker compose -f infra/docker-compose.yml logs agente`.
 - Lo que la jefa de obra elige en Ajustes queda en el volumen `agente-datos`
-  (`IA_CONFIG_ARCHIVO=/datos-agente/ia.json`). `down -v` lo borra y vuelve al `.env`.
+  (`IA_CONFIG_ARCHIVO=/datos-agente/ia.json`). `down -v` lo borra y cada empresa tiene que
+  elegirlo de nuevo.
 
 ## En un servidor con Coolify
 
@@ -42,7 +43,7 @@ docker compose -f infra/docker-compose.yml up --build
   quedan en el volumen `whatsapp-datos`. Pasos completos en `services/whatsapp/README.md`.
 - **Encargos por WhatsApp (3.28):** crea `AGENTE_INTERNO_SECRETO` en Coolify con un texto largo al azar (por ejemplo
   `openssl rand -hex 32`). Lo usan solo el agente y el puente para hablarse. Antes de desplegar, aplica `db/migrations/0010_agente_vivo.sql`.
-- `IA_SITIOS_PERMITIDOS` limita a qué servicios de IA puede llamar el agente: OpenAI, Groq, OpenRouter, DeepSeek y Gemini (`generativelanguage.googleapis.com`). Para cambiar la lista, define la variable en Coolify (dominios separados por comas) y vuelve a desplegar. Ollama de un PC no funciona así.
+- `IA_SITIOS_PERMITIDOS` limita a qué servicios de IA puede llamar el agente: OpenAI, Groq, OpenRouter, DeepSeek y Gemini (`generativelanguage.googleapis.com`). Para cambiar la lista, define la variable en Coolify (dominios separados por comas) y vuelve a desplegar.
 
 ## Rutas
 
@@ -87,9 +88,3 @@ Si un servicio todavía no existe o se cae, nginx igual arranca y esa ruta respo
 - `docker/node.Dockerfile.dockerignore`: lo que no entra a la imagen (BuildKit lo usa por ir junto
   al Dockerfile). `.dockerignore` en la raíz es el respaldo para Docker sin BuildKit: así nunca
   entran los `node_modules` del notebook ni el `.env`.
-
-## Ollama (modo sin internet)
-
-El agente llega al Ollama del notebook en `OLLAMA_URL` (por defecto
-`http://host.docker.internal:11434`). Ollama tiene que escuchar fuera de localhost:
-`OLLAMA_HOST=0.0.0.0` en su servicio.

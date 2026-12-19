@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-labelledby="titulo detalle" font-family="Archivo, 'Segoe UI', system-ui, Arial, sans-serif" fill="#16181d">
   <title id="titulo">Arquitectura de MODUAR</title>
-  <desc id="detalle">El capataz y la jefa de obra entran por Nginx a la app web. La web llama al agente y al servicio de plano con el token de la persona. El agente consulta al modelo de IA, usa sus cinco herramientas y guarda la propuesta en Supabase, donde cada empresa ve solo lo suyo. La jefa de obra decide y todo queda en el registro.</desc>
+  <desc id="detalle">El capataz y la jefa de obra entran por Nginx a la app web. La web llama al agente y al servicio de plano con el token de la persona. El agente consulta al modelo de IA, usa sus diez herramientas, nueve de lectura y una para proponer, y guarda la propuesta en Supabase, donde cada empresa ve solo lo suyo. La jefa de obra decide, o deja que el agente asigne lo amarillo y lo verde, y todo queda en el registro.</desc>
   <defs>
     <marker id="flecha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#1d3fbf"/></marker>
   </defs>
@@ -50,12 +50,12 @@
   <text x="880" y="211" font-size="22" font-weight="700" fill="#122a80">Agente</text>
   <text x="880" y="237" font-size="16" fill="#122a80">Hono y AI SDK de Vercel</text>
   <rect x="876" y="254" width="263" height="156" rx="6" fill="#ffffff" stroke="#1d3fbf"/>
-  <text x="890" y="278" font-size="15" font-weight="700">Solo tiene 5 herramientas</text>
+  <text x="890" y="278" font-size="15" font-weight="700">10 herramientas: 9 leen</text>
   <g font-size="15" font-family="'IBM Plex Mono', Consolas, monospace">
     <text x="890" y="303">buscar_recintos</text>
     <text x="890" y="325">buscar_partidas</text>
     <text x="890" y="347">ver_cuadrillas</text>
-    <text x="890" y="369">ver_hallazgos</text>
+    <text x="890" y="369">ver_hallazgos y 5 más</text>
     <text x="890" y="391">proponer_hallazgo</text>
   </g>
   <rect x="876" y="422" width="263" height="112" rx="6" fill="#ffffff" stroke="#1d3fbf"/>
@@ -69,7 +69,7 @@
   <!-- Plano -->
   <rect x="860" y="590" width="295" height="110" rx="8" fill="#ffffff" stroke="#16181d" stroke-width="2"/>
   <text x="880" y="626" font-size="22" font-weight="700">Plano</text>
-  <text x="880" y="654" font-size="16">Convierte la planilla de recintos</text>
+  <text x="880" y="654" font-size="16">Convierte planilla, IFC o CAD</text>
   <text x="880" y="676" font-size="16">en un plano por capas</text>
 
   <!-- Modelo -->
@@ -128,5 +128,6 @@
     <g fill="#ffffff"><text x="280" y="261">1</text><text x="630" y="762">2</text><text x="787" y="296">3</text><text x="1248" y="236">4</text><text x="1248" y="456">5</text><text x="787" y="651">6</text><text x="280" y="611">7</text><text x="787" y="486">8</text></g>
   </g>
 
-  <text x="40" y="858" font-size="20" font-weight="700">El agente propone y la jefa de obra decide: el agente no tiene ninguna herramienta para aprobar.</text>
+  <text x="40" y="858" font-size="20" font-weight="700">El agente propone y la jefa de obra decide. Si ella lo activa, asigna solo lo amarillo y lo verde: nunca un rojo.</text>
+  <text x="40" y="884" font-size="16" fill="#5a5e66">Fuera del diagrama: el puente de WhatsApp, opcional, por donde también se reporta y el agente encarga los trabajos.</text>
 </svg>

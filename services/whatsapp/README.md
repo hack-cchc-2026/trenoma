@@ -53,7 +53,8 @@ y separación por empresa. Solo cambia por dónde entran y salen los mensajes (`
 5. Prueba: desde un teléfono registrado en Ajustes, manda una foto y «filtración en el baño del 204».
    Llega una sola respuesta con el resumen y el hallazgo queda en `Aprobar`.
 
-Si esa empresa tenía un número vinculado con QR, desvincúlalo antes en Ajustes para no tener dos puertas.
+Si esa empresa tenía un número vinculado con QR, desvincúlalo en Ajustes **antes** del paso 3: con Kapso puesto, Ajustes ya no
+deja desvincular y quedarían dos puertas. Las tres variables van juntas: si hay `KAPSO_NUMEROS` y falta otra, el puente no parte.
 La Cloud API solo deja mandar texto libre dentro de 24 horas desde el último mensaje de cada persona.
 Las respuestas a un reporte siempre caen dentro. Los avisos que inicia el agente de fondo (3.28: asignaciones,
 seguimiento) también salen por Kapso, pero a quien no le ha escrito al número en las últimas 24 horas Meta

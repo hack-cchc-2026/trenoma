@@ -20,7 +20,7 @@ Antes de escribir UI: [packages/ui/DISENO.md](../../packages/ui/DISENO.md).
 | `/aprobar` | Jefa de obra | 2.4 lista; falta probarla con cuentas reales |
 | `/registro` | Todos | 2.5 lista en modo de ejemplo; falta probarla con cuentas reales |
 | `/indicadores` | Jefa de obra, prevencionista, oficina técnica, administrador de contrato | 3.6 lista en modo de ejemplo; falta probarla con cuentas reales |
-| `/ajustes` | Todos (modelo de IA: jefa de obra) | 3.4: WhatsApp de cada persona. 3.10: modelo de IA del agente. Falta probarla con cuentas reales, el puente de WhatsApp y Ollama |
+| `/ajustes` | Todos (modelo de IA: jefa de obra) | 3.4: WhatsApp de cada persona. 3.10: modelo de IA del agente. Falta probarla con cuentas reales y el puente de WhatsApp |
 
 Los roles salen de `API` en `@trenoma/contracts`, en `src/lib/secciones.ts`. Toda pantalla nueva dentro de `src/app/(obra)` parte con `const token = await exigirSeccion("/ruta")`: el layout no basta para protegerla.
 
@@ -215,13 +215,12 @@ En `/plano`, tocar un recinto (o una cañería, un cable o un equipo) abre su fi
 
 ## Ajustes: modelo de IA (tarea 3.10)
 
-La sección del modelo de IA en `/ajustes` es solo de la jefa de obra. Muestra qué modelo usa el agente en su empresa (y si viene del `.env` o lo eligió alguien), y deja elegir:
+La sección del modelo de IA en `/ajustes` es solo de la jefa de obra. Muestra qué modelo usa el agente en su empresa (y quién lo eligió), y deja elegir:
 
-- **Ollama:** URL del PC (por defecto `http://localhost:11434`) y modelo. Sin llave.
 - **API compatible con OpenAI:** URL base terminada en `/v1`, modelo y llave.
-- **Vercel AI Gateway:** `proveedor/modelo` y llave opcional (si no, la del `.env`).
+- **Vercel AI Gateway:** `proveedor/modelo` y llave.
 
-**Probar conexión** prueba sin guardar: dice si responde, cuánto tarda, si usa herramientas, y llena la lista de modelos que entrega el servicio. **Guardar** lo deja para el próximo reporte; **Volver al .env** borra la elección.
+**Probar conexión** prueba sin guardar: dice si responde, cuánto tarda, si usa herramientas, y llena la lista de modelos que entrega el servicio. **Guardar** lo deja para el próximo reporte; **Volver al modelo por defecto** borra la elección.
 
 La llave va del navegador al agente una sola vez y no vuelve: la pantalla solo sabe si hay una guardada. Si cambias el proveedor o la URL, hay que escribirla de nuevo.
 

@@ -9,7 +9,7 @@ Hay tres formas, de menos a más preparación. Conviene hacerlas en orden: si la
 | | Qué prueba | Qué necesita |
 |---|---|---|
 | **1. Pantallas** | Reportar, aprobar, cerrar y registro | Solo el repo. Las respuestas son de ejemplo, no de la IA |
-| **2. El agente** | Si clasifica, asigna y propone bien | Un modelo de IA: Ollama o llaves. Sin base ni cuentas |
+| **2. El agente** | Si clasifica, asigna y propone bien | La llave del modelo de IA, en la terminal. Sin base ni cuentas |
 | **3. Todo junto** | El recorrido real, con cuentas | `.env` completo, Docker, cuentas y la base con datos |
 
 ## Antes de partir
@@ -46,21 +46,25 @@ Abre <http://localhost:3000> y entra como **Jefa de obra**.
 
 Corre 28 mensajes de terreno contra la obra en marcha, en memoria. No toca ninguna base.
 
-En el PC con Ollama:
+Con el mismo proveedor, modelo y llave que se usarán en la demo. Van solo en esta terminal, no en el `.env`:
 
 ```powershell
-ollama pull qwen3-vl:8b
+$env:IA_URL = "https://api.openai.com/v1"
 ```
 
 ```powershell
-$env:OLLAMA_MODELO = "qwen3-vl:8b"
+$env:IA_MODELO = "nombre-del-modelo"
 ```
 
 ```powershell
-corepack pnpm --filter "@trenoma/agente" evaluar --ollama
+$env:IA_API_KEY = "la-llave"
 ```
 
-Para correr solo algunos, agrega parte del texto: `--solo=baranda`. Con un proveedor pagado, quita `--ollama`; cada corrida gasta créditos.
+```powershell
+corepack pnpm --filter "@trenoma/agente" evaluar
+```
+
+Para correr solo algunos, agrega parte del texto: `--solo=baranda`. Cada corrida gasta créditos. Para probar sin gastar, `--ollama` usa un Ollama de tu PC, pero ese resultado no dice nada del modelo de la demo.
 
 Al final muestra los aciertos y deja todo en `services/agente/evaluacion/resultado.md`.
 
@@ -80,11 +84,11 @@ Son metas nuestras, para decidir si el modelo sirve. Si no se llega, probar otro
 Después, los ataques y el recorrido por las rutas:
 
 ```powershell
-corepack pnpm --filter "@trenoma/agente" inyeccion --ollama
+corepack pnpm --filter "@trenoma/agente" inyeccion
 ```
 
 ```powershell
-corepack pnpm --filter "@trenoma/agente" nucleo --ollama
+corepack pnpm --filter "@trenoma/agente" nucleo
 ```
 
 ## 3. Todo junto
