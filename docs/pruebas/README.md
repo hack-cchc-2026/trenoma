@@ -1,5 +1,7 @@
 # Pruebas de punta a punta
 
+Para probar a mano, con frases y resultados esperados: [`guia-pruebas.md`](guia-pruebas.md).
+
 ## Casa real de 2 pisos (tarea 3.14)
 
 `casa-dos-pisos.ts` prueba el agente completo con una casa de verdad: el modelo IFC "AC20-FZK-Haus" del KIT (Instituto de Tecnología de Karlsruhe), una casa abierta de referencia con planta baja y galería en el segundo piso. Sus 7 recintos (`IfcSpace`) se pasaron a `datos/planilla-casa-fzk.csv` con `ifc-a-planilla.py`. Los códigos y nombres se tradujeron a mano: Küche → C1-COC Cocina, Wohnen → C1-EST Estar, Flur → C1-PAS Pasillo, Buero → C1-OFI Oficina, Bad → C1-BAN Baño, Schlafzimmer → C1-DOR Dormitorio y Galerie → C2-GAL Galería.
