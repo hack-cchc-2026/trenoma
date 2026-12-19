@@ -66,18 +66,19 @@ export function SelectorFoto({ foto, abierto, deshabilitado, onElegir, onQuitar,
           <div className="min-w-0 flex-1">
             <p className="rotulo text-muted-foreground">Foto lista</p>
             <p className="mt-1 text-base leading-snug">Cuenta en una frase qué pasa y dónde, y envía.</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Button variant="ghost" size="sm" disabled={deshabilitado} onClick={() => camara.current?.click()}>
-                <RefreshCw aria-hidden /> Sacar otra
-              </Button>
-              <Button variant="ghost" size="sm" disabled={deshabilitado} onClick={() => galeria.current?.click()}>
-                <Images aria-hidden /> Galería
-              </Button>
-              <Button variant="ghost" size="sm" disabled={deshabilitado} onClick={onQuitar}>
-                <X aria-hidden /> Quitar
-              </Button>
-            </div>
           </div>
+        </div>
+        {/* Acciones del capataz con guantes: 56 px de alto y a todo el ancho. */}
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          <Button variant="ghost" size="md" className="h-14 px-2 text-base" disabled={deshabilitado} onClick={() => camara.current?.click()}>
+            <RefreshCw aria-hidden /> Otra foto
+          </Button>
+          <Button variant="ghost" size="md" className="h-14 px-2 text-base" disabled={deshabilitado} onClick={() => galeria.current?.click()}>
+            <Images aria-hidden /> Galería
+          </Button>
+          <Button variant="ghost" size="md" className="h-14 px-2 text-base" disabled={deshabilitado} onClick={onQuitar}>
+            <X aria-hidden /> Quitar
+          </Button>
         </div>
       </div>
     );

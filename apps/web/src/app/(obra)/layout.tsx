@@ -1,11 +1,11 @@
 import { API } from "@trenoma/contracts";
 import { buttonVariants, Encabezado } from "@trenoma/ui";
-import { ChartColumn, Database, FolderKanban, LogOut } from "lucide-react";
-import Link from "next/link";
+import { LogOut } from "lucide-react";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { salir } from "@/app/login/acciones";
 import { BurbujaChat } from "@/components/chat/burbuja-chat";
+import { MenuMas } from "@/components/menu-mas";
 import { Navegacion } from "@/components/navegacion";
 import { obraActual } from "@/lib/obra";
 import { seccionesDe } from "@/lib/secciones";
@@ -23,32 +23,17 @@ export default async function LayoutObra({ children }: { children: ReactNode }) 
       <Encabezado
         {...await nombresDe(token)}
         rol={token.rol}
-        className="print:hidden"
+        // En el celular la marca queda solo con el ícono, para que se lean la obra, la empresa y el rol.
+        className="print:hidden max-sm:gap-2 max-sm:px-3 max-sm:[&>span:first-child>span:last-child]:hidden"
         acciones={
           <>
-          {secciones.some((s) => s.ruta === "/indicadores") && (
-            <Link
-              href="/indicadores"
-              className={buttonVariants({ variant: "ghost", size: "icon", className: "md:hidden" })}
-              aria-label="Indicadores de la obra"
-            >
-              <ChartColumn aria-hidden />
-            </Link>
-          )}
-          <Link
-            href="/db"
-            className={buttonVariants({ variant: "ghost", size: "icon", className: "md:hidden" })}
-            aria-label="DB: archivos y trabajadores"
-          >
-            <Database aria-hidden />
-          </Link>
-          <Link
-            href="/proyectos"
-            className={buttonVariants({ variant: "ghost", size: "icon", className: "md:hidden" })}
-            aria-label="Proyectos y construcciones"
-          >
-            <FolderKanban aria-hidden />
-          </Link>
+          <MenuMas
+            enlaces={[
+              ...(secciones.some((s) => s.ruta === "/indicadores") ? [{ ruta: "/indicadores" as const, etiqueta: "Indicadores" }] : []),
+              { ruta: "/db", etiqueta: "DB · archivos y trabajadores" },
+              { ruta: "/proyectos", etiqueta: "Proyectos" },
+            ]}
+          />
           <form action={salir}>
             <button type="submit" className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="Salir">
               <LogOut aria-hidden />

@@ -328,8 +328,12 @@ export function VisorPlano({
       </PanelFlotante>
 
       {/* Antes de la ficha, para que una ficha alta lo tape en vez de mezclarse con él. */}
-      {!plano.validado && (
-        <p className="rotulo absolute bottom-28 left-3 text-muted-foreground sm:hidden">Propuesta · validar con profesional</p>
+      {(!plano.validado || aviso) && (
+        <div className="absolute right-3 bottom-28 left-3 flex flex-col gap-1 sm:hidden">
+          {/* En el celular el aviso también se ve: el jurado tiene que saber que es un plano de ejemplo. */}
+          {aviso && <div className="self-start rounded-md border border-border bg-card/95 px-2 py-1 text-sm text-foreground">{aviso}</div>}
+          {!plano.validado && <p className="rotulo text-muted-foreground">Propuesta · validar con profesional</p>}
+        </div>
       )}
 
       <div className="absolute top-3 right-3 hidden max-w-56 flex-col items-end gap-1.5 text-right sm:flex">
