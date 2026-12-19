@@ -4,14 +4,29 @@
   "private": true,
   "description": "Generador del plano multicapa desde la planilla de recintos.",
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit && vitest run",
+    "test": "vitest run",
+    "dev": "node --watch --env-file-if-exists=../../.env src/servidor.ts",
+    "start": "node src/servidor.ts",
+    "generar": "node src/cli.ts",
+    "ejemplos": "node scripts/crear-ejemplos.ts",
+    "vista": "node scripts/vista-svg.ts"
   },
   "dependencies": {
-    "@trenoma/contracts": "workspace:*"
+    "@hono/node-server": "^2.1.13",
+    "@trenoma/contracts": "workspace:*",
+    "@trenoma/login": "workspace:*",
+    "hono": "^5.0.3",
+    "xlsx": "^0.18.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   }
 }

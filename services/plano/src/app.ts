@@ -1,0 +1,146 @@
+/**
+ * API HTTP del bloque PLANO (Hono), según `API` de @trenoma/contracts.
+ *
+ *   GET  /salud                     → { ok: true }
+ *   POST /api/plano                 → API.generarPlano: { obra_id, recintos: FilaRecinto[] } → Plano
+ *   GET  /api/plano?obra_id=...     → API.verPlano: el último plano generado de esa obra
+ *   POST /api/plano/planilla        → (extra) multipart con `planilla` (xlsx/xls/ods/csv) y `obra_id`,
+ *                                      opcionales `hoja` y `altura_piso` → { plano, recintos, avisos }
+ *
+ * Todas las rutas /api piden `Authorization: Bearer <token>`. `empresa_id` y `rol` salen solo
+ * del token verificado. Los errores responden `ErrorApi`.
+ */
+import { API, type ErrorApi, type Plano, type Rol, type Token } from "@trenoma/contracts";
+import { ErrorSesion } from "@trenoma/login";
+import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { z } from "zod";
+import { generarPlano } from "./generador.ts";
+import { aFilasContrato, ErrorPlanilla, filasDesdeContrato, leerPlanilla } from "./planilla.ts";
+
+export const LIMITE_BYTES = 5 * 1024 * 1024;
+
+/** Lo que entrega `crearAutorizador` de @trenoma/login. En pruebas se reemplaza. */
+export type Autorizar = (authorization: string | null | undefined, roles: readonly Rol[]) => Promise<Token>;
+
+/**
+ * Dónde se guarda el último plano de cada obra. Por ahora en memoria;
+ * cuando DATOS tenga la tabla, se cambia por una que guarde en Supabase.
+ */
+export interface AlmacenPlanos {
+  guardar(plano: Plano): Promise<void>;
+  buscar(empresa_id: string, obra_id: string): Promise<Plano | null>;
+}
+
+export function almacenEnMemoria(): AlmacenPlanos {
+  const planos = new Map<string, Plano>();
+  const clave = (empresa: string, obra: string) => JSON.stringify([empresa, obra]);
+  return {
+    async guardar(plano) {
+      planos.set(clave(plano.empresa_id, plano.obra_id), plano);
+    },
+    async buscar(empresa_id, obra_id) {
+      return planos.get(clave(empresa_id, obra_id)) ?? null;
+    },
+  };
+}
+
+export interface OpcionesApp {
+  autorizar: Autorizar;
+  almacen?: AlmacenPlanos;
+}
+
+type Codigo = ErrorApi["error"]["codigo"];
+const STATUS: Record<Codigo, 400 | 401 | 403 | 404 | 409 | 500> = {
+  entrada_invalida: 400,
+  sin_sesion: 401,
+  sin_permiso: 403,
+  no_existe: 404,
+  estado_invalido: 409,
+  agente_en_pausa: 409,
+  interno: 500,
+};
+
+function fallar(c: Context, codigo: Codigo, mensaje: string, status: number = STATUS[codigo]) {
+  const cuerpo: ErrorApi = { error: { codigo, mensaje } };
+  return c.json(cuerpo, status as 400);
+}
+
+function mensajeZod(e: z.ZodError): string {
+  return e.issues.map((i) => `${i.path.join(".") || "cuerpo"}: ${i.message}`).join("; ");
+}
+
+function mensajePlanilla(e: ErrorPlanilla): string {
+  return [e.message, ...e.detalles.slice(0, 20)].join(" ");
+}
+
+const EntradaPlanilla = z.strictObject({
+  obra_id: z.string().min(1),
+  hoja: z.string().min(1).optional(),
+  altura_piso: z.coerce.number().positive().max(10).optional(),
+});
+
+export function crearApp({ autorizar, almacen = almacenEnMemoria() }: OpcionesApp) {
+  const app = new Hono();
+
+  app.get("/salud", (c) => c.json({ ok: true, servicio: "plano" }));
+
+  app.use(
+    "/api/*",
+    bodyLimit({ maxSize: LIMITE_BYTES, onError: (c) => fallar(c, "entrada_invalida", "El archivo supera los 5 MB.", 413) }),
+  );
+
+  app.post("/api/plano", async (c) => {
+    const token = await autorizar(c.req.header("authorization"), API.generarPlano.roles);
+    const entrada = API.generarPlano.entrada.safeParse(await c.req.json().catch(() => null));
+    if (!entrada.success) return fallar(c, "entrada_invalida", mensajeZod(entrada.error));
+    // TODO DATOS: comprobar que obra_id sea de token.empresa_id; si no, responder no_existe.
+    const { plano } = generarPlano(filasDesdeContrato(entrada.data.recintos), {
+      empresa_id: token.empresa_id,
+      obra_id: entrada.data.obra_id,
+    });
+    await almacen.guardar(plano);
+    return c.json(plano);
+  });
+
+  app.get("/api/plano", async (c) => {
+    const token = await autorizar(c.req.header("authorization"), API.verPlano.roles);
+    const entrada = API.verPlano.entrada.safeParse(c.req.query());
+    if (!entrada.success) return fallar(c, "entrada_invalida", mensajeZod(entrada.error));
+    const plano = await almacen.buscar(token.empresa_id, entrada.data.obra_id);
+    if (!plano) return fallar(c, "no_existe", "Esta obra todavía no tiene plano. Sube la planilla de recintos.");
+    return c.json(plano);
+  });
+
+  app.post("/api/plano/planilla", async (c) => {
+    const token = await autorizar(c.req.header("authorization"), API.generarPlano.roles);
+    if (!(c.req.header("content-type") ?? "").includes("multipart/form-data")) {
+      return fallar(c, "entrada_invalida", "Envía la planilla como multipart/form-data en el campo planilla.");
+    }
+    const form = await c.req.formData();
+    const archivo = form.get("planilla");
+    if (!archivo || typeof archivo === "string") return fallar(c, "entrada_invalida", 'Falta el archivo en el campo "planilla".');
+    const campos: Record<string, string> = {};
+    for (const [k, v] of form.entries()) if (k !== "planilla" && typeof v === "string" && v.trim()) campos[k] = v.trim().replace(",", ".");
+    const entrada = EntradaPlanilla.safeParse(campos);
+    if (!entrada.success) return fallar(c, "entrada_invalida", mensajeZod(entrada.error));
+
+    const lectura = leerPlanilla(new Uint8Array(await archivo.arrayBuffer()), { hoja: entrada.data.hoja });
+    const { plano, avisos } = generarPlano(lectura.filas, {
+      empresa_id: token.empresa_id,
+      obra_id: entrada.data.obra_id,
+      altura_piso: entrada.data.altura_piso,
+    });
+    await almacen.guardar(plano);
+    return c.json({ plano, recintos: aFilasContrato(lectura.filas), avisos: [...lectura.avisos, ...avisos] });
+  });
+
+  app.onError((e, c) => {
+    if (e instanceof ErrorSesion) return c.json(e.cuerpo, e.status);
+    if (e instanceof ErrorPlanilla) return fallar(c, "entrada_invalida", mensajePlanilla(e));
+    console.error(e);
+    return fallar(c, "interno", "Error interno del servicio de plano.");
+  });
+
+  return app;
+}
