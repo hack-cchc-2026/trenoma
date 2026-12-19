@@ -23,6 +23,43 @@ La jefa de obra lo ve y lo decide en `/aprobar`, como cualquier otro hallazgo.
 > coordine: eso sube el riesgo de bloqueo. Conviene que cada persona le escriba antes "llegué". Para algo más
 > que la demo, lo correcto es la API oficial (WhatsApp Cloud API).
 
+## Kapso: la API oficial, sin riesgo de bloqueo
+
+Para que Meta no bloquee el número, una empresa puede atender por **Kapso** (API oficial de WhatsApp,
+Cloud API) en vez del QR. Todo lo demás es igual: quién escribe, sesión, obra, foto, conversación, avisos
+y separación por empresa. Solo cambia por dónde entran y salen los mensajes (`src/kapso.ts`):
+
+- **Entran** por el webhook `POST /api/whatsapp/kapso` (nginx ya lo pasa al puente). Kapso manda
+  `whatsapp.message.received` (formato v2) firmado con HMAC-SHA256 del cuerpo en `X-Webhook-Signature`:
+  sin firma válida responde 401 y no entra nada. Responde 200 al tiro y el agente piensa aparte (Kapso
+  exige respuesta en menos de 10 s). Las entregas repetidas (`X-Idempotency-Key` o el mismo `wamid`) se
+  atienden una sola vez. Las fotos se bajan de `media_url` con la llave de Kapso.
+- **Salen** por `POST https://api.kapso.ai/meta/whatsapp/v24.0/{phone_number_id}/messages` con `X-API-Key`.
+  Mientras el agente piensa, marca leído el mensaje con «escribiendo…».
+- **Ajustes** muestra el número de Kapso como conectado y no ofrece QR ni desvincular.
+
+### Pasarse a Kapso, paso a paso
+
+1. En <https://app.kapso.ai>, conecta el número de la empresa (WhatsApp → Connect number) y anota su
+   `phone_number_id`. Crea una API key del proyecto.
+2. En el número, agrega un webhook de tipo Kapso: URL `https://moduar.sktrive.cl/api/whatsapp/kapso`,
+   evento `whatsapp.message.received`, sin buffering, y un `secret_key` largo inventado por ti.
+3. En las variables del servidor (Coolify o `.env`, nunca en el repo):
+   - `KAPSO_API_KEY`: la API key.
+   - `KAPSO_WEBHOOK_SECRET`: el mismo `secret_key` del paso 2.
+   - `KAPSO_NUMEROS`: `phone_number_id=empresa_id`, o `phone_number_id=empresa_id/56912345678` para que
+     Ajustes muestre el número. Varias empresas separadas por comas.
+4. Redespliega el puente. En el log sale `Kapso: 1 número(s) por la API oficial`.
+5. Prueba: desde un teléfono registrado en Ajustes, manda una foto y «filtración en el baño del 204».
+   Llega una sola respuesta con el resumen y el hallazgo queda en `Aprobar`.
+
+Si esa empresa tenía un número vinculado con QR, desvincúlalo antes en Ajustes para no tener dos puertas.
+La Cloud API solo deja mandar texto libre dentro de 24 horas desde el último mensaje de cada persona.
+Las respuestas a un reporte siempre caen dentro. Los avisos que inicia el agente de fondo (3.28: asignaciones,
+seguimiento) también salen por Kapso, pero a quien no le ha escrito al número en las últimas 24 horas Meta
+se los rechaza (llega `whatsapp.message.failed`, código 131047). Para eso hace falta una plantilla aprobada
+en Kapso; mientras tanto, conviene que cada trabajador le escriba «hola» al número al empezar la jornada.
+
 ## Un número por empresa
 
 La jefa de obra vincula el número de su empresa en **Ajustes → WhatsApp → Vincular número**: la app muestra el QR

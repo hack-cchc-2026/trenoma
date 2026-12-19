@@ -2,6 +2,7 @@ import { API, EnvioInterno, INTERNO, type ErrorApi, type EstadoWhatsApp, type Nu
 import { ErrorSesion } from "@trenoma/login";
 import { Hono, type Context } from "hono";
 import { SinEspacio, type Conexiones } from "./conexiones.ts";
+import type { Kapso } from "./kapso.ts";
 import type { Contacto } from "./contactos.ts";
 import { traeSecreto } from "./interno.ts";
 import { NumeroOcupado, type Numeros } from "./numeros.ts";
@@ -20,6 +21,8 @@ export interface OpcionesHttp {
   conexiones: Pick<Conexiones, "estado" | "vincular" | "desvincular" | "enviar">;
   /** `AGENTE_INTERNO_SECRETO`. Sin él, el agente de fondo no puede mandar mensajes. */
   secreto?: string;
+  /** Números conectados por Kapso (API oficial). La empresa que tiene uno no usa el QR. */
+  kapso?: Pick<Kapso, "webhook" | "vinculo" | "enviar">;
 }
 
 const STATUS = { entrada_invalida: 400, sin_sesion: 401, sin_permiso: 403, no_existe: 404, estado_invalido: 409, agente_en_pausa: 409, interno: 500 } as const;
@@ -33,8 +36,9 @@ const fallar = (c: Context, codigo: ErrorApi["error"]["codigo"], mensaje: string
  * Y para el número de la empresa, `GET`, `POST` y `DELETE /api/whatsapp/vinculo`, solo para la jefa de obra:
  * la empresa es siempre la del token.
  */
-export function crearHttp({ autorizar, supabase, numeros, fijos, conexiones, secreto }: OpcionesHttp) {
+export function crearHttp({ autorizar, supabase, numeros, fijos, conexiones, secreto, kapso }: OpcionesHttp) {
   const app = new Hono();
+  const vinculoDe = (empresa_id: string) => kapso?.vinculo(empresa_id) ?? conexiones.estado(empresa_id);
   const correosFijos = () => new Map([...fijos.values()].map((c) => [c.correo, c.telefono]));
 
   function vista(u: Pick<UsuarioEmpresa, "id" | "nombre" | "rol" | "email">): NumeroWhatsApp {
@@ -53,7 +57,7 @@ export function crearHttp({ autorizar, supabase, numeros, fijos, conexiones, sec
   async function estado(token: Token, jwt: string): Promise<EstadoWhatsApp> {
     const usuarios = await supabase.usuarios(jwt);
     const yo = usuarios.find((u) => u.id === token.sub) ?? { id: token.sub, nombre: token.nombre, rol: token.rol, email: "" };
-    const { estado: vinculo, numero } = conexiones.estado(token.empresa_id);
+    const { estado: vinculo, numero } = vinculoDe(token.empresa_id);
     return {
       conectado: vinculo === "conectado",
       numero_agente: numero,
@@ -63,6 +67,17 @@ export function crearHttp({ autorizar, supabase, numeros, fijos, conexiones, sec
   }
 
   app.get("/salud", (c) => c.json({ ok: true, servicio: "whatsapp" }));
+
+  // Webhook de Kapso: lo firma Kapso, no lleva sesión. Sin Kapso configurado, la ruta no existe.
+  app.post("/api/whatsapp/kapso", async (c) => {
+    if (!kapso) return fallar(c, "no_existe", "Kapso no está configurado en este servidor");
+    const status = await kapso.webhook(await c.req.text(), {
+      firma: c.req.header("x-webhook-signature"),
+      evento: c.req.header("x-webhook-event"),
+      idempotencia: c.req.header("x-idempotency-key"),
+    });
+    return status === 200 ? c.text("OK") : c.text(status === 401 ? "Firma inválida" : "Cuerpo inválido", status as 400 | 401);
+  });
 
   app.get(API.verWhatsApp.ruta, async (c) => {
     const authorization = c.req.header("authorization");
@@ -116,11 +131,13 @@ export function crearHttp({ autorizar, supabase, numeros, fijos, conexiones, sec
 
   app.get(API.verVinculoWhatsApp.ruta, async (c) => {
     const token = await autorizar(c.req.header("authorization"), API.verVinculoWhatsApp.roles);
-    return c.json(conexiones.estado(token.empresa_id));
+    return c.json(vinculoDe(token.empresa_id));
   });
 
   app.post(API.vincularWhatsApp.ruta, async (c) => {
     const token = await autorizar(c.req.header("authorization"), API.vincularWhatsApp.roles);
+    const oficial = kapso?.vinculo(token.empresa_id);
+    if (oficial) return c.json(oficial);
     try {
       return c.json(conexiones.vincular(token.empresa_id));
     } catch (e) {
@@ -131,6 +148,9 @@ export function crearHttp({ autorizar, supabase, numeros, fijos, conexiones, sec
 
   app.delete(API.desvincularWhatsApp.ruta, async (c) => {
     const token = await autorizar(c.req.header("authorization"), API.desvincularWhatsApp.roles);
+    if (kapso?.vinculo(token.empresa_id)) {
+      return fallar(c, "estado_invalido", "Este número está conectado por Kapso (API oficial). Se cambia en Kapso, no aquí");
+    }
     return c.json(await conexiones.desvincular(token.empresa_id));
   });
 
@@ -145,7 +165,9 @@ export function crearHttp({ autorizar, supabase, numeros, fijos, conexiones, sec
         data.telefono ?? (data.correo && correosFijos().get(data.correo.toLowerCase())) ?? (guardado?.empresa_id === data.empresa_id ? guardado.telefono : undefined);
       if (!telefono) return c.json({ estado: "sin_whatsapp" });
       try {
-        return c.json({ estado: await conexiones.enviar(data.empresa_id, telefono, data.texto) });
+        // Si la empresa atiende por Kapso, el aviso sale por la API oficial.
+        const oficial = await kapso?.enviar(data.empresa_id, telefono, data.texto);
+        return c.json({ estado: oficial ?? (await conexiones.enviar(data.empresa_id, telefono, data.texto)) });
       } catch (e) {
         console.warn(`[whatsapp] no salió un mensaje del agente: ${(e as Error).message}`);
         return c.json({ error: { codigo: "interno", mensaje: "WhatsApp no está conectado ahora" } } satisfies ErrorApi, 503);

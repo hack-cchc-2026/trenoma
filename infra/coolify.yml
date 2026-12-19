@@ -124,6 +124,10 @@ services:
       AGENTE_INTERNO_SECRETO: ${AGENTE_INTERNO_SECRETO}
       # Sesión vinculada de cada empresa y números registrados en Ajustes.
       WHATSAPP_DATOS: /datos-whatsapp
+      # Kapso (API oficial): sin estas tres, todo sigue con el QR. Ver infra/.env.example.
+      KAPSO_API_KEY: ${KAPSO_API_KEY:-}
+      KAPSO_WEBHOOK_SECRET: ${KAPSO_WEBHOOK_SECRET:-}
+      KAPSO_NUMEROS: ${KAPSO_NUMEROS:-}
     volumes:
       - whatsapp-datos:/datos-whatsapp
     healthcheck:

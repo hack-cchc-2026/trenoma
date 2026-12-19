@@ -1,0 +1,232 @@
+/**
+ * Canal de WhatsApp por Kapso (API oficial de WhatsApp, Cloud API). Reemplaza al QR de Baileys para las empresas
+ * que tienen su número conectado en Kapso: Meta no bloquea el número por usar un cliente no oficial.
+ *
+ * - Entra: Kapso llama a `POST /api/whatsapp/kapso` con `whatsapp.message.received` (formato v2), firmado con
+ *   HMAC-SHA256 del cuerpo (`X-Webhook-Signature`). Hay que responder 200 en menos de 10 s: el turno del agente
+ *   corre después, aparte.
+ * - Sale: `POST {KAPSO_URL}/meta/whatsapp/v24.0/{phone_number_id}/messages` con `X-API-Key`.
+ *
+ * Cada `phone_number_id` es de una sola empresa (`KAPSO_NUMEROS`) y tiene su propio puente: un número atiende solo
+ * a su gente, igual que con Baileys. El resto (quién escribe, sesión, obra, foto, conversación) no cambia.
+ */
+import { createHmac, timingSafeEqual } from "node:crypto";
+import type { VinculoWhatsApp } from "@trenoma/contracts";
+import type { Receptor } from "./conexiones.ts";
+import { normalizarTelefono } from "./contactos.ts";
+import { LIMITE_FOTO_BYTES, type Entrante } from "./puente.ts";
+
+export interface NumeroKapso {
+  /** El id del número en Kapso/Meta (`phone_number_id`). */
+  id: string;
+  empresa_id: string;
+  /** Para mostrar en Ajustes: "56912345678". Opcional. */
+  numero: string | null;
+}
+
+/** Lee `KAPSO_NUMEROS`: `phone_number_id=empresa_id` o `phone_number_id=empresa_id/56912345678`, separados por comas. */
+export function leerNumerosKapso(texto: string | undefined): NumeroKapso[] {
+  const lista: NumeroKapso[] = [];
+  for (const parte of (texto ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
+    const [id, resto] = parte.split("=").map((s) => s?.trim());
+    const [empresa_id, numero] = (resto ?? "").split("/").map((s) => s.trim());
+    if (!id || !/^\d+$/.test(id) || !empresa_id) {
+      console.warn(`[kapso] KAPSO_NUMEROS: no entiendo «${parte}». Va como phone_number_id=empresa_id`);
+      continue;
+    }
+    lista.push({ id, empresa_id, numero: numero ? numero.replace(/\D/g, "") || null : null });
+  }
+  return lista;
+}
+
+export interface OpcionesKapso {
+  apiKey: string;
+  /** El `secret_key` del webhook registrado en Kapso. */
+  secreto: string;
+  numeros: NumeroKapso[];
+  /** Crea el puente de una empresa con su forma de responder. */
+  crearReceptor: (empresa_id: string, salida: { enviar: (telefono: string, texto: string) => Promise<void>; escribiendo: (telefono: string, activo: boolean) => Promise<void> }) => Receptor;
+  /** Por defecto https://api.kapso.ai */
+  url?: string;
+  /** Para pruebas: llama a Kapso sin red. */
+  pedir?: (url: string, init: RequestInit) => Promise<Response>;
+  log?: (texto: string) => void;
+}
+
+/** Firma del cuerpo tal como llegó: HMAC-SHA256 en hex, sin prefijo. */
+export function firmaValida(cuerpo: string, firma: string | null | undefined, secreto: string): boolean {
+  if (typeof firma !== "string" || !secreto) return false;
+  const esperada = Buffer.from(createHmac("sha256", secreto).update(cuerpo).digest("hex"), "utf8");
+  const recibida = Buffer.from(firma.trim().replace(/^sha256=/, ""), "utf8");
+  return esperada.length === recibida.length && timingSafeEqual(esperada, recibida);
+}
+
+interface MensajeKapso {
+  id?: string;
+  type?: string;
+  from?: string;
+  text?: { body?: string };
+  image?: { caption?: string };
+  kapso?: {
+    direction?: string;
+    media_url?: string;
+    media_data?: { url?: string; content_type?: string; byte_size?: number };
+    message_type_data?: { caption?: string };
+  };
+}
+interface CargaKapso {
+  message?: MensajeKapso;
+  conversation?: { phone_number?: string };
+  phone_number_id?: string;
+}
+
+const RECORDADOS = 2000;
+
+export function crearKapso(opciones: OpcionesKapso) {
+  const base = (opciones.url ?? "https://api.kapso.ai").replace(/\/$/, "");
+  const pedir = opciones.pedir ?? fetch;
+  const log = opciones.log ?? console.log;
+  const vistos = new Set<string>();
+  /** Último mensaje recibido de cada teléfono, para marcarlo leído y mostrar "escribiendo…". */
+  const ultimos = new Map<string, string>();
+  const enCurso = new Set<Promise<void>>();
+
+  function recordar(clave: string): boolean {
+    if (vistos.has(clave)) return false;
+    vistos.add(clave);
+    if (vistos.size > RECORDADOS) vistos.delete(vistos.values().next().value!);
+    return true;
+  }
+
+  async function llamar(phone_number_id: string, cuerpo: object): Promise<void> {
+    const res = await pedir(`${base}/meta/whatsapp/v24.0/${phone_number_id}/messages`, {
+      method: "POST",
+      headers: { "X-API-Key": opciones.apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ messaging_product: "whatsapp", ...cuerpo }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) throw new Error(`Kapso respondió ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
+  }
+
+  const puentes = new Map<string, { numero: NumeroKapso; receptor: Receptor }>();
+  for (const numero of opciones.numeros) {
+    const receptor = opciones.crearReceptor(numero.empresa_id, {
+      enviar: (telefono, texto) => llamar(numero.id, { recipient_type: "individual", to: telefono, type: "text", text: { body: texto, preview_url: false } }),
+      // La Cloud API muestra "escribiendo…" al marcar leído el último mensaje; se apaga sola al responder.
+      escribiendo: async (telefono, activo) => {
+        const id = ultimos.get(`${numero.id}:${telefono}`);
+        if (!activo || !id) return;
+        await llamar(numero.id, { status: "read", message_id: id, typing_indicator: { type: "text" } }).catch((e) => log(`[kapso] sin "escribiendo": ${(e as Error).message}`));
+      },
+    });
+    puentes.set(numero.id, { numero, receptor });
+  }
+
+  async function bajarFoto(url: string, tipo: string | undefined, tamano: number | undefined): Promise<Entrante["foto"] | "pesada"> {
+    if (tamano && tamano > LIMITE_FOTO_BYTES) return "pesada";
+    const res = await pedir(url, { headers: { "X-API-Key": opciones.apiKey }, signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) throw new Error(`no se pudo bajar la foto (${res.status})`);
+    const datos = Buffer.from(await res.arrayBuffer());
+    const tipoReal = (tipo ?? res.headers.get("content-type") ?? "").split(";")[0]!.trim();
+    const mediaType = tipoReal === "image/png" || tipoReal === "image/webp" ? tipoReal : "image/jpeg";
+    return { mediaType, datos };
+  }
+
+  /** Pasa un mensaje recibido al puente de su empresa. */
+  async function atender(carga: CargaKapso): Promise<void> {
+    const m = carga.message;
+    const phone_number_id = carga.phone_number_id;
+    if (!m || !phone_number_id) return;
+    if (m.kapso?.direction && m.kapso.direction !== "inbound") return;
+    const puente = puentes.get(phone_number_id);
+    if (!puente) {
+      log(`[kapso] mensaje para un número que no está en KAPSO_NUMEROS (${phone_number_id})`);
+      return;
+    }
+    if (m.id && !recordar(`m:${m.id}`)) return;
+    // Sin teléfono (solo id de usuario de WhatsApp) no se puede saber quién es: no pasa al agente.
+    const telefono = normalizarTelefono(m.from ?? carga.conversation?.phone_number ?? "");
+    if (!telefono) {
+      log("[kapso] mensaje sin número de teléfono, se ignora");
+      return;
+    }
+    if (m.id) ultimos.set(`${phone_number_id}:${telefono}`, m.id);
+
+    const entrante: Entrante = { telefono, texto: "", foto: null, otro: null };
+    if (m.type === "text") {
+      entrante.texto = m.text?.body ?? "";
+    } else if (m.type === "image") {
+      entrante.texto = m.kapso?.message_type_data?.caption ?? m.image?.caption ?? "";
+      const url = m.kapso?.media_data?.url ?? m.kapso?.media_url;
+      if (url) {
+        try {
+          const foto = await bajarFoto(url, m.kapso?.media_data?.content_type, m.kapso?.media_data?.byte_size);
+          // Una foto demasiado pesada llega con datos de más y el puente responde que la mande de nuevo.
+          entrante.foto = foto === "pesada" ? { mediaType: "image/jpeg", datos: Buffer.alloc(LIMITE_FOTO_BYTES + 1) } : foto;
+        } catch (e) {
+          log(`[kapso] ${(e as Error).message}`);
+        }
+      }
+      if (!entrante.foto && !entrante.texto) entrante.otro = "imagen";
+    } else {
+      entrante.otro = m.type ?? "desconocido";
+    }
+    await puente.receptor.recibir(entrante);
+  }
+
+  return {
+    /** Ruta del webhook: verifica la firma, responde al tiro y deja el trabajo corriendo aparte. */
+    async webhook(cuerpo: string, cabeceras: { firma?: string | null; evento?: string | null; idempotencia?: string | null }): Promise<number> {
+      if (!firmaValida(cuerpo, cabeceras.firma, opciones.secreto)) return 401;
+      if (cabeceras.idempotencia && !recordar(`i:${cabeceras.idempotencia}`)) return 200;
+      let json: { batch?: boolean; data?: CargaKapso[] } & CargaKapso;
+      try {
+        json = JSON.parse(cuerpo);
+      } catch {
+        return 400;
+      }
+      const evento = cabeceras.evento ?? "whatsapp.message.received";
+      if (evento !== "whatsapp.message.received") return 200;
+      const cargas = json.batch === true && Array.isArray(json.data) ? json.data : [json];
+      const p = (async () => {
+        for (const carga of cargas) await atender(carga).catch((e) => log(`[kapso] falla al atender: ${(e as Error).message}`));
+      })();
+      enCurso.add(p);
+      void p.finally(() => enCurso.delete(p));
+      return 200;
+    },
+
+    /** El número de Kapso de una empresa, para Ajustes. */
+    vinculo(empresa_id: string): VinculoWhatsApp | null {
+      const p = [...puentes.values()].find((x) => x.numero.empresa_id === empresa_id);
+      if (!p) return null;
+      return { estado: "conectado", numero: p.numero.numero, qr: null, aviso: null };
+    },
+
+    empresas: () => new Set([...puentes.values()].map((p) => p.numero.empresa_id)),
+
+    /**
+     * Aviso que inicia el agente de fondo (3.28). null si la empresa no está en Kapso (sale por el QR).
+     * Ojo: la API oficial solo deja escribir texto libre dentro de 24 h desde el último mensaje de esa persona;
+     * fuera de esa ventana Meta lo rechaza después (llega como `whatsapp.message.failed`), salvo con plantilla.
+     */
+    async enviar(empresa_id: string, telefono: string, texto: string): Promise<"enviado" | "fallido" | null> {
+      const p = [...puentes.values()].find((x) => x.numero.empresa_id === empresa_id);
+      if (!p) return null;
+      try {
+        await llamar(p.numero.id, { recipient_type: "individual", to: telefono, type: "text", text: { body: texto, preview_url: false } });
+        return "enviado";
+      } catch (e) {
+        log(`[kapso] no salió un aviso del agente: ${(e as Error).message}`);
+        return "fallido";
+      }
+    },
+
+    async terminar(): Promise<void> {
+      await Promise.all(enCurso);
+      await Promise.all([...puentes.values()].map((p) => p.receptor.terminar()));
+    },
+  };
+}
+
+export type Kapso = ReturnType<typeof crearKapso>;
