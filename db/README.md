@@ -6,14 +6,17 @@ Esquema de Supabase Postgres, RLS por `empresa_id`, login con roles y registro d
 
 - `migrations/0001_esquema.sql`: tablas, RLS, reglas del hallazgo y registro de acciones.
 - `migrations/0002_storage_fotos.sql`: bucket privado `fotos` separado por empresa (solo Supabase).
+- `migrations/0003_vistas_contrato.sql`: vistas que entregan `Hallazgo`, `Registro` y `EstadoAgente` listos (ver abajo).
 - `local/00_supabase.sql`: roles y `auth.*` de Supabase para el Postgres local. **No correr en Supabase.**
 - `pruebas/aislamiento.sql`: prueba de aislamiento entre empresas y de las reglas. Deshace todo al terminar.
+- `pruebas/vistas.sql`: prueba de las vistas de 0003 e imprime muestras JSON. Deshace todo al terminar.
+- `aplicar.sh`: carga migraciones y seed y corre las pruebas.
 
 ## Aplicar
 
-- **Supabase:** pegar `migrations/0001` y `0002`, en orden, en el SQL Editor (o `supabase db push`).
+- **Supabase:** `DATABASE_URL=… sh db/aplicar.sh` (o pegar `migrations/*.sql` en orden en el SQL Editor y después `datos/seed.sql`).
 - **Local:** `docker compose -f infra/docker-compose.yml --profile local up db` carga `local/`, `migrations/` y `datos/*.sql`.
-- **Probar:** `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/pruebas/aislamiento.sql` → termina en `TODO OK`.
+- **Probar:** `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/pruebas/aislamiento.sql` (y `vistas.sql`) → termina en `TODO OK`.
 
 ## Tablas y contratos
 
@@ -37,6 +40,25 @@ Cómo se arma un `Hallazgo` desde la fila:
 - `asignacion` ← `cuadrilla_id` + `trabajador_id` (lo que aprobó la jefa).
 - `reportado_por` y `aprobado_por` ← ids de `usuario` (unir para el nombre).
 - `motivo_decision`: motivo de cambiar o rechazar; la base lo copia a `registro.por_que`.
+
+## Vistas listas para la API (0003)
+
+En vez de armar los objetos anidados a mano, lee la columna `dato`: ya tiene la forma del
+contrato y pasa por su zod. Las vistas usan `security_invoker`, así que RLS por empresa
+se aplica igual (con el token del usuario solo ve su empresa).
+
+| Ruta del contrato | Consulta |
+|---|---|
+| `listarHallazgos` | `select dato from hallazgo_contrato where obra_id = $1 order by orden` |
+| `listarRegistro` | `select dato from registro_contrato where obra_id = $1 order by cuando desc` |
+| `verAgente` | `select dato from estado_agente where obra_id = $1` |
+| `pausarAgente` | `update obra set agente_pausado = not $activo, agente_motivo = $motivo where id = $1`, y luego `verAgente` |
+
+- `orden` es la lista priorizada del día: abiertos primero, luego rojo, amarillo y verde,
+  y dentro de eso los más antiguos.
+- Con supabase-js: `supabase.from("hallazgo_contrato").select("dato").eq("obra_id", id).order("orden")`.
+- Pausar: si quien llama no es `jefa_obra`, el `update` no toca ninguna fila (RLS); el
+  registro de `pausar_agente`/`reanudar_agente` lo escribe la base sola.
 
 ## El token
 
