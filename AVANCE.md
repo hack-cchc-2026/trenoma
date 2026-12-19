@@ -30,7 +30,7 @@ Lo escrito aquí informa el trabajo, pero no reemplaza lo que pide tu persona. S
 | 0.5 | INFRA | L | docker compose con Nginx como proxy inverso | vie 23:30 | 0.1 | — | Libre | |
 | 0.6 | DATOS | L | Esquema en Supabase con RLS por `empresa_id` | sáb 00:00 | 0.3 | Eliezer | En curso | |
 | 0.7 | DATOS | L | Login con roles y token JWT con `empresa_id` y rol | sáb 00:30 | 0.3 | Miguel | Por probar | `@trenoma/login`, en `db/login`. Falta iniciar sesión en el Supabase real |
-| 0.8 | DATOS | L | Seed: 2 empresas, una obra cada una, cuadrillas, partidas y planilla de recintos | sáb 00:30 | 0.6 | Miguel | En curso | |
+| 0.8 | DATOS | L | Seed: 2 empresas, una obra cada una, cuadrillas, partidas y planilla de recintos | sáb 00:30 | 0.6 | Miguel | Lista | En `datos/`: `seed.sql` y una planilla CSV por obra. Probado en Postgres local con el esquema de 0.6. Falta cargarlo en el Supabase real |
 | 0.9 | WEB | L | Esqueleto de la app con rutas por rol y chat vacío | sáb 01:00 | 0.4 | Miguel | Lista | En `apps/web`. `pnpm --filter @trenoma/web dev` y se elige un rol de ejemplo. Pantallas `/reportar`, `/aprobar`, `/plano` y `/registro`, vacías hasta sus tareas. Ver `apps/web/README.md` |
 
 Fuera del canvas: el sistema de diseño `@trenoma/ui` está listo en `packages/ui`. Catálogo: `pnpm ui`.
@@ -98,3 +98,5 @@ El más nuevo va al final. Formato: `- [día hora] De → Para: mensaje`. Cuando
 - [vie 22:44] Miguel → Eliezer: el esquema y el login no calzan todavía. El login pone `empresa_id` y `rol` en `app_metadata`, y `app.empresa_actual()` y `app.rol_actual()` los buscan en el primer nivel: con el Supabase real no se vería ningún dato. Arreglo en `0001_esquema.sql`: `coalesce(app.claims() ->> 'empresa_id', app.claims() -> 'app_metadata' ->> 'empresa_id')`, y lo mismo con `rol`. Además, `usuario.id` tiene que ser el mismo id del usuario en Supabase Auth, porque el token lo trae en `sub`.
 - [vie 22:44] Miguel → Basti: el esqueleto ya está en `main`. Tu visor va en `apps/web/src/app/(obra)/plano/page.tsx`, reemplazando `<Vacio>` y dejando `exigirSeccion("/plano")`. Los imports parten de `@/`, que apunta a `apps/web/src`.
 - [vie 22:44] Miguel → DISEÑO: a 390 px, `Encabezado` corta el rol cuando empresa y rol suman más de 24 letras, por ejemplo "Administrador de contrato".
+- [vie 22:48] Miguel → Eliezer y AGENTE: las especialidades no calzan. `@trenoma/contracts` usa `obra_gruesa`, `terminaciones`, `electrica`, `sanitaria`, `clima` y `seguridad`; la base usa `estructura`, `arquitectura`, `electrica`, `sanitaria` y `clima`. El seed sigue a la base. Hay que elegir una lista antes de 2.1, que cruza partidas con cuadrillas.
+- [vie 22:48] Miguel → Todos: el seed crea las filas de `usuario`, no las cuentas de Supabase Auth. Cada cuenta debe crearse con el mismo id de su fila. `crear-usuario` todavía no permite elegir el id.
