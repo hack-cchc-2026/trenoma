@@ -89,6 +89,8 @@ function armar(modelo = reporteCompleto(), opciones: { demoraFoto?: number; foto
     kapsoLlamadas.push({ url, headers, cuerpo: init.body ? JSON.parse(String(init.body)) : null });
     if (url === FOTO_URL && opciones.demoraFoto) await new Promise((r) => setTimeout(r, opciones.demoraFoto));
     if (url === FOTO_URL && opciones.fotoFalla) return new Response("no", { status: 500 });
+    // Pedro escribió hace poco: el plazo de 24 horas está abierto.
+    if (url.includes("/conversations?")) return Response.json({ data: [{ kapso: { last_inbound_at: new Date().toISOString() } }] });
     if (url === FOTO_URL) return new Response(Buffer.from("foto-de-prueba"), { headers: { "Content-Type": "image/jpeg" } });
     return Response.json({ messages: [{ id: "wamid.salida" }] });
   };

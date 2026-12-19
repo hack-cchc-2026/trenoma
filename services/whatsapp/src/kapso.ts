@@ -142,17 +142,20 @@ export function crearKapso(opciones: OpcionesKapso) {
     return (await res.json()) as Record<string, unknown>;
   }
 
-  /** Si se le puede mandar texto libre. Si Kapso no lo dice, se intenta igual. */
-  async function ventanaAbierta(numero: NumeroKapso, telefono: string): Promise<boolean> {
+  /**
+   * Si se le puede mandar texto libre. null si Kapso no lo dice: fuera de plazo Meta acepta la llamada y rechaza
+   * después (por webhook), así que no se puede dar por enviado.
+   */
+  async function ventanaAbierta(numero: NumeroKapso, telefono: string): Promise<boolean | null> {
     const abierta = (ms: number) => ms > ahora() - VENTANA_MS;
     if (abierta(escribio.get(`${numero.id}:${telefono}`) ?? 0)) return true;
     try {
       const { data } = await consultar(`/platform/v1/whatsapp/conversations?phone_number_id=${numero.id}&phone_number=${telefono}&per_page=20`);
-      if (!Array.isArray(data)) return true;
+      if (!Array.isArray(data)) return null;
       return (data as { kapso?: { last_inbound_at?: string | null } }[]).some((c) => abierta(Date.parse(c.kapso?.last_inbound_at ?? "") || 0));
     } catch (e) {
       log(`[kapso] no se supo si el plazo de 24 horas está abierto: ${(e as Error).message}`);
-      return true;
+      return null;
     }
   }
 
@@ -346,7 +349,10 @@ export function crearKapso(opciones: OpcionesKapso) {
       if (!p) return null;
       const clave = `${p.numero.id}:${telefono}`;
       try {
-        if (await ventanaAbierta(p.numero, telefono)) {
+        const plazo = await ventanaAbierta(p.numero, telefono);
+        // Sin saber el plazo, un "enviado" puede ser mentira: el agente reintenta o se lo pasa a otra persona.
+        if (plazo === null) return "fallido";
+        if (plazo) {
           await entregarPendientes(p.numero, telefono);
           await enviarTexto(p.numero, telefono, texto);
           return "enviado";

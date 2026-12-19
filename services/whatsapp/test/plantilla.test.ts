@@ -172,10 +172,10 @@ test("lo pendiente sobrevive a un reinicio, y lo viejo no se manda", async () =>
 
 test("si Kapso falla, no se pierde ni se repite nada", async () => {
   const { k, enviar, escribe, textos } = armar();
-  // No se sabe el plazo: se intenta con texto, como antes.
+  // No se sabe el plazo: no se da por enviado (fuera de plazo Meta rechaza después, sin avisar al agente).
   k.ultimo[ANA] = k.ahora - HORA;
   k.caidas = ["/conversations"];
-  assert.equal(await enviar("directo"), "enviado");
+  assert.equal(await enviar("directo"), "fallido");
 
   k.ultimo[ANA] = 0;
   k.caidas = ["/messages"];
@@ -186,5 +186,5 @@ test("si Kapso falla, no se pierde ni se repite nada", async () => {
   await escribe(toque);
   k.caidas = [];
   await escribe(toque);
-  assert.deepEqual(textos(), ["directo", RESUMEN, PEDIDO], "el reintento del agente no deja el mensaje dos veces");
+  assert.deepEqual(textos(), [RESUMEN, PEDIDO], "el reintento del agente no deja el mensaje dos veces");
 });
