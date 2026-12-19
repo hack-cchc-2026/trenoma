@@ -52,7 +52,7 @@ test("evaluar: con todo bien da el puntaje completo, y con errores dice cuáles"
   const bien = await evaluar(modeloCon([{ herramienta: "proponer_hallazgo", entrada: propuesta }], "Listo"), [caso]);
   assert.deepEqual(resumir(bien), { tipo: [1, 1], zona: [1, 1], partida: [1, 1], prioridad: [1, 1], "a quién": [1, 1], solución: [1, 1] });
 
-  const mal = await evaluar(modeloCon([{ herramienta: "proponer_hallazgo", entrada: { ...propuesta, codigo_recinto: "P-301" } }], "Listo"), [caso]);
+  const mal = await evaluar(modeloCon([{ herramienta: "proponer_hallazgo", entrada: { ...propuesta, codigo_recinto: "P-201" } }], "Listo"), [caso]);
   assert.deepEqual(Object.entries(mal[0]!.puntos).filter(([, ok]) => !ok).map(([k]) => k), ["zona"]);
 
   const pregunta = casos.find((c) => "pregunta" in c && c.texto.includes("rojos"))!;

@@ -23,10 +23,10 @@ beforeEach(async () => {
 });
 
 const PROPUESTA = {
-  frase: "Filtración en el baño del 304",
+  frase: "Filtración en el baño del 204",
   foto: 1,
   tipo: "Filtración",
-  codigo_recinto: "D-304-B",
+  codigo_recinto: "D-204-B",
   codigo_partida: "3.2.1",
   prioridad: "amarillo" as const,
   solucion: "Reponer la impermeabilización del baño",
@@ -36,12 +36,12 @@ const PROPUESTA = {
 const reporteCompleto = () =>
   modeloCon(
     [
-      { herramienta: "buscar_recintos", entrada: { texto: "304 bano", nivel: null } },
+      { herramienta: "buscar_recintos", entrada: { texto: "204 bano", nivel: null } },
       { herramienta: "buscar_partidas", entrada: { texto: "impermeabilizacion", especialidad: null } },
     ],
     [{ herramienta: "ver_cuadrillas", entrada: { especialidad: "sanitaria" } }],
     [{ herramienta: "proponer_hallazgo", entrada: PROPUESTA }],
-    "Propuse **reparar** la filtración del baño del 304.",
+    "Propuse **reparar** la filtración del baño del 204.",
   );
 
 const foto = (): Foto => ({ mediaType: "image/jpeg", datos: Buffer.from("foto-de-prueba") });
@@ -112,7 +112,7 @@ test("los contactos se leen como telefono=correo o telefono=correo/obra", () => 
 
 test("foto con frase por WhatsApp termina en un hallazgo propuesto y un resumen de vuelta", async () => {
   const { puente, recibir, enviados, pedidos, fotos } = armar();
-  await recibir({ texto: "Filtración en el baño del 304", foto: foto() });
+  await recibir({ texto: "Filtración en el baño del 204", foto: foto() });
   await puente.terminar();
 
   // El agente recibe lo mismo que manda /reportar: foto como data:, frase, ruta de la foto y obra de la persona.
@@ -140,7 +140,7 @@ test("foto con frase por WhatsApp termina en un hallazgo propuesto y un resumen 
   assert.equal(telefono, PEDRO);
   assert.match(texto, /Propuse \*reparar\* la filtración/);
   assert.match(texto, /H-001 · Filtración/);
-  assert.match(texto, /D-304-B · .*\(piso 3\)/);
+  assert.match(texto, /D-204-B · .*\(piso 2\)/);
   assert.match(texto, /⚠️ Prioridad: Amarillo · Esta semana/);
   assert.match(texto, /Cuadrilla Sanitaria 1 · M\. Rojas/);
   assert.match(texto, /jefa de obra la apruebe/);
@@ -164,7 +164,7 @@ test("las preguntas de seguimiento llevan la conversación, con la foto una sola
   const { puente, recibir, pedidos } = armar(modeloCon("¿En qué piso?", "Anotado", "Ok"));
   await recibir({ texto: "filtración", foto: foto() });
   await puente.terminar();
-  await recibir({ texto: "piso 3, baño del 304" });
+  await recibir({ texto: "piso 2, baño del 204" });
   await puente.terminar();
 
   const segundo = pedidos[1]!.messages;
@@ -207,7 +207,7 @@ test("audios, sesión caída y agente en pausa reciben una respuesta corta", asy
   }
   {
     const { puente, recibir, enviados, pedidos } = armar(undefined, { falla: true });
-    await recibir({ texto: "filtración en el 304" });
+    await recibir({ texto: "filtración en el 204" });
     await puente.terminar();
     assert.equal(pedidos.length, 0);
     assert.equal(enviados[0]!.texto, TEXTOS.sinSesion);
@@ -215,7 +215,7 @@ test("audios, sesión caída y agente en pausa reciben una respuesta corta", asy
   {
     await pg.query("update public.obra set agente_pausado = true where id = $1", [andes.obra_id]);
     const { puente, recibir, enviados, modelo } = armar();
-    await recibir({ texto: "filtración en el 304" });
+    await recibir({ texto: "filtración en el 204" });
     await puente.terminar();
     assert.equal(modelo.doStreamCalls.length, 0);
     assert.equal(enviados[0]!.texto, TEXTOS.pausa);
@@ -245,7 +245,7 @@ test("de un mensaje de Baileys se toma el texto, la foto o el tipo de lo que no 
   const msg = (message: WAMessage["message"]) => ({ key: { remoteJid: `${PEDRO}@s.whatsapp.net` }, message }) as WAMessage;
 
   assert.deepEqual(await leerMensaje(msg({ conversation: "hola" }), descargar), { texto: "hola", foto: null, otro: null });
-  assert.deepEqual(await leerMensaje(msg({ extendedTextMessage: { text: "piso 3" } }), descargar), { texto: "piso 3", foto: null, otro: null });
+  assert.deepEqual(await leerMensaje(msg({ extendedTextMessage: { text: "piso 2" } }), descargar), { texto: "piso 2", foto: null, otro: null });
   assert.deepEqual(await leerMensaje(msg({ imageMessage: { caption: "filtración", mimetype: "image/jpeg" } }), descargar), {
     texto: "filtración",
     foto: { mediaType: "image/jpeg", datos: Buffer.from("jpg") },

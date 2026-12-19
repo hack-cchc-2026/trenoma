@@ -19,13 +19,13 @@ const base: EntradaEjemplo = {
 };
 
 test("la respuesta de ejemplo arma un hallazgo propuesto que cumple el contrato", () => {
-  const { hallazgo, texto } = respuestaEjemplo({ ...base, texto: "Se está pasando el agua en el baño del D-304-B" });
+  const { hallazgo, texto } = respuestaEjemplo({ ...base, texto: "Se está pasando el agua en el baño del D-204-B" });
   Hallazgo.parse(hallazgo);
   assert.equal(hallazgo.estado, "propuesto");
   assert.equal(hallazgo.asignacion, null, "nada se asigna sin aprobación");
   assert.equal(hallazgo.tipo, "Filtración");
   assert.equal(hallazgo.prioridad, "rojo");
-  assert.equal(hallazgo.zona?.codigo, "D-304-B");
+  assert.equal(hallazgo.zona?.codigo, "D-204-B");
   assert.equal(hallazgo.foto_url, "/reportar/foto/abc");
   assert.equal(hallazgo.empresa_id, usuarios.capataz.empresa_id);
   assert.equal(hallazgo.reportado_por.nombre, "Pedro Soto");
@@ -34,8 +34,8 @@ test("la respuesta de ejemplo arma un hallazgo propuesto que cumple el contrato"
 });
 
 test("ubica por depto o pasillo aunque falte la letra del recinto, y avisa si no puede", () => {
-  assert.equal(respuestaEjemplo({ ...base, texto: "falta baranda en el p-301" }).hallazgo.zona?.codigo, "P-301");
-  assert.match(respuestaEjemplo({ ...base, texto: "enchufe suelto en d-201" }).hallazgo.zona?.codigo ?? "", /^D-201/);
+  assert.equal(respuestaEjemplo({ ...base, texto: "falta baranda en el p-201" }).hallazgo.zona?.codigo, "P-201");
+  assert.match(respuestaEjemplo({ ...base, texto: "enchufe suelto en d-101" }).hallazgo.zona?.codigo ?? "", /^D-101/);
   const sinZona = respuestaEjemplo({ ...base, texto: "hay una mancha", fotoUrl: null });
   assert.equal(sinZona.hallazgo.zona, null);
   assert.equal(sinZona.hallazgo.foto_url, null);
@@ -84,11 +84,11 @@ test("texto, foto y último mensaje del capataz", () => {
     parts: [
       { type: "file" as const, mediaType: "image/jpeg", url: "/reportar/foto/1" },
       { type: "text" as const, text: "Falta baranda " },
-      { type: "text" as const, text: "en P-301" },
+      { type: "text" as const, text: "en P-201" },
     ],
   };
   const agente = { role: "assistant" as const, parts: [{ type: "text" as const, text: "Lo ubiqué" }] };
-  assert.equal(textoDe(usuario), "Falta baranda en P-301");
+  assert.equal(textoDe(usuario), "Falta baranda en P-201");
   assert.equal(fotoDe(usuario)?.url, "/reportar/foto/1");
   assert.equal(fotoDe(agente), null);
   assert.equal(ultimoDelUsuario([usuario, agente]), usuario);
@@ -96,9 +96,9 @@ test("texto, foto y último mensaje del capataz", () => {
 });
 
 test("la vista del hallazgo muestra zona corta, hora local y a quién se propone", () => {
-  const { hallazgo } = respuestaEjemplo({ ...base, texto: "Se pasa el agua en el D-304-B" });
+  const { hallazgo } = respuestaEjemplo({ ...base, texto: "Se pasa el agua en el D-204-B" });
   const vista = vistaDeHallazgo(hallazgo);
-  assert.equal(vista.zona, "D-304-B · Baño");
+  assert.equal(vista.zona, "D-204-B · Baño");
   assert.equal(vista.hora, "09:42");
   assert.equal(vista.trabajador, "M. Rojas · Cuadrilla Sanitaria 1");
   assert.equal(vista.partida, "3.2.1 Impermeabilización");
@@ -112,9 +112,9 @@ test("la fecha del hallazgo de ejemplo va con la zona de Chile y cumple el contr
 });
 
 test("si la frase nombra el recinto, elige ese dentro del depto", () => {
-  assert.equal(respuestaEjemplo({ ...base, texto: "se pasa el agua en el baño del D-304" }).hallazgo.zona?.codigo, "D-304-B");
-  assert.equal(respuestaEjemplo({ ...base, texto: "mancha en el dormitorio del d-302" }).hallazgo.zona?.codigo, "D-302-D1");
-  assert.equal(respuestaEjemplo({ ...base, texto: "fisura en el D-304" }).hallazgo.zona?.codigo, "D-304-E");
+  assert.equal(respuestaEjemplo({ ...base, texto: "se pasa el agua en el baño del D-204" }).hallazgo.zona?.codigo, "D-204-B");
+  assert.equal(respuestaEjemplo({ ...base, texto: "mancha en el dormitorio del d-202" }).hallazgo.zona?.codigo, "D-202-D1");
+  assert.equal(respuestaEjemplo({ ...base, texto: "fisura en el D-204" }).hallazgo.zona?.codigo, "D-204-E");
 });
 
 test("el error del chat se muestra con el mensaje del servicio, o uno genérico", () => {

@@ -104,8 +104,8 @@ const GROSOR = 0.15;
 const ALTURA = 2.4;
 
 export const niveles: Nivel[] = [
+  { numero: 1, nombre: "Piso 1", cota: 0, altura: ALTURA },
   { numero: 2, nombre: "Piso 2", cota: 2.6, altura: ALTURA },
-  { numero: 3, nombre: "Piso 3", cota: 5.2, altura: ALTURA },
 ];
 
 const rect = (x: number, y: number, ancho: number, largo: number): Punto[] => [
@@ -293,7 +293,7 @@ export const hallazgos: Hallazgo[] = [
     codigo: "H-031",
     texto: "Borde de losa sin baranda al lado de la escalera, pasa gente.",
     foto_url: foto("Borde de losa"),
-    zona: zona("P-301", { x: 11, y: 4.75 }),
+    zona: zona("P-201", { x: 11, y: 4.75 }),
     tipo: "Falta baranda en losa",
     partida: partida("1.4.2"),
     prioridad: "rojo",
@@ -310,7 +310,7 @@ export const hallazgos: Hallazgo[] = [
     codigo: "H-030",
     texto: "Muro del estar manchado, hay que pintar de nuevo.",
     foto_url: foto("Muro manchado"),
-    zona: zona("D-301-E", { x: 0.6, y: 2 }),
+    zona: zona("D-201-E", { x: 0.6, y: 2 }),
     tipo: "Mancha en muro",
     partida: partida("5.3.1"),
     prioridad: "verde",
@@ -326,7 +326,7 @@ export const hallazgos: Hallazgo[] = [
     codigo: "H-029",
     texto: "Mancha de humedad en muro del shaft, parece la matriz.",
     foto_url: foto("Humedad en shaft"),
-    zona: zona("D-304-B", { x: 6.2, y: 6.3 }),
+    zona: zona("D-204-B", { x: 6.2, y: 6.3 }),
     tipo: "Filtración en shaft",
     partida: partida("3.2.1"),
     prioridad: "amarillo",
@@ -346,7 +346,7 @@ export const hallazgos: Hallazgo[] = [
     codigo: "H-028",
     texto: "Tablero del pasillo sin tapa, quedaron los cables a la vista.",
     foto_url: foto("Tablero sin tapa"),
-    zona: zona("P-201", { x: 0.8, y: 4.4 }),
+    zona: zona("P-101", { x: 0.8, y: 4.4 }),
     tipo: "Tablero sin tapa",
     partida: partida("4.2.1"),
     prioridad: "rojo",
@@ -366,7 +366,7 @@ export const hallazgos: Hallazgo[] = [
     codigo: "H-027",
     texto: "Caja de enchufe 3 cm corrida respecto del plano.",
     foto_url: foto("Caja de enchufe"),
-    zona: zona("D-302-D1", null),
+    zona: zona("D-202-D1", null),
     tipo: "Enchufe descentrado",
     partida: partida("4.1.3"),
     prioridad: "verde",

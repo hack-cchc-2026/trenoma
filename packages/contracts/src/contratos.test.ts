@@ -11,7 +11,7 @@ const propuesto = {
   codigo: "H-029",
   texto: "Se está pasando el agua",
   foto_url: null,
-  zona: { recinto_id: "r-1", codigo: "D-304-B", nombre: "D-304 · Baño", nivel: 3, punto: null },
+  zona: { recinto_id: "r-1", codigo: "D-204-B", nombre: "D-204 · Baño", nivel: 2, punto: null },
   tipo: "Filtración",
   partida: null,
   prioridad: "rojo",

@@ -62,7 +62,7 @@ const chat = (texto: string) =>
 let propuesto: any = null;
 for (let i = 1; i <= 3 && !propuesto; i++) {
   const t0 = Date.now();
-  const r = await chat("En el pasillo del piso 3 (P-301) falta la baranda del vano de la escalera, alguien se puede caer.");
+  const r = await chat("En el pasillo del piso 2 (P-201) falta la baranda del vano de la escalera, alguien se puede caer.");
   const eventos = r.texto.split("\n").filter((l) => l.startsWith("data: {")).map((l) => JSON.parse(l.slice(6)));
   propuesto = eventos.find((e) => e.type === "data-hallazgo")?.data ?? null;
   console.log(`  intento ${i}: HTTP ${r.status}, ${Math.round((Date.now() - t0) / 1000)} s, ${propuesto ? `${propuesto.codigo} ${propuesto.tipo} ${propuesto.prioridad} zona=${propuesto.zona?.codigo ?? "—"} cuadrilla=${propuesto.asignacion_propuesta?.cuadrilla_nombre ?? "—"}` : "sin hallazgo"}`);
@@ -112,7 +112,7 @@ const pausa = await pedir(laJefa, "PUT", "/api/agente", { obra_id: obra, activo:
 ok(EstadoAgente.safeParse(pausa.json).success && pausa.json.activo === false, "la jefa pausa el agente");
 const estado = await pedir(capataz, "GET", `/api/agente?obra_id=${obra}`);
 ok(estado.json?.activo === false, "el capataz ve el agente en pausa");
-const enPausa = await chat("Hay una filtración en el baño del 304.");
+const enPausa = await chat("Hay una filtración en el baño del 204.");
 ok(enPausa.status === 409 && enPausa.json?.error?.codigo === "agente_en_pausa", "en pausa, el chat responde agente_en_pausa", `HTTP ${enPausa.status}`);
 const regPausa = await pedir(laJefa, "GET", `/api/registro?obra_id=${obra}`);
 ok(regPausa.json?.some((r: any) => r.accion === "pausar_agente" && r.por_que === "Prueba de integración 2.8"), "registro: la pausa con su motivo");

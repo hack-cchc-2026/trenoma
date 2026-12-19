@@ -11,20 +11,20 @@ const { pg, base } = await crearBase();
 const SANITARIA = { cuadrilla_id: "aaaaaaaa-0000-4000-8000-000000000302", trabajador_id: "aaaaaaaa-0000-4000-8000-000000000403" };
 const GRUESA = { cuadrilla_id: "aaaaaaaa-0000-4000-8000-000000000301", trabajador_id: "aaaaaaaa-0000-4000-8000-000000000401" };
 const FILTRACION = {
-  frase: "Hay filtración en el baño del 304",
+  frase: "Hay filtración en el baño del 204",
   foto: null,
   tipo: "Filtración",
-  codigo_recinto: "D-304-B",
+  codigo_recinto: "D-204-B",
   codigo_partida: "3.2.1",
   prioridad: "amarillo",
   solucion: "Reponer la impermeabilización del baño",
   ...SANITARIA,
 };
 const BARANDA = {
-  frase: "Falta la baranda de la escalera del piso 3",
+  frase: "Falta la baranda de la escalera del piso 2",
   foto: null,
   tipo: "Falta baranda",
-  codigo_recinto: "ESC-3",
+  codigo_recinto: "ESC-2",
   codigo_partida: "1.4.2",
   prioridad: "rojo",
   solucion: "Cerrar el paso e instalar la baranda",
@@ -54,7 +54,7 @@ beforeEach(async () => {
   // H-001 filtración (amarillo), H-002 baranda (rojo), H-003 filtración rechazada.
   await usar("proponer_hallazgo", FILTRACION);
   await usar("proponer_hallazgo", BARANDA);
-  await usar("proponer_hallazgo", { ...FILTRACION, frase: "Hay filtración en el baño del 304", solucion: "Secar el muro y mirar el baño de arriba" });
+  await usar("proponer_hallazgo", { ...FILTRACION, frase: "Hay filtración en el baño del 204", solucion: "Secar el muro y mirar el baño de arriba" });
   await decidir(base, jefa.token, await idDe("H-002"), { accion: "aprobar" });
   await decidir(base, jefa.token, await idDe("H-003"), { accion: "rechazar", motivo: "Repetido con H-001" });
 });
@@ -65,7 +65,7 @@ test("ver_hallazgo: detalle con asignación, quién decidió, plazo e historial"
   assert.equal(h.estado, "aprobado");
   assert.equal(h.prioridad, "rojo");
   assert.equal(h.servicio, "a_tiempo");
-  assert.deepEqual(h.zona, { codigo: "ESC-3", nombre: "Piso 3 · Escalera", nivel: 3 });
+  assert.deepEqual(h.zona, { codigo: "ESC-2", nombre: "Piso 2 · Escalera", nivel: 2 });
   assert.deepEqual(h.asignacion, { cuadrilla: "Cuadrilla Obra gruesa 2", trabajador: "J. Reyes" });
   assert.equal(h.decidido_por, "Carla Muñoz");
   assert.deepEqual(h.historial.map((r: { quien: string; accion: string }) => [r.accion, r.quien]), [
@@ -88,7 +88,7 @@ test("ver_hallazgos: filtra por abiertos, prioridad, servicio, piso y texto, y o
   assert.deepEqual(await codigos({ abiertos: "false" }), ["H-003"]);
   assert.deepEqual(await codigos({ prioridad: "rojo" }), ["H-002"]);
   assert.deepEqual(await codigos({ texto: "J. Reyes" }), ["H-002"]);
-  assert.deepEqual(await codigos({ nivel: "3", estado: "propuesto" }), ["H-001"]);
+  assert.deepEqual(await codigos({ nivel: "2", estado: "propuesto" }), ["H-001"]);
   assert.deepEqual(await codigos({ servicio: "vencido" }), []);
 
   // Un amarillo de hace 10 días ya venció.
@@ -136,7 +136,7 @@ test("ver_obra: resumen de la obra, el equipo y los hallazgos", async () => {
   const obra = await usar("ver_obra", {});
   assert.equal(obra.obra, "Edificio Los Aromos");
   assert.match(obra.ahora, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
-  assert.ok(obra.pisos.some((p: { nivel: number; recintos: number }) => p.nivel === 3 && p.recintos > 0));
+  assert.ok(obra.pisos.some((p: { nivel: number; recintos: number }) => p.nivel === 2 && p.recintos > 0));
   assert.equal(obra.equipo.cuadrillas, 5);
   assert.equal(obra.equipo.trabajadores, 9);
   assert.deepEqual(
@@ -146,8 +146,8 @@ test("ver_obra: resumen de la obra, el equipo y los hallazgos", async () => {
 });
 
 test("buscar_recintos trae los m² y ver_cuadrillas encuentra a una persona por su nombre", async () => {
-  const { recintos } = await usar("buscar_recintos", { texto: "D-304-B", nivel: null });
-  assert.deepEqual(recintos, [{ codigo: "D-304-B", nombre: "D-304 · Baño", nivel: 3, m2: 8 }]);
+  const { recintos } = await usar("buscar_recintos", { texto: "D-204-B", nivel: null });
+  assert.deepEqual(recintos, [{ codigo: "D-204-B", nombre: "D-204 · Baño", nivel: 2, m2: 8 }]);
 
   const { cuadrillas } = await usar("ver_cuadrillas", { especialidad: null, texto: "rojas" });
   assert.deepEqual(cuadrillas.map((c: { nombre: string }) => c.nombre), ["Cuadrilla Sanitaria 1"]);

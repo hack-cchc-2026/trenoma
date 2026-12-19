@@ -12,12 +12,12 @@ beforeEach(async () => {
   await pg.exec("truncate public.registro, public.hallazgo;");
 });
 
-const FRASE = "En el pasillo del piso 3 falta la baranda de la escalera";
+const FRASE = "En el pasillo del piso 2 falta la baranda de la escalera";
 const PROPUESTA = {
   frase: FRASE,
   foto: null,
   tipo: "Falta baranda",
-  codigo_recinto: "P-301",
+  codigo_recinto: "P-201",
   codigo_partida: "1.4.2",
   prioridad: "verde" as "rojo" | "amarillo" | "verde",
   solucion: "Cerrar el paso e instalar la baranda",

@@ -7,12 +7,12 @@ import { NOMBRES_TIPOS } from "../src/tipos.ts";
 import { andes, biobio, crearBase, DEMO } from "./apoyo.ts";
 
 const { pg, base, sinRls } = await crearBase(DEMO);
-const FRASE = "Falta la baranda en el pasillo del tercer piso";
+const FRASE = "Falta la baranda en el pasillo del segundo piso";
 const armar = (quien = andes, con = base) => crearHerramientas(con, quien, { frases: [FRASE], fotos: [] });
 const usar = (h: ReturnType<typeof armar>, nombre: "ver_soluciones" | "proponer_hallazgo", entrada: unknown) =>
   h[nombre].execute!(entrada as never, { toolCallId: "t", messages: [], context: {} } as never) as Promise<any>;
 const BARANDA = {
-  frase: FRASE, foto: null, tipo: "Falta baranda", codigo_recinto: "P-301", codigo_partida: "1.4.2", prioridad: "rojo",
+  frase: FRASE, foto: null, tipo: "Falta baranda", codigo_recinto: "P-201", codigo_partida: "1.4.2", prioridad: "rojo",
   cuadrilla_id: "aaaaaaaa-0000-4000-8000-000000000301", trabajador_id: "aaaaaaaa-0000-4000-8000-000000000401",
 };
 
@@ -35,7 +35,7 @@ test("rechaza soluciones vagas, normas, costos y medidas inventadas", () => {
   assert.match(con("de 1,2 m de alto") ?? "", /Quita "1,2 m"/);
   assert.match(con("en 2 horas") ?? "", /2 horas/);
   assert.equal(con("corrida 3 cm", "quedó corrida como 3cm"), null, "lo que dijo la persona sí se puede repetir");
-  assert.equal(con("del piso 3, en el D-304"), null, "los pisos y recintos no son medidas");
+  assert.equal(con("del piso 2, en el D-204"), null, "los pisos y recintos no son medidas");
 });
 
 test("en rojo siempre se parte por proteger; si falta, lo agrega el código", () => {

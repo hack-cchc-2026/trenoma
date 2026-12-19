@@ -26,7 +26,7 @@ Lo que va entre comillas se dice. Lo demás se hace.
 
 **Capataz:** toca la cámara, elige la foto, escribe y envía:
 
-> Falta la baranda en el pasillo P-301, al lado de la escalera. Está pasando gente.
+> Falta la baranda en el pasillo P-201, al lado de la escalera. Está pasando gente.
 
 **Capataz:** «Una foto, una frase y enviar. No lleno formularios ni busco códigos.»
 
@@ -96,7 +96,7 @@ Abrir <http://localhost:3000>, elegir **Jefa de obra** y recorrer las pantallas 
 
 | Paso | Qué cambia |
 |---|---|
-| Reportar | La misma frase da rojo, P-301 y J. Reyes. La pantalla dice «Respuesta de ejemplo»: la respuesta sale de palabras de la frase, no de la IA. **No decir que es el agente** |
+| Reportar | La misma frase da rojo, P-201 y J. Reyes. La pantalla dice «Respuesta de ejemplo»: la respuesta sale de palabras de la frase, no de la IA. **No decir que es el agente** |
 | Plano | El reporte aparece como `H-101`, junto a los que ya venían cargados |
 | Aprobar | Elegir `H-101` («Falta baranda») en **En espera**: el primero de la lista es `H-031`, más antiguo |
 | Registro | Muestra la propuesta y la aprobación de `H-101`, con la hora |
@@ -117,14 +117,14 @@ Los tiempos suponen unas 145 palabras por minuto. Al ensayar, el que manda es el
 - [ ] `.env` completo y `docker compose` arriba. Revisar los pasos en [`infra/README.md`](../infra/README.md).
 - [ ] Cuentas de Pedro (capataz) y Carla (jefa) creadas, y probadas en sus equipos.
 - [ ] Foto de la baranda en el celular: sin caras, patentes ni nombres. Puede ser de una maqueta o un dibujo.
-- [ ] Que el plano no parta vacío: cargar la obra en marcha, [`datos/demo/obra-en-marcha.sql`](../datos/README.md), el mismo día de la demo. Trae 16 hallazgos y deja libre el pasillo P-301, donde va la baranda.
+- [ ] Que el plano no parta vacío: cargar la obra en marcha, [`datos/demo/obra-en-marcha.sql`](../datos/README.md), el mismo día de la demo. Trae 16 hallazgos y deja libre el pasillo P-201, donde va la baranda.
 - [ ] Ensayar completo dos veces con reloj. Anotar cuánto tarda el agente.
 
 **Diez minutos antes**
 
 - [ ] Celular cargado, sin notificaciones, con brillo al máximo y la sesión de Pedro abierta en `Reportar`.
-- [ ] Notebook enchufado, con la sesión de Carla abierta en `Plano`, piso 3.
-- [ ] Nadie ha reportado todavía la baranda de P-301 y el agente está activo, no en pausa.
+- [ ] Notebook enchufado, con la sesión de Carla abierta en `Plano`, piso 2.
+- [ ] Nadie ha reportado todavía la baranda de P-201 y el agente está activo, no en pausa.
 - [ ] Plan B abierto en otra ventana y video listo.
 - [ ] Internet del lugar probado, y el celular de otra persona listo para compartir.
 
@@ -134,7 +134,7 @@ Los tiempos suponen unas 145 palabras por minuto. Al ensayar, el que manda es el
 |---|---|---|
 | Modelo de IA con visión y sus llaves | 0.2 | Plan B completo |
 | Cuentas en Supabase | 0.7 | Plan B completo |
-| Foto de la baranda | 2.7 | Usar [`foto-filtracion-d304.jpg`](pruebas/foto-filtracion-d304.jpg) con «Hay agua bajando por el muro del baño del D-304, viene del cielo». Queda al menos en amarillo, así que no decir la frase sobre el rojo |
+| Foto de la baranda | 2.7 | Usar [`foto-filtracion-d204.jpg`](pruebas/foto-filtracion-d204.jpg) con «Hay agua bajando por el muro del baño del D-204, viene del cielo». Queda al menos en amarillo, así que no decir la frase sobre el rojo |
 | Medir cuánto tarda el agente | 1.9 | Si pasa de 20 segundos, mandar la foto en 0:10, durante el problema |
 
 ## Preguntas probables del jurado

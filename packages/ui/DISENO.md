@@ -55,7 +55,7 @@ Reglas:
 |---|---|---|
 | `font-sans` (por defecto) | Inter | Todo el texto de interfaz |
 | `font-display` (automático en `h1`–`h4`) | Inter Tight 600, −0,02 em | Títulos, cifras grandes |
-| `dato` | JetBrains Mono, tabular | Zonas (`D-304`), m², códigos de partida, horas, IDs, escalas |
+| `dato` | JetBrains Mono, tabular | Zonas (`D-204`), m², códigos de partida, horas, IDs, escalas |
 | `rotulo` | Mono 11 px, mayúsculas, espaciado | Encabezados de sección pequeños, etiquetas de capa, "Propuesta del agente" |
 
 Escala: la de Tailwind. Cuerpo `text-base` (16 px) en celular; `text-sm` solo para metadatos; `text-xs` solo para badges y `dato`. Títulos de pantalla `text-2xl`–`text-4xl`.
@@ -132,7 +132,7 @@ Si un componente de shadcn/ui hace falta (Dialog, Sheet, Tabs, Select, Toast…)
 
 - Español de Chile, de obra, directo. Tú, no usted. Frases cortas.
 - Botones con verbo: **Aprobar**, **Cambiar**, **Rechazar**, **Enviar reporte**, **Ver en plano**, **Pausar agente**. Nunca "OK", "Submit", "Aceptar" genérico.
-- El agente habla en primera persona y dice qué hizo y qué propone: *"Lo ubiqué en el pasillo P-301. Lo marqué rojo por riesgo de caída. Propongo…"*. Nunca afirma que algo está asignado si no se aprobó.
+- El agente habla en primera persona y dice qué hizo y qué propone: *"Lo ubiqué en el pasillo P-201. Lo marqué rojo por riesgo de caída. Propongo…"*. Nunca afirma que algo está asignado si no se aprobó.
 - Prioridades siempre como *Rojo · Hoy*, *Amarillo · Esta semana*, *Verde · Leve*.
 - Vacíos con acción: *"Sin hallazgos rojos hoy. Sube una foto para reportar."*
 - Errores dicen qué hacer: *"No se pudo subir la foto. Revisa la señal y vuelve a intentar."*

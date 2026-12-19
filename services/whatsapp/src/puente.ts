@@ -45,7 +45,7 @@ export const TEXTOS = {
   nuevo: "Listo, empezamos un reporte nuevo. Mándame una foto y cuéntame qué pasó y dónde.",
   ayuda:
     "Soy el agente de MODUAR. Mándame una foto del problema y una frase con qué pasó y dónde " +
-    '(por ejemplo "filtración en el baño del 304"). Propongo solución, cuadrilla y prioridad, y la jefa de obra lo aprueba. ' +
+    '(por ejemplo "filtración en el baño del 204"). Propongo solución, cuadrilla y prioridad, y la jefa de obra lo aprueba. ' +
     'Escribe "nuevo" para empezar otro reporte.',
   sinSesion: "No pude abrir tu sesión en MODUAR. Avísale a la jefa de obra para que revise tu cuenta.",
   sinObra: "No encontré una obra para tu usuario. Avísale a la jefa de obra.",

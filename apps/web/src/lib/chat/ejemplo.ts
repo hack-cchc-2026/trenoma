@@ -70,7 +70,7 @@ const OTRO: Omit<Regla, "palabras"> = {
 const sinTildes = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toUpperCase();
 
 /**
- * Busca un recinto del plano de ejemplo por su código en la frase ("D-304-B", "d-304", "P-301").
+ * Busca un recinto del plano de ejemplo por su código en la frase ("D-204-B", "d-204", "P-201").
  * Si solo viene el depto, elige el recinto que nombra la frase ("baño", "estar") o el primero del depto.
  */
 function zonaDe(texto: string): Hallazgo["zona"] {
@@ -153,7 +153,7 @@ export function respuestaEjemplo({ texto, fotoUrl, autor, obraId, ahora, numero 
     cerrado_en: null,
   };
 
-  const donde = zona ? `Lo ubiqué en ${zona.nombre} (${zona.codigo}).` : "No pude ubicarlo en el plano: dime el depto o el recinto, por ejemplo D-304.";
+  const donde = zona ? `Lo ubiqué en ${zona.nombre} (${zona.codigo}).` : "No pude ubicarlo en el plano: dime el depto o el recinto, por ejemplo D-204.";
   const foto = fotoUrl ? "Recibí la foto." : "Llegó sin foto; si puedes, manda una.";
   const quien = trabajador ? `${trabajador.nombre}, de la ${c.nombre}` : `la ${c.nombre}, que hoy no tiene a nadie disponible`;
   const respuesta = [

@@ -16,7 +16,7 @@ export interface HallazgoVista {
   estado: EstadoHallazgo;
   /** Tipo de problema: "Filtración", "Falta baranda", "Fisura en muro"... */
   tipo: string;
-  /** Código o nombre del recinto: "D-304 · Baño". */
+  /** Código o nombre del recinto: "D-204 · Baño". */
   zona: string;
   /** Frase del capataz tal como la escribió. */
   texto: string;

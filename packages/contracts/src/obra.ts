@@ -77,9 +77,9 @@ export type Cuadrilla = z.infer<typeof Cuadrilla>;
 
 /** Fila de la planilla de recintos, ya leída. Es la entrada del generador de plano. */
 export const FilaRecinto = z.strictObject({
-  /** "D-304-B": único en la obra. */
+  /** "D-204-B": único en la obra. */
   codigo: z.string().min(1),
-  /** "D-304 · Baño" */
+  /** "D-204 · Baño" */
   nombre: z.string().min(1),
   nivel: z.int(),
   m2: z.number().positive(),

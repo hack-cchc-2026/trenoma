@@ -61,19 +61,19 @@ test("cuenta por color: abiertos, por aprobar, vencidos, cerrados y rechazados",
 
 test("por zona: lo vencido y rojo primero, los rechazados no cuentan y lo sin ubicar va aparte", () => {
   const i = calcularIndicadores(hallazgosObraEnMarcha(SABADO), SABADO);
-  assert.equal(i.zonas[0]!.codigo, "D-303-B"); // rojo vencido (H-007)
-  assert.equal(i.zonas[1]!.codigo, "D-304-E"); // amarillo vencido (H-009) y un verde
-  // D-303-D1 tiene un rechazado (H-006) y un propuesto (H-013): solo cuenta el segundo.
-  const d303 = i.zonas.find((z) => z.codigo === "D-303-D1")!;
-  assert.equal(d303.total, 1);
+  assert.equal(i.zonas[0]!.codigo, "D-203-B"); // rojo vencido (H-007)
+  assert.equal(i.zonas[1]!.codigo, "D-204-E"); // amarillo vencido (H-009) y un verde
+  // D-203-D1 tiene un rechazado (H-006) y un propuesto (H-013): solo cuenta el segundo.
+  const d203 = i.zonas.find((z) => z.codigo === "D-203-D1")!;
+  assert.equal(d203.total, 1);
   const sinZona = i.zonas.find((z) => z.clave === "sin-zona")!;
   assert.equal(sinZona.nivel, null);
   assert.equal(sinZona.totalAbiertos, 1);
   assert.deepEqual(
     i.pisos.map((p) => [p.nivel, p.totalAbiertos, p.vencidos, p.recintos]),
     [
-      [2, 4, 0, 6],
-      [3, 5, 2, 5],
+      [1, 4, 0, 6],
+      [2, 5, 2, 5],
       [null, 1, 0, 0],
     ],
   );

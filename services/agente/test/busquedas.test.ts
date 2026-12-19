@@ -9,7 +9,7 @@ beforeEach(async () => {
   await pg.exec("truncate public.registro, public.hallazgo;");
 });
 
-const FRASE = "En el pasillo del piso 3 (P-301) falta la baranda del vano de la escalera";
+const FRASE = "En el pasillo del piso 2 (P-201) falta la baranda del vano de la escalera";
 const PROPUESTA = {
   frase: FRASE,
   foto: null,
@@ -22,7 +22,7 @@ const PROPUESTA = {
   trabajador_id: "aaaaaaaa-0000-4000-8000-000000000401",
 };
 const buscar = [
-  { herramienta: "buscar_recintos", entrada: { texto: "P-301", nivel: 3 } },
+  { herramienta: "buscar_recintos", entrada: { texto: "P-201", nivel: 2 } },
   { herramienta: "buscar_partidas", entrada: { texto: "protecciones", especialidad: "obra_gruesa" } },
 ];
 const proponer = (cambios = {}) => ({ herramienta: "proponer_hallazgo", entrada: { ...PROPUESTA, ...cambios } });
@@ -30,13 +30,13 @@ const hallazgos = async () => (await pg.query<{ codigo: string; recinto_id: stri
 
 test("#5: si la búsqueda encontró un solo recinto y una sola partida, no guarda con null", async () => {
   // Como el modelo chico: todo en paralelo, dos vueltas seguidas, siempre con null.
-  const modelo = modeloCon([...buscar, proponer()], [...buscar, proponer()], [...buscar, proponer({ codigo_recinto: "P-301", codigo_partida: "1.4.2" })], "Listo");
+  const modelo = modeloCon([...buscar, proponer()], [...buscar, proponer()], [...buscar, proponer({ codigo_recinto: "P-201", codigo_partida: "1.4.2" })], "Listo");
   const r = await chatear(base, modelo, andes, [dice(FRASE)]);
   assert.equal(r.status, 200);
 
   const prompts = modelo.doStreamCalls.map((c) => JSON.stringify(c.prompt));
   assert.match(prompts[1]!, /Usa primero buscar_recintos y buscar_partidas/);
-  assert.match(prompts[2]!, /buscar_recintos encontró solo P-301: ponlo en codigo_recinto/);
+  assert.match(prompts[2]!, /buscar_recintos encontró solo P-201: ponlo en codigo_recinto/);
   assert.match(prompts[2]!, /buscar_partidas encontró solo 1\.4\.2: ponla en codigo_partida/);
 
   const guardados = await hallazgos();
@@ -46,11 +46,11 @@ test("#5: si la búsqueda encontró un solo recinto y una sola partida, no guard
 
 test("#5: si la búsqueda encontró varios o ninguno, null sigue valiendo", async () => {
   const modelo = modeloCon(
-    [{ herramienta: "buscar_recintos", entrada: { texto: "baño", nivel: 3 } }, { herramienta: "buscar_partidas", entrada: { texto: "", especialidad: "obra_gruesa" } }],
+    [{ herramienta: "buscar_recintos", entrada: { texto: "baño", nivel: 2 } }, { herramienta: "buscar_partidas", entrada: { texto: "", especialidad: "obra_gruesa" } }],
     [proponer()],
     "Listo",
   );
-  await chatear(base, modelo, andes, [dice("Falta la baranda en un baño del piso 3")]);
+  await chatear(base, modelo, andes, [dice("Falta la baranda en un baño del piso 2")]);
   assert.equal((await hallazgos()).length, 1);
 });
 

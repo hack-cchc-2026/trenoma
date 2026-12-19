@@ -75,7 +75,7 @@ export function Chat({ nombre, obraId }: ChatProps) {
         {messages.length === 0 ? (
           <div className="my-auto">
             <h1 className="text-3xl">Hola, {nombre}. ¿Qué viste en terreno?</h1>
-            <p className="mt-2">Saca una foto y cuenta en una frase qué pasa y dónde. Por ejemplo: “Se está pasando el agua en el baño del D-304”.</p>
+            <p className="mt-2">Saca una foto y cuenta en una frase qué pasa y dónde. Por ejemplo: “Se está pasando el agua en el baño del D-204”.</p>
           </div>
         ) : (
           <div className="flex flex-col gap-4">

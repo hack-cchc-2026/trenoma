@@ -16,10 +16,10 @@ beforeEach(async () => {
 });
 
 const PROPUESTA = {
-  frase: "Hay filtración en el baño del 304",
+  frase: "Hay filtración en el baño del 204",
   foto: null,
   tipo: "Filtración",
-  codigo_recinto: "D-304-B",
+  codigo_recinto: "D-204-B",
   codigo_partida: "3.2.1",
   prioridad: "amarillo" as const,
   solucion: "Reponer la impermeabilización del baño",
@@ -44,24 +44,24 @@ async function usar(nombre: string, entrada: unknown, quien: Alcance, con: Base 
 test("un reporte termina en un hallazgo propuesto, a nombre de quien reportó", async () => {
   const modelo = modeloCon(
     [
-      { herramienta: "buscar_recintos", entrada: { texto: "304 bano", nivel: null } },
+      { herramienta: "buscar_recintos", entrada: { texto: "204 bano", nivel: null } },
       { herramienta: "buscar_partidas", entrada: { texto: "impermeabilizacion", especialidad: null } },
     ],
     [{ herramienta: "ver_cuadrillas", entrada: { especialidad: "sanitaria" } }],
     proponer(),
     "Propuse reparar la filtración",
   );
-  const r = await chatear(base, modelo, andes, [dice("Hay filtración en el baño del 304")]);
+  const r = await chatear(base, modelo, andes, [dice("Hay filtración en el baño del 204")]);
 
   assert.equal(r.status, 200);
   assert.match(r.texto, /Propuse reparar la filtración/);
   const visto = JSON.stringify(modelo.doStreamCalls.at(-1)!.prompt);
-  for (const dato of ["D-304-B", "3.2.1", "Cuadrilla Sanitaria 1", "M. Rojas"]) assert.ok(visto.includes(dato), dato);
+  for (const dato of ["D-204-B", "3.2.1", "Cuadrilla Sanitaria 1", "M. Rojas"]) assert.ok(visto.includes(dato), dato);
 
   const [h, ...otros] = await hallazgos();
   assert.equal(otros.length, 0);
   assert.equal(h!.estado, "propuesto");
-  assert.equal(h!.texto, "Hay filtración en el baño del 304");
+  assert.equal(h!.texto, "Hay filtración en el baño del 204");
   assert.equal(h!.empresa_id, andes.token.empresa_id);
   assert.equal(h!.reportado_por, andes.token.sub);
   assert.equal(h!.partida_id, "aaaaaaaa-0000-4000-8000-000000000203");
@@ -75,13 +75,13 @@ test("un reporte termina en un hallazgo propuesto, a nombre de quien reportó", 
   const { data } = JSON.parse(parte.slice("data: ".length));
   const hallazgo = Hallazgo.parse(data);
   assert.equal(hallazgo.codigo, "H-001");
-  assert.equal(hallazgo.zona!.codigo, "D-304-B");
+  assert.equal(hallazgo.zona!.codigo, "D-204-B");
   assert.equal(hallazgo.asignacion_propuesta!.trabajador!.nombre, "M. Rojas");
   assert.match(hallazgo.creado_en, /-0[34]:00$/);
 });
 
 const LECTURAS = [
-  ["buscar_recintos", { texto: "", nivel: null }, "D-304-B", "C1-E"],
+  ["buscar_recintos", { texto: "", nivel: null }, "D-204-B", "C1-E"],
   ["buscar_partidas", { texto: "", especialidad: null }, "Protecciones colectivas", "Barandas de escalera"],
   ["ver_cuadrillas", { especialidad: null }, "J. Reyes", "F. Henríquez"],
   ["ver_hallazgos", { codigo_recinto: null, estado: null }, "Hallazgo de Andes", "Hallazgo de Biobío"],
@@ -177,8 +177,8 @@ test("en pausa no responde, y si la pausan a mitad de camino no guarda", async (
 });
 
 test("guarda lo que escribió la persona, aunque el modelo cambie la frase", async () => {
-  await chatear(base, modeloCon(proponer({ frase: "Texto inventado" }), "listo"), andes, [dice("Gotera en el 304")]);
-  assert.equal((await hallazgos())[0]!.texto, "Gotera en el 304");
+  await chatear(base, modeloCon(proponer({ frase: "Texto inventado" }), "listo"), andes, [dice("Gotera en el 204")]);
+  assert.equal((await hallazgos())[0]!.texto, "Gotera en el 204");
 });
 
 test("tiene tope de hallazgos y de pasos por mensaje", async () => {
@@ -232,7 +232,7 @@ test("el hallazgo guarda la foto que muestra el problema, aunque venga en un men
     conFotos("Mira esto", undefined, PNG),
     conFotos("Y esto", RUTA, JPG),
     dice("¿Dónde es?", "assistant"),
-    dice("En el baño del 304"),
+    dice("En el baño del 204"),
   ]);
   assert.equal((await hallazgos())[0]!.foto_url, RUTA);
 
@@ -282,8 +282,8 @@ test("entiende a los modelos chicos: números como texto y datos omitidos o vac�
   const { frase, tipo, prioridad, solucion, codigo_recinto, codigo_partida, cuadrilla_id, trabajador_id } = PROPUESTA;
   const modelo = modeloCon(
     [
-      { herramienta: "buscar_recintos", entrada: { texto: "304 baño", nivel: "3" } },
-      { herramienta: "buscar_recintos", entrada: { texto: "304 estar", nivel: "" } },
+      { herramienta: "buscar_recintos", entrada: { texto: "204 baño", nivel: "2" } },
+      { herramienta: "buscar_recintos", entrada: { texto: "204 estar", nivel: "" } },
       { herramienta: "buscar_partidas", entrada: { texto: "impermeabilizacion" } },
       { herramienta: "ver_cuadrillas", entrada: { especialidad: "null" } },
     ],
@@ -293,12 +293,12 @@ test("entiende a los modelos chicos: números como texto y datos omitidos o vac�
   const r = await chatear(base, modelo, andes, [dice(frase)]);
   assert.doesNotMatch(r.texto, /error/);
   const visto = JSON.stringify(modelo.doStreamCalls[1]!.prompt);
-  for (const dato of ["D-304-B", "3.2.1", "Cuadrilla Eléctrica"]) assert.ok(visto.includes(dato), dato);
+  for (const dato of ["D-204-B", "3.2.1", "Cuadrilla Eléctrica"]) assert.ok(visto.includes(dato), dato);
   assert.equal((await hallazgos()).length, 1);
 });
 
 test("si el modelo llama mal a una herramienta recibe el detalle, y la persona un aviso simple", async () => {
-  const modelo = modeloCon([{ herramienta: "buscar_recintos", entrada: { texto: "304", nivel: "tercero" } }], "listo");
+  const modelo = modeloCon([{ herramienta: "buscar_recintos", entrada: { texto: "204", nivel: "segundo" } }], "listo");
   const r = await chatear(base, modelo, andes, [dice("Filtración")]);
   assert.match(JSON.stringify(modelo.doStreamCalls[1]!.prompt), /nivel.*expected number/s);
   assert.match(r.texto, /va a intentar de nuevo/);

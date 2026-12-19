@@ -48,7 +48,7 @@ test("las capas apagadas no se dibujan y las cañerías quedan sobre la losa", (
 });
 
 test("recintos con hallazgos llevan su semáforo y los marcadores flotan sobre los muros", () => {
-  const nivel = hallazgosDelNivel(plano, hallazgos, 3).marcadores.length > 0 ? 3 : plano.niveles[0]!.numero;
+  const nivel = hallazgosDelNivel(plano, hallazgos, 2).marcadores.length > 0 ? 2 : plano.niveles[0]!.numero;
   const e = escena(plano, nivel);
   const conSemaforo = e.zonas.filter((z) => z.prioridad);
   assert.ok(conSemaforo.length > 0);

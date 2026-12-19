@@ -5,10 +5,10 @@ el puente se las pasa al agente igual que la pantalla `/reportar` y le responde 
 y un resumen del hallazgo:
 
 ```
-Propuse reponer la impermeabilización del baño del 304.
+Propuse reponer la impermeabilización del baño del 204.
 
 📋 *H-001 · Filtración*
-📍 D-304-B · Baño (piso 3)
+📍 D-204-B · Baño (piso 2)
 ⚠️ Prioridad: Amarillo · Esta semana
 👷 Cuadrilla Sanitaria 1 · M. Rojas
 Queda como propuesta hasta que la jefa de obra la apruebe.
@@ -86,7 +86,7 @@ reportar, un rol que pueda hacerlo (capataz, prevencionista o jefa de obra).
    vinculados → Vincular un dispositivo**, y escanéalo. El QR cambia cada ~20 segundos; si vence, sale otro.
 4. Cuando diga `WhatsApp conectado como 569…`, entra a la app como el capataz, abre **Ajustes** y guarda su
    WhatsApp (el de su celular, no el del chip). Ajustes muestra a qué número escribirle.
-5. Desde el celular del capataz, escríbele al chip una foto con "filtración en el baño del 304".
+5. Desde el celular del capataz, escríbele al chip una foto con "filtración en el baño del 204".
 
 La sesión queda guardada (carpeta `.datos-whatsapp/` o volumen `whatsapp-datos`): al reiniciar no pide QR.
 Si se desvincula desde el celular, el puente borra la sesión y muestra un QR nuevo. Para cambiar de número,

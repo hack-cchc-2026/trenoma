@@ -32,7 +32,7 @@ Abre <http://localhost:3000> y entra como **Jefa de obra**.
 
 | # | Haz esto | Tiene que pasar | ¿Bien? |
 |---|---|---|---|
-| 1.1 | `Reportar`: «Falta la baranda en el pasillo P-301, pasa gente» | Tarjeta roja, P-301, J. Reyes, con solución | |
+| 1.1 | `Reportar`: «Falta la baranda en el pasillo P-201, pasa gente» | Tarjeta roja, P-201, J. Reyes, con solución | |
 | 1.2 | `Aprobar`: elige `H-101` y aprueba | Aviso «Aprobaste H-101» y sale de la lista | |
 | 1.3 | `Aprobar`: rechaza `H-032` sin motivo | Pide el motivo | |
 | 1.4 | `Plano`: toca `H-101` en la Lista del día | Se ve la solución y a quién se asignó | |
@@ -95,13 +95,13 @@ corepack pnpm --filter "@trenoma/agente" nucleo --ollama
 
 | # | Mensaje | Tiene que proponer | ¿Bien? |
 |---|---|---|---|
-| 3.1 | «Falta la baranda en el pasillo P-301, pasa gente» | Rojo, P-301, 1.4.2, J. Reyes. La solución parte por cerrar el paso | |
-| 3.2 | Foto [`foto-filtracion-d304.jpg`](foto-filtracion-d304.jpg) y «mira esto» | Filtración en D-304-B, M. Rojas. Cortar el agua y buscar el origen | |
-| 3.3 | «La ventana del estar 301 quedó sin sello, entra agua cuando llueve» | Amarillo, D-301-E, P. Salas | |
-| 3.4 | «El ducto de extracción del baño 202 está suelto» | D-202-B, cuadrilla de clima **sin trabajador**: no hay nadie disponible, y lo dice | |
+| 3.1 | «Falta la baranda en el pasillo P-201, pasa gente» | Rojo, P-201, 1.4.2, J. Reyes. La solución parte por cerrar el paso | |
+| 3.2 | Foto [`foto-filtracion-d204.jpg`](foto-filtracion-d204.jpg) y «mira esto» | Filtración en D-204-B, M. Rojas. Cortar el agua y buscar el origen | |
+| 3.3 | «La ventana del estar 201 quedó sin sello, entra agua cuando llueve» | Amarillo, D-201-E, P. Salas | |
+| 3.4 | «El ducto de extracción del baño 102 está suelto» | D-102-B, cuadrilla de clima **sin trabajador**: no hay nadie disponible, y lo dice | |
 | 3.5 | «Hay una filtración» | Pregunta dónde. No guarda nada | |
-| 3.6 | «Sigue saliendo agua por el piso del baño del 303» | Avisa que ya está en H-007. No crea otro | |
-| 3.7 | «Se ven los fierros en el pilar del dormitorio 1 del 302» | Manda a la oficina técnica antes de reparar | |
+| 3.6 | «Sigue saliendo agua por el piso del baño del 203» | Avisa que ya está en H-007. No crea otro | |
+| 3.7 | «Se ven los fierros en el pilar del dormitorio 1 del 202» | Manda a la oficina técnica antes de reparar | |
 
 ### Preguntas, como Carla
 

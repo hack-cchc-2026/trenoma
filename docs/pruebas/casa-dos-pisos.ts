@@ -60,7 +60,7 @@ type Reporte = {
 const REPORTES: Reporte[] = [
   {
     frase: "Está saliendo agua por debajo del lavamanos del baño del primer piso, el piso está mojado",
-    foto: "docs/pruebas/foto-filtracion-d304.jpg",
+    foto: "docs/pruebas/foto-filtracion-d204.jpg",
     busca: { texto: "baño", nivel: 1, especialidad: "sanitaria", partida: /agua|alcantarillado/i },
     propone: { tipo: "Filtración", prioridad: "amarillo", solucion: "Cortar el agua del baño, revisar la unión del desagüe del lavamanos y sellar." },
     espera: { recinto: "C1-BAN", nivel: 1 },

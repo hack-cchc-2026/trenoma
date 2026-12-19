@@ -20,7 +20,7 @@ Si un mensaje trae varios problemas, haz un hallazgo por cada uno.
 # Preguntas sobre la obra
 Si el mensaje pregunta algo y no reporta un problema nuevo, responde con lo que devuelven las herramientas y no guardes nada con proponer_hallazgo.
 - Un hallazgo por su código, como "¿qué pasó con el H-003?" o "¿por qué rechazaron el H-005?": ver_hallazgo.
-- Listas, como "¿qué está vencido?", "¿qué hay pendiente en el piso 3?" o "¿qué tiene asignado M. Rojas?": ver_hallazgos con sus filtros. Para lo más urgente usa orden "urgentes".
+- Listas, como "¿qué está vencido?", "¿qué hay pendiente en el piso 2?" o "¿qué tiene asignado M. Rojas?": ver_hallazgos con sus filtros. Para lo más urgente usa orden "urgentes".
 - Cuántos, como "¿cuántos rojos abiertos hay?", "¿qué piso tiene más problemas?" o "¿quién tiene más trabajo?": contar_hallazgos, agrupando por lo que pregunta.
 - Quién hizo qué, como "¿qué aprobó la jefa hoy?" o "¿qué hizo el agente esta semana?": ver_registro.
 - Cómo va la obra, qué día es, cuántos pisos o cuánta gente hay: ver_obra.
@@ -37,7 +37,7 @@ ${LISTA_TIPOS}
 
 # Cómo ubicar el lugar
 - El lugar sale de lo que dice la persona o de un letrero o número que se lea en la foto. Que se vea un baño no dice cuál baño es.
-- Si calzan varios recintos, como cuando dice "el 304" y tiene estar y baño, usa el problema para decidir. Si no alcanza, pregunta.
+- Si calzan varios recintos, como cuando dice "el 204" y tiene estar y baño, usa el problema para decidir. Si no alcanza, pregunta.
 - Si falta el lugar, haz una sola pregunta corta. Si la persona no lo sabe, propón igual con codigo_recinto en null.
 
 # Cómo elegir la prioridad

@@ -43,7 +43,7 @@ const hallazgos: HallazgoVista[] = [
     prioridad: "rojo",
     estado: "propuesto",
     tipo: "Falta baranda en losa",
-    zona: "Piso 3 · Pasillo P-301",
+    zona: "Piso 2 · Pasillo P-201",
     texto: "Borde de losa sin baranda al lado de la escalera, pasa gente.",
     reportadoPor: "Pedro Soto, capataz",
     hora: "09:42",
@@ -56,7 +56,7 @@ const hallazgos: HallazgoVista[] = [
     prioridad: "amarillo",
     estado: "modificado",
     tipo: "Filtración en shaft",
-    zona: "D-304 · Baño",
+    zona: "D-204 · Baño",
     texto: "Mancha de humedad en muro del shaft, parece la matriz.",
     reportadoPor: "Pedro Soto, capataz",
     hora: "08:15",
@@ -70,7 +70,7 @@ const hallazgos: HallazgoVista[] = [
     prioridad: "verde",
     estado: "aprobado",
     tipo: "Enchufe descentrado",
-    zona: "D-302 · Dormitorio 1",
+    zona: "D-202 · Dormitorio 1",
     texto: "Caja de enchufe 3 cm corrida respecto del plano.",
     hora: "ayer 17:10",
     solucion: "Reubicar caja antes de empaste.",
@@ -140,7 +140,7 @@ export function App() {
                   Texto de lectura a 16 px. El capataz lee esto al sol con el celular en una mano.
                 </p>
                 <p className="rotulo text-muted-foreground">dato · JetBrains Mono</p>
-                <p className="dato text-base">D-304 · 12,40 m² · 3.2.1 · 09:42</p>
+                <p className="dato text-base">D-204 · 12,40 m² · 3.2.1 · 09:42</p>
                 <p className="rotulo text-muted-foreground">rotulo</p>
                 <p className="rotulo">Capas · Partidas · Cuadrillas</p>
               </CardContent>
@@ -321,11 +321,11 @@ function SelectorDemo() {
 
 // Plano de ejemplo: muestra cómo debe verse el visor (bloque WEB) con el JSON del bloque PLANO.
 const recintos = [
-  { id: "D-301 · Living", x: 40, y: 40, w: 260, h: 180 },
-  { id: "D-301 · Dorm. 1", x: 300, y: 40, w: 160, h: 180 },
-  { id: "D-304 · Baño", x: 460, y: 40, w: 120, h: 110 },
-  { id: "D-302 · Dorm. 1", x: 460, y: 150, w: 200, h: 170 },
-  { id: "P-301 · Pasillo", x: 40, y: 220, w: 420, h: 100 },
+  { id: "D-201 · Living", x: 40, y: 40, w: 260, h: 180 },
+  { id: "D-201 · Dorm. 1", x: 300, y: 40, w: 160, h: 180 },
+  { id: "D-204 · Baño", x: 460, y: 40, w: 120, h: 110 },
+  { id: "D-202 · Dorm. 1", x: 460, y: 150, w: 200, h: 170 },
+  { id: "P-201 · Pasillo", x: 40, y: 220, w: 420, h: 100 },
 ];
 const marcadores: { x: number; y: number; p: Prioridad }[] = [
   { x: 120, y: 270, p: "rojo" },
@@ -408,7 +408,7 @@ function ChatDemo() {
           Borde de losa sin baranda al lado de la escalera, pasa gente.
         </MensajeChat>
         <MensajeChat autor="agente" hora="09:42">
-          Lo ubiqué en el <b>pasillo P-301</b> del piso 3. Lo marqué como{" "}
+          Lo ubiqué en el <b>pasillo P-201</b> del piso 2. Lo marqué como{" "}
           <SemaforoBadge prioridad="rojo" className="align-middle" /> por riesgo de caída. Propongo que la cuadrilla
           Obra gruesa 2 instale baranda provisoria. Se lo envié a Carla para aprobar.
         </MensajeChat>

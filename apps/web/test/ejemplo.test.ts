@@ -11,7 +11,7 @@ const jefa = usuarios.jefa_obra;
 
 const reportar = (m: ReturnType<typeof crearMemoria>) => {
   const { hallazgo } = respuestaEjemplo({
-    texto: "Falta la baranda en el pasillo P-301", fotoUrl: null, autor: usuarios.capataz, obraId: obra.id, ahora, numero: ++m.reportes,
+    texto: "Falta la baranda en el pasillo P-201", fotoUrl: null, autor: usuarios.capataz, obraId: obra.id, ahora, numero: ++m.reportes,
   });
   guardarPropuesta(m, hallazgo);
   return hallazgo;

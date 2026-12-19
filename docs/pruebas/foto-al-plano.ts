@@ -47,8 +47,8 @@ const PERSONAS = {
   jefaOtra: { sub: "bbbbbbbb-0000-4000-8000-000000000101", nombre: "Jefa Biobío", empresa_id: BIOBIO, rol: "jefa_obra" },
 } satisfies Record<string, { sub: string; nombre: string; empresa_id: string; rol: Rol }>;
 
-const FRASE = "Hay agua bajando por el muro del baño del D-304, viene del cielo";
-const RECINTO_ESPERADO = "D-304-B";
+const FRASE = "Hay agua bajando por el muro del baño del D-204, viene del cielo";
+const RECINTO_ESPERADO = "D-204-B";
 const TIPO_ESPERADO = "Filtración";
 
 // ─── Resultado ──────────────────────────────────────────────────────────────
@@ -320,7 +320,7 @@ async function main() {
         { type: "text", text: FRASE },
       ],
     };
-    const foto = archivo("docs/pruebas/foto-filtracion-d304.jpg");
+    const foto = archivo("docs/pruebas/foto-filtracion-d204.jpg");
     const [paraAgente] = (await fotosParaAgente([mensaje], async (url) =>
       url === fotoApp ? { tipo: "image/jpeg", datos: foto.buffer.slice(foto.byteOffset, foto.byteOffset + foto.byteLength) } : null,
     )) as (typeof mensaje)[];
