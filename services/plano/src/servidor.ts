@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { crearAutorizador } from "@trenoma/login";
-import { almacenEnMemoria, crearApp } from "./app.ts";
+import { join } from "node:path";
+import { almacenEnMemoria, crearApp, planosEnCarpeta } from "./app.ts";
 import { dibujosEnCarpeta, dibujosEnMemoria } from "./cad/almacen.ts";
 import { cargarSemilla } from "./semilla.ts";
 
@@ -11,7 +12,10 @@ if (!supabaseUrl) {
 }
 
 const puerto = Number(process.env.PORT ?? 4003);
-const almacen = almacenEnMemoria();
+// Planos de las obras: en carpeta si hay PLANOS_DIRECTORIO, o dentro de CAD_DIRECTORIO (mismo volumen del VPS).
+const carpetaPlanos = process.env.PLANOS_DIRECTORIO ?? (process.env.CAD_DIRECTORIO ? join(process.env.CAD_DIRECTORIO, "_planos") : undefined);
+const almacen = carpetaPlanos ? planosEnCarpeta(carpetaPlanos) : almacenEnMemoria();
+console.log(carpetaPlanos ? `Planos de las obras en ${carpetaPlanos}.` : "Planos de las obras en memoria: se pierden al reiniciar.");
 // Planos de las obras ficticias de datos/. PLANO_SEMILLA=0 parte sin ninguno.
 if (process.env.PLANO_SEMILLA !== "0") {
   const cargados = await cargarSemilla(almacen, new URL("../../../", import.meta.url));

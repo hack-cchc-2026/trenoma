@@ -15,10 +15,12 @@
  * Todas las rutas /api piden `Authorization: Bearer <token>`. `empresa_id` y `rol` salen solo
  * del token verificado. Los errores responden `ErrorApi`.
  */
-import { API, type ErrorApi, type Plano, type Rol, type Token } from "@trenoma/contracts";
+import { API, type ErrorApi, Plano, type Rol, type Token } from "@trenoma/contracts";
 import { ErrorSesion } from "@trenoma/login";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { z } from "zod";
 import { generarPlano } from "./generador.ts";
 import { ErrorModelo, esModeloIfc, leerIfc } from "./ifc.ts";
@@ -53,6 +55,35 @@ export function almacenEnMemoria(): AlmacenPlanos {
     },
     async buscar(empresa_id, obra_id) {
       return planos.get(clave(empresa_id, obra_id)) ?? null;
+    },
+  };
+}
+
+/**
+ * Planos en carpeta (3.23): un JSON por obra en `<carpeta>/<empresa>/<obra>.json`, para que lo editado o
+ * pasado desde un CAD no se pierda al reiniciar. Ids con caracteres seguros: nada sale de la carpeta.
+ */
+export function planosEnCarpeta(raiz: string): AlmacenPlanos {
+  const seguro = /^[A-Za-z0-9_-]{1,100}$/;
+  const ruta = (empresa: string, obra: string) => (seguro.test(empresa) && seguro.test(obra) ? join(raiz, empresa, `${obra}.json`) : null);
+  return {
+    async guardar(plano) {
+      const r = ruta(plano.empresa_id, plano.obra_id);
+      if (!r) throw new Error("Id de empresa u obra no válido para una carpeta.");
+      await mkdir(join(raiz, plano.empresa_id), { recursive: true });
+      // Escribe aparte y renombra: un corte a medio escribir no deja el plano dañado.
+      await writeFile(`${r}.tmp`, JSON.stringify(plano));
+      await rename(`${r}.tmp`, r);
+    },
+    async buscar(empresa_id, obra_id) {
+      const r = ruta(empresa_id, obra_id);
+      if (!r) return null;
+      try {
+        const p = Plano.safeParse(JSON.parse(await readFile(r, "utf8")));
+        return p.success && p.data.empresa_id === empresa_id && p.data.obra_id === obra_id ? p.data : null;
+      } catch {
+        return null;
+      }
     },
   };
 }

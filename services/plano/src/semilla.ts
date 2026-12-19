@@ -33,6 +33,8 @@ export const OBRAS_SEMILLA: ObraSemilla[] = [
 export async function cargarSemilla(almacen: AlmacenPlanos, raiz: URL, obras = OBRAS_SEMILLA): Promise<number> {
   let cargados = 0;
   for (const { empresa_id, obra_id, planilla } of obras) {
+    // Un plano ya guardado (editado o pasado desde un CAD, 3.23) no se pisa con la planilla.
+    if (await almacen.buscar(empresa_id, obra_id)) continue;
     let buf: Buffer;
     try {
       buf = readFileSync(new URL(planilla, raiz));

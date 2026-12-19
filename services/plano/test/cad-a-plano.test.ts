@@ -139,3 +139,28 @@ describe("rutas", () => {
     expect((await put(plano, auth("emp-andes", "capataz"))).status).toBe(403);
   });
 });
+
+describe("planos en carpeta", () => {
+  it("guardan y leen por empresa y obra, y no salen de la carpeta", async () => {
+    const { mkdtempSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { planosEnCarpeta } = await import("../src/app.ts");
+    const dir = mkdtempSync(join(tmpdir(), "planos-"));
+    try {
+      const almacen = planosEnCarpeta(dir);
+      const { plano } = planoDesdeCad(await leerArchivoCad(casa(6), datos), { obra_id: "obra-1" });
+      await almacen.guardar(plano);
+      expect((await almacen.buscar("emp-andes", "obra-1"))!.id).toBe(plano.id);
+      expect(await almacen.buscar("emp-biobio", "obra-1")).toBeNull();
+      expect(await almacen.buscar("../emp-andes", "obra-1")).toBeNull();
+      // La semilla no pisa un plano ya guardado.
+      const { cargarSemilla } = await import("../src/semilla.ts");
+      const n = await cargarSemilla(almacen, new URL("../../../", import.meta.url), [{ empresa_id: "emp-andes", obra_id: "obra-1", planilla: "datos/planilla-los-aromos.csv" }]);
+      expect(n).toBe(0);
+      expect((await almacen.buscar("emp-andes", "obra-1"))!.id).toBe(plano.id);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
