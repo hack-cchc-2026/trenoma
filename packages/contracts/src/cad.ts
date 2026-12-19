@@ -27,6 +27,24 @@ export const TextoCad = z.object({
 export type TextoCad = z.infer<typeof TextoCad>;
 
 /**
+ * 3.25 · Un bloque insertado en el dibujo (símbolo de luminaria, enchufe, WC, rejilla…), con la caja que ocupa
+ * en las mismas coordenadas que los trazos. Sus trazos siguen en `trazos` de cada capa; esto dice dónde va
+ * cada símbolo y cómo se llama su bloque, para reconocer instalaciones al pasar el CAD al plano.
+ */
+export const SimboloCad = z.object({
+  /** Nombre del bloque, como está en el archivo («LUMINARIA-60», «WC_Std»). */
+  bloque: z.string().min(1).max(255),
+  /** Centro de la caja. */
+  x: z.number(),
+  y: z.number(),
+  ancho: z.number().min(0),
+  largo: z.number().min(0),
+  /** 0 si se insertó directo en el dibujo; 1 o más si va dentro de otro bloque. */
+  anidado: z.int().min(0),
+});
+export type SimboloCad = z.infer<typeof SimboloCad>;
+
+/**
  * Una capa del archivo. Las coordenadas parten en (0, 0) arriba a la izquierda, con y hacia abajo
  * (igual que `Plano`), en metros si `en_metros`; si no, en las unidades del dibujo.
  */
@@ -37,6 +55,8 @@ export const CapaCad = z.object({
   /** Polilíneas abiertas: [x0, y0, x1, y1, ...]. Los arcos y curvas ya vienen en tramos. */
   trazos: z.array(z.array(z.number()).min(4)),
   textos: z.array(TextoCad),
+  /** 3.25 · Bloques insertados en esta capa. No viene en los dibujos subidos antes. */
+  simbolos: z.array(SimboloCad).optional(),
 });
 export type CapaCad = z.infer<typeof CapaCad>;
 
@@ -90,9 +110,9 @@ export function destinoCapaCadConocido(nombre: string): DestinoCapaCad | null {
   // Vistas que no son planta (elevaciones, cortes, detalles, techumbre), leyendas, notas, viñeta y la planta de otro piso como referencia.
   if (/elev|fachad|corte|detal|(^|[^a-z])(sect|section|detl|elev)([^a-z]|$)|leyend|legend|anot|annot|(^|[^a-z])anno([^a-z]|$)|(^|[^a-z])notas?([^a-z]|$)|(^|[^a-z])notes?([^a-z]|$)|titulo|title|border|vineta|planta (inferior|superior)|referenc|(^|[^a-z])tramas?([^a-z]|$)|cubierta|techumbre|limates|limahoya|canalon|gutter|roof|(^|[^a-z])tejas?([^a-z]|$)/.test(n)) return "omitir";
   if (/recint|room|espacio|space|area|zona|habit|local/.test(n)) return "recintos";
-  if (/elec|ilumin|alumbr|enchuf|fuerza|corrient|tablero|canaliz|luminar|^e[-_ ]/.test(n)) return "electrica";
-  if (/sanit|agua|alcant|desag|plum|hidra|cañer|caner|tuber|gas|pvc|^p[-_ ]|^ap[-_ ]|^ac[-_ ]|^ll[-_ ]/.test(n)) return "sanitaria";
-  if (/clima|hvac|ventil|ducto|aire|calef|extrac|^m[-_ ]/.test(n)) return "clima";
+  if (/elec|ilumin|alumbr|enchuf|fuerza|corrient|tablero|canaliz|luminar|interrup|datos|cctv|telefon|citofon|lighting|^e[-_ ]|^i\.?e[-_ .]/.test(n)) return "electrica";
+  if (/sanit|agua|alcant|desag|plum|hidra|cañer|caner|tuber|gas|pvc|incendio|red (humeda|seca)|sprinkler|rocia|pluvial|^p[-_ ]|^ap([-_ ]|$)|^af([-_ ]|$)|^acs?([-_ ]|$)|^alc([-_ ]|$)|^all([-_ ]|$)|^ll[-_ ]|^i\.?s[-_ .]/.test(n)) return "sanitaria";
+  if (/clima|hvac|ventil|ducto|aire|calef|extrac|inyecc|refriger|split|(^|[^a-z])vr[vf]([^a-z]|$)|difusor|^m[-_ ]|^i\.?c[-_ .]/.test(n)) return "clima";
   if (/estruc|struct|pilar|column|viga|losa|fundac|hormig|^s[-_ ]/.test(n)) return "estructura";
   if (/muro|wall|tabiq|arq|puerta|door|ventan|window|escal|stair|abertura|carpinter|(^|[^a-z])vanos?([^a-z]|$)|glaz|^a[-_ ]|^0$/.test(n)) return "arquitectura";
   return null;

@@ -15,7 +15,7 @@
  * Todas las rutas /api piden `Authorization: Bearer <token>`. `empresa_id` y `rol` salen solo
  * del token verificado. Los errores responden `ErrorApi`.
  */
-import { API, type ErrorApi, Plano, type Rol, type Token } from "@trenoma/contracts";
+import { API, type ErrorApi, Plano, type Rol, type Token, ubicarInstalaciones } from "@trenoma/contracts";
 import { ErrorSesion } from "@trenoma/login";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -187,7 +187,8 @@ export function crearApp({ autorizar, almacen = almacenEnMemoria(), dibujos = di
       if (codigos.has(k)) return fallar(c, "entrada_invalida", `El código ${r.codigo} está repetido en el mismo piso.`);
       codigos.add(k);
     }
-    const plano: Plano = { ...p, id: crypto.randomUUID(), empresa_id: token.empresa_id, validado: false, creado_en: new Date().toISOString() };
+    // 3.25: lo editado puede mover recintos o instalaciones; cada instalación vuelve a quedar en su recinto.
+    const plano: Plano = ubicarInstalaciones({ ...p, id: crypto.randomUUID(), empresa_id: token.empresa_id, validado: false, creado_en: new Date().toISOString() });
     await almacen.guardar(plano);
     return c.json(plano);
   });

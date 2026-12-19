@@ -104,7 +104,7 @@ corepack pnpm --filter "@trenoma/web" check
 | 3.1 | `Proyectos`, en «Casa CAD prueba»: **Añadir plano CAD** | Se abre «Añadir plano CAD» con el nombre de la construcción | |
 | 3.2 | Sube `casa-instalaciones.dxf` | Pasa a la pantalla de capas, con el dibujo a la izquierda | |
 | 3.3 | Revisa la capa propuesta para cada una | A-MUROS → Muros, RECINTOS → Recintos, AGUA POTABLE y ALCANTARILLADO → Sanitaria, E-ILUMINACION → Eléctrica, M-DUCTOS → Clima, S-PILARES → Estructura, TEXTOS, COTAS y MOBILIARIO → No usar | |
-| 3.4 | Piso 1, altura 2,4 → **Pasar al plano** | «Listo: 4 recintos y 20 muros e instalaciones en el piso 1», sin avisos | |
+| 3.4 | Piso 1, altura 2,4 → **Pasar al plano** | «Listo: 4 recintos y 20 muros e instalaciones en el piso 1», con un solo aviso: «Instalaciones reconocidas, cada una en su recinto: Luminaria (3).» | |
 | 3.5 | **Ver en plano** | 4 piezas: Estar comedor 30 m², Cocina 20 m², Dormitorio 18 m², `B-01` Baño 12 m². Capas: Arquitectura 7, Estructura 4, Eléctrica 5, Sanitaria 2, Clima 2 | |
 | 3.6 | 3D | Muros y pilares levantados; cañerías abajo, canales eléctricos y ductos arriba | |
 | 3.7 | Vuelve a «Añadir plano CAD», usa el mismo archivo con **piso 2** y sin marcar «Borrar los otros pisos» | El plano queda con Piso 1 y Piso 2 | |
@@ -113,6 +113,8 @@ corepack pnpm --filter "@trenoma/web" check
 | 3.10 | `Plano` → **Editar plano**: corrige el nombre de un recinto deducido y **Guardar plano** | Se guarda y se ve en `Plano` | |
 | 3.10b | Sube el DWG del duplex (`duplex-house-with-balcony.dwg`, dos plantas lado a lado, sin capa de recintos) y pásalo con «Borrar los otros pisos» y la casilla de plantas marcada | «Listo: … en los pisos 1 y 2». Avisos: unidades corregidas a metros, «2 plantas lado a lado… alineadas por la escalera» y nombres por muebles | |
 | 3.10c | **Ver en plano**, piso 1 y piso 2, y en 3D | Una casa de ~17 × 16 m con dos pisos uno sobre otro. Piso 1: Estar comedor, Cocina, Baño, Dormitorios, Escalera y 3 Terrazas. Piso 2: Baños, Dormitorios, Estar y Escalera, en el mismo lugar que la de abajo | |
+| 3.10d | Sube `services/plano/ejemplos/depto-instalaciones.dxf` y pásalo con «Borrar los otros pisos» | Aviso «Instalaciones reconocidas, cada una en su recinto: Enchufe (8), Luminaria (6), Interruptor (3)…». A-ARTEFACTOS va a «No usar», pero el WC, el lavamanos y la ducha igual aparecen | |
+| 3.10e | **Ver en plano** y toca el **Baño** (en 2D y en 3D) | Ficha «Instalaciones»: Eléctrica (Luminaria), Sanitaria (Ducha, Lavamanos, WC y metros de agua fría, agua caliente y alcantarillado), Clima (Rejilla, ducto de extracción). Lo de los otros recintos se ve tenue | |
 | 3.11 | Desde el celular, reporta como **capataz** algo en un recinto del plano nuevo | El agente ubica el hallazgo en ese recinto | |
 
 ### Que no se pierda y que nadie más lo vea

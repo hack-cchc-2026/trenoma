@@ -26,6 +26,7 @@ import {
   type Recinto,
   type ResultadoPlanoCad,
   type TextoCad,
+  ubicarInstalaciones,
 } from "@trenoma/contracts";
 import { nombreNivel } from "../generador.ts";
 import { areaDe } from "../ifc.ts";
@@ -34,18 +35,13 @@ import { murosDobles } from "./muros.ts";
 import { CAPA_ELECTRODOMESTICOS, CAPA_MUEBLES, nombresPorMuebles } from "./muebles.ts";
 import { centro, dentroDe as dentroPlanta, detectarPlantas, type Planta } from "./plantas.ts";
 import { deducirRecintosCad } from "./recintos-cad.ts";
+import { instalacionesDelPiso, listaEquipos, type SimboloM } from "./instalaciones-cad.ts";
 import { redondear } from "../util.ts";
 
 /** Espesor con que se dibuja un muro trazado como línea. */
 export const ESPESOR_TRAZO = 0.06;
 /** Tope de elementos por capa, para que el visor no se ahogue con planos enormes. */
 export const MAX_ELEMENTOS_CAPA = 6000;
-/** Altura típica desde el piso a la que va cada instalación (para el 3D). */
-const BASE_INSTALACION: Record<Exclude<CapaPlanoId, "arquitectura" | "estructura">, number> = {
-  electrica: 2.3,
-  sanitaria: 0.3,
-  clima: 2.55,
-};
 
 const r3 = (n: number) => redondear(n, 3);
 const ORDEN: CapaPlanoId[] = ["arquitectura", "estructura", "electrica", "sanitaria", "clima"];
@@ -212,6 +208,7 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
     destino: destinoDe(c.nombre),
     trazos: c.trazos.map((t) => aPuntos(t, k)).filter((ps) => ps.length >= 2),
     textos: c.textos.map((t) => ({ ...t, p: { x: t.x * k, y: t.y * k } })),
+    simbolos: (c.simbolos ?? []).map((s) => ({ bloque: s.bloque, p: { x: s.x * k, y: s.y * k }, ancho: s.ancho * k, largo: s.largo * k, anidado: s.anidado })),
   }));
 
   // Plantas lado a lado: cada una va a su piso, alineada sobre la primera. Las elevaciones y cortes, fuera.
@@ -229,6 +226,7 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
       ...c,
       trazos: c.trazos.filter((t) => dentroPlanta(centro(t), pl.eje, pl.desde, pl.hasta)).map((t) => t.map((p) => ({ x: p.x + pl.dx, y: p.y + pl.dy }))),
       textos: c.textos.filter((t) => dentroPlanta(t.p, pl.eje, pl.desde, pl.hasta)).map((t) => ({ ...t, p: { x: t.p.x + pl.dx, y: t.p.y + pl.dy } })),
+      simbolos: c.simbolos.filter((s) => dentroPlanta(s.p, pl.eje, pl.desde, pl.hasta)).map((s) => ({ ...s, p: { x: s.p.x + pl.dx, y: s.p.y + pl.dy } })),
     })),
   );
   // El plano parte en la esquina de lo que se usa (sin rótulo, cotas ni notas alrededor) y mide eso.
@@ -244,7 +242,9 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
       if (p.y > My) My = p.y;
     }
     const mover = (p: Punto) => ({ x: r3(p.x - mx), y: r3(p.y - my) });
-    porPlanta = porPlanta.map((cs) => cs.map((c) => ({ ...c, trazos: c.trazos.map((t) => t.map(mover)), textos: c.textos.map((t) => ({ ...t, p: mover(t.p) })) })));
+    porPlanta = porPlanta.map((cs) =>
+      cs.map((c) => ({ ...c, trazos: c.trazos.map((t) => t.map(mover)), textos: c.textos.map((t) => ({ ...t, p: mover(t.p) })), simbolos: c.simbolos.map((s) => ({ ...s, p: mover(s.p) })) })),
+    );
     ancho = Math.max(Mx - mx, 1);
     largo = Math.max(My - my, 1);
   }
@@ -285,7 +285,7 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
     elementos: [...(previo?.capas.find((c) => c.id === id)?.elementos.filter((e) => !nuevos.has(e.nivel)) ?? []), ...elementos.get(id)!],
   })).filter((c) => c.elementos.length > 0);
 
-  const plano = Plano.parse({
+  const plano = ubicarInstalaciones(Plano.parse({
     id: randomUUID(),
     empresa_id: dibujo.empresa_id,
     obra_id: dibujo.obra_id,
@@ -296,7 +296,7 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
     capas: capasPlano,
     validado: false,
     creado_en: (opciones.ahora ?? new Date()).toISOString(),
-  });
+  }));
   return { plano, capas: resumenCapas, avisos, pisos: niveles.map((n) => n.numero) };
 }
 
@@ -305,6 +305,8 @@ interface CapaMetros {
   destino: DestinoCapaCad;
   trazos: Punto[][];
   textos: TextoM[];
+  /** 3.25: bloques insertados (luminarias, enchufes, artefactos…). */
+  simbolos: SimboloM[];
 }
 
 /** Un piso: muros, instalaciones y recintos de las capas de una planta (ya en metros y en su lugar). */
@@ -364,7 +366,7 @@ function pisoDesdeCapas(capas: CapaMetros[], nivel: number, altura: number, tama
         paraMuros.push(ps);
         continue;
       }
-      agregar(destino, { id: randomUUID(), nivel, base: BASE_INSTALACION[destino], forma: "linea", puntos: ps });
+      // Instalaciones: las arma `instalacionesDelPiso` (3.25), con su tipo y sus equipos.
     }
     // Muros: las dos caras de un muro (líneas paralelas cercanas) van como un solo sólido con su grosor.
     if (paraMuros.length && (destino === "arquitectura" || destino === "estructura")) {
@@ -378,6 +380,11 @@ function pisoDesdeCapas(capas: CapaMetros[], nivel: number, altura: number, tama
     if (destino === "recintos") cuenta = capa.trazos.length;
     conteo.set(capa.nombre, cuenta);
   }
+  // 3.25 · Instalaciones: equipos (símbolos y figuras chicas) y redes con su tipo.
+  const inst = instalacionesDelPiso(capas, nivel, altura, MAX_ELEMENTOS_CAPA);
+  for (const [id, lista] of inst.elementos) elementos.get(id)!.push(...lista);
+  for (const [nombre, n] of inst.conteo) conteo.set(nombre, (conteo.get(nombre) ?? 0) + n);
+  if (inst.equipos.size) avisos.push(`${prefijoAviso}Instalaciones reconocidas, cada una en su recinto: ${listaEquipos(inst.equipos)}.`.replace(/….$/, "…"));
   for (const [id, lista] of elementos) {
     if (lista.length >= MAX_ELEMENTOS_CAPA) avisos.push(`${prefijoAviso}La capa ${id} tiene muchos trazos: se dejaron los primeros ${MAX_ELEMENTOS_CAPA}.`);
   }

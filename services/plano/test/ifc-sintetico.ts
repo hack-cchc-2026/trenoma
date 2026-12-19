@@ -20,8 +20,11 @@ export interface PisoSintetico {
   espacios?: (Caja & { nombre: string; nombreLargo: string })[];
   muros?: (Caja & { externo?: boolean })[];
   puertas?: Caja[];
-  tuberias?: Caja[];
+  /** Con `sistema` (3.25), la tubería va a un IfcDistributionSystem con ese PredefinedType. */
+  tuberias?: (Caja & { sistema?: string })[];
   cables?: Caja[];
+  /** 3.25 · Equipos de instalaciones: clase IFC4 («IFCSANITARYTERMINAL»), nombre y PredefinedType. */
+  equipos?: (Caja & { clase: string; nombre: string; predef?: string })[];
 }
 
 export function ifcSintetico(pisos: PisoSintetico[]): string {
@@ -85,7 +88,16 @@ export function ifcSintetico(pisos: PisoSintetico[]): string {
     }
     for (const t of piso.tuberias ?? []) {
       const { lugar, forma } = caja(t, piso.cota);
-      contenidos.push(e(`IFCPIPESEGMENT(${guid()},$,'Tubo',$,$,${lugar},${forma},$,.RIGIDSEGMENT.)`));
+      const tubo = e(`IFCPIPESEGMENT(${guid()},$,'Tubo',$,$,${lugar},${forma},$,.RIGIDSEGMENT.)`);
+      contenidos.push(tubo);
+      if (t.sistema) {
+        const sistema = e(`IFCDISTRIBUTIONSYSTEM(${guid()},$,'Sistema 1',$,$,$,.${t.sistema}.)`);
+        e(`IFCRELASSIGNSTOGROUP(${guid()},$,$,$,(${tubo}),$,${sistema})`);
+      }
+    }
+    for (const q of piso.equipos ?? []) {
+      const { lugar, forma } = caja(q, piso.cota);
+      contenidos.push(e(`${q.clase}(${guid()},$,'${q.nombre}',$,$,${lugar},${forma},$,${q.predef ? `.${q.predef}.` : "$"})`));
     }
     for (const t of piso.cables ?? []) {
       const { lugar, forma } = caja(t, piso.cota);

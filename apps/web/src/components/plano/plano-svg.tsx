@@ -17,6 +17,7 @@ import {
   type Marco,
   type MarcadorHallazgo,
 } from "../../lib/plano/geometria.ts";
+import { esEquipo, etiquetaInstalacion } from "../../lib/plano/instalaciones.ts";
 
 /** Unidades de SVG por metro. Con esto los textos y trazos quedan en "px" de plano. */
 export const ESCALA = 50;
@@ -51,6 +52,12 @@ export interface PlanoSvgProps {
   escala: number;
   /** Área en metros que se dibuja (el plano va al centro). Con el mismo marco, todos los planos tienen la misma escala. */
   marco?: Marco;
+  /** 3.25 · Recinto elegido: se marca y sus instalaciones se ven más fuertes que las del resto. */
+  recintoElegido?: string | null;
+  /** 3.25 · Tocar un recinto lo elige (o lo suelta si ya estaba elegido). */
+  onElegirRecinto?: (id: string | null) => void;
+  /** 3.25 · Recintos donde está cada instalación del piso (ver `ubicacionesDelNivel`). */
+  ubicaciones?: Map<string, string[]>;
   className?: string;
 }
 
@@ -58,7 +65,22 @@ export interface PlanoSvgProps {
 /** "D-204 · Baño" → "Baño": el código ya va en su propia línea. */
 const nombreCorto = (nombre: string) => nombre.split(" · ").at(-1) ?? nombre;
 
-export function PlanoSvg({ plano, nivel, capas, conAbajo = true, marcadores, semaforoZonas, seleccionado, onSeleccionar, escala, marco, className }: PlanoSvgProps) {
+export function PlanoSvg({
+  plano,
+  nivel,
+  capas,
+  conAbajo = true,
+  marcadores,
+  semaforoZonas,
+  seleccionado,
+  onSeleccionar,
+  escala,
+  marco,
+  recintoElegido = null,
+  onElegirRecinto,
+  ubicaciones,
+  className,
+}: PlanoSvgProps) {
   const [enfocado, setEnfocado] = useState<string | null>(null);
   const ancho = plano.ancho * ESCALA;
   const largo = plano.largo * ESCALA;
@@ -97,7 +119,10 @@ export function PlanoSvg({ plano, nivel, capas, conAbajo = true, marcadores, sem
       className={className}
       role="img"
       aria-label={`Plano de ${nombreNivel}: ${recintos.length} recintos, ${marcadores.length} hallazgos abiertos`}
-      onClick={() => onSeleccionar(null)}
+      onClick={() => {
+        onSeleccionar(null);
+        onElegirRecinto?.(null);
+      }}
     >
       <g data-capa="recintos">
         {zonas.map(({ r, p }) => (
@@ -109,6 +134,16 @@ export function PlanoSvg({ plano, nivel, capas, conAbajo = true, marcadores, sem
             stroke={p ? semaforo[p].fill : neutro.tinta}
             strokeWidth={p ? 2 : 1}
             strokeOpacity={p ? 1 : 0.45}
+            className={onElegirRecinto ? "cursor-pointer" : undefined}
+            onClick={
+              onElegirRecinto
+                ? (ev) => {
+                    ev.stopPropagation();
+                    onSeleccionar(null);
+                    onElegirRecinto(recintoElegido === r.id ? null : r.id);
+                  }
+                : undefined
+            }
           >
             <title>{`${r.nombre} · ${formatoM2(r.m2)}${p ? ` · ${PRIORIDAD[p].etiqueta} · ${PRIORIDAD[p].plazo}` : ""}`}</title>
           </polygon>
@@ -141,11 +176,40 @@ export function PlanoSvg({ plano, nivel, capas, conAbajo = true, marcadores, sem
       {ORDEN_CAPAS.map((id) =>
         capas[id] ? (
           <g key={id} data-capa={id}>
-            {elementosDelNivel(plano, id, nivel).map((e) => (
-              <Elemento key={e.id} capa={id} elemento={e} />
-            ))}
+            {elementosDelNivel(plano, id, nivel).map((e) => {
+              const donde = ubicaciones?.get(e.id);
+              return (
+                <Elemento
+                  key={e.id}
+                  capa={id}
+                  elemento={e}
+                  tenue={!!recintoElegido && !!ubicaciones?.has(e.id) && !donde?.includes(recintoElegido)}
+                  titulo={ubicaciones?.has(e.id) ? etiquetaInstalacion(plano, id, e, donde) : null}
+                  onTocar={
+                    onElegirRecinto && donde?.length
+                      ? () => {
+                          onSeleccionar(null);
+                          // Tocar una instalación elige su recinto (si ya está elegido, el siguiente que recorre).
+                          const i = donde.indexOf(recintoElegido ?? "");
+                          onElegirRecinto(donde[(i + 1) % donde.length]!);
+                        }
+                      : undefined
+                  }
+                />
+              );
+            })}
           </g>
         ) : null,
+      )}
+
+      {recintoElegido && (
+        <g data-capa="recinto-elegido" pointerEvents="none" aria-hidden>
+          {recintos
+            .filter((r) => r.id === recintoElegido)
+            .map((r) => (
+              <polygon key={r.id} points={puntosSvg(r.poligono, ESCALA)} fill="none" stroke={azul.azul} strokeWidth={3.5} strokeLinejoin="round" />
+            ))}
+        </g>
       )}
 
       {/* Rótulos encima de las capas, con halo para leerse sobre cañerías y cables. */}
@@ -238,9 +302,33 @@ export function PlanoSvg({ plano, nivel, capas, conAbajo = true, marcadores, sem
   );
 }
 
-function Elemento({ capa, elemento }: { capa: CapaPlanoId; elemento: ElementoPlano }) {
+/** `tenue`: instalación fuera del recinto elegido. `titulo`: qué es y dónde está (3.25), al pasar el mouse. */
+function Elemento({
+  capa,
+  elemento,
+  tenue = false,
+  titulo = null,
+  onTocar,
+}: {
+  capa: CapaPlanoId;
+  elemento: ElementoPlano;
+  tenue?: boolean;
+  titulo?: string | null;
+  onTocar?: () => void;
+}) {
   const estilo = ESTILO_LINEA[capa];
   const tinta = color[capa];
+  const opacidad = tenue ? 0.18 : undefined;
+  const tocar = onTocar
+    ? {
+        className: "cursor-pointer",
+        onClick: (ev: { stopPropagation: () => void }) => {
+          ev.stopPropagation();
+          onTocar();
+        },
+      }
+    : {};
+  const pista = titulo ? <title>{titulo}</title> : null;
   if (elemento.forma === "linea") {
     return (
       <polyline
@@ -251,7 +339,19 @@ function Elemento({ capa, elemento }: { capa: CapaPlanoId; elemento: ElementoPla
         strokeDasharray={estilo.guiones}
         strokeLinecap={capa === "electrica" ? "round" : "butt"}
         strokeLinejoin="round"
-      />
+        opacity={opacidad}
+        {...tocar}
+      >
+        {pista}
+      </polyline>
+    );
+  }
+  // Equipo (luminaria, enchufe, WC, rejilla): relleno lleno con borde blanco, para que se vea chico y claro.
+  if (esEquipo(capa, elemento)) {
+    return (
+      <polygon points={puntosSvg(elemento.puntos, ESCALA)} fill={tinta} fillOpacity={0.9} stroke={neutro.superficie} strokeWidth={1} opacity={opacidad} {...tocar}>
+        {pista}
+      </polygon>
     );
   }
   const instalacion = RELLENO[capa] < 1 && capa !== "arquitectura";
@@ -263,7 +363,11 @@ function Elemento({ capa, elemento }: { capa: CapaPlanoId; elemento: ElementoPla
       stroke={instalacion ? tinta : "none"}
       strokeWidth={instalacion ? 1.5 : 0}
       strokeDasharray={instalacion ? estilo.guiones : undefined}
-    />
+      opacity={opacidad}
+      {...tocar}
+    >
+      {pista}
+    </polygon>
   );
 }
 

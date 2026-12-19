@@ -25,6 +25,8 @@ export class ErrorCad extends Error {
 /** Topes para que un plano enorme no tumbe el servicio ni el navegador. */
 export const MAX_PUNTOS = 400_000;
 export const MAX_TEXTOS = 20_000;
+/** 3.25 · Tope de símbolos (bloques insertados) que se guardan por elemento del dibujo. */
+export const MAX_SIMBOLOS = 20_000;
 const MAX_PROFUNDIDAD = 8;
 
 export interface DibujoLeido {
@@ -108,10 +110,21 @@ interface TextoCrudo {
   angulo: number; // grados, contra el reloj (como CAD)
   texto: string;
 }
+/** 3.25 · Bloque insertado, con la caja de lo que dibujó (coordenadas del dibujo, y hacia arriba). */
+interface SimboloCrudo {
+  capa: string;
+  bloque: string;
+  anidado: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
 /** Un elemento ya expandido: sus trazos y textos, para poder dejarlo fuera completo si está lejos. */
 interface Elemento {
   trazos: Acumulado[];
   textos: TextoCrudo[];
+  simbolos: SimboloCrudo[];
 }
 
 function segmentos(angulo: number): number {
@@ -342,7 +355,22 @@ function expandir(e: Entidad, m: Matriz, capaPadre: string | null, prof: number,
                 multiplicar(girar(((e.rotation ?? 0) * Math.PI) / 180), multiplicar(mover(dx, dy), multiplicar(escalar(e.xScale ?? 1, e.yScale ?? 1), mover(-base.x, -base.y)))),
               );
         const nueva = multiplicar(mm, local);
+        const desde = el.trazos.length;
         for (const hija of bloque.entities ?? []) expandir(hija as Entidad, nueva, capa, prof + 1, ctx, el, [...pila, nombre]);
+        // 3.25: dónde quedó el símbolo, para reconocer luminarias, enchufes, artefactos… al pasarlo al plano.
+        if (e.type === "INSERT" && el.trazos.length > desde && el.simbolos.length < MAX_SIMBOLOS) {
+          let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+          for (let i = desde; i < el.trazos.length; i++) {
+            const ps = el.trazos[i]!.puntos;
+            for (let j = 0; j + 1 < ps.length; j += 2) {
+              if (ps[j]! < x0) x0 = ps[j]!;
+              if (ps[j]! > x1) x1 = ps[j]!;
+              if (ps[j + 1]! < y0) y0 = ps[j + 1]!;
+              if (ps[j + 1]! > y1) y1 = ps[j + 1]!;
+            }
+          }
+          if ([x0, y0, x1, y1].every(Number.isFinite)) el.simbolos.push({ capa, bloque: nombre, anidado: prof, x0, y0, x1, y1 });
+        }
       };
       const filas = Math.max(1, Math.min(100, e.rowCount ?? 1));
       const columnas = Math.max(1, Math.min(100, e.columnCount ?? 1));
@@ -413,7 +441,7 @@ export function leerDxf(texto: string): DibujoLeido {
       papel++;
       continue;
     }
-    const el: Elemento = { trazos: [], textos: [] };
+    const el: Elemento = { trazos: [], textos: [], simbolos: [] };
     expandir(e, IDENTIDAD, null, 0, ctx, el, []);
     if (el.trazos.length || el.textos.length) elementos.push(el);
   }
@@ -477,6 +505,7 @@ export function leerDxf(texto: string): DibujoLeido {
 
   let puntos = 0;
   let textos = 0;
+  let simbolos = 0;
   let cortado = false;
   for (const el of dentro) {
     for (const t of el.trazos) {
@@ -501,6 +530,19 @@ export function leerDxf(texto: string): DibujoLeido {
       capaDe(t.capa).textos.push(tc);
       textos++;
     }
+    for (const sb of el.simbolos) {
+      if (simbolos >= MAX_SIMBOLOS) break;
+      const c = capaDe(sb.capa);
+      (c.simbolos ??= []).push({
+        bloque: legible(sb.bloque).slice(0, 255) || "bloque",
+        x: aX((sb.x0 + sb.x1) / 2),
+        y: aY((sb.y0 + sb.y1) / 2),
+        ancho: Math.max(0, r((sb.x1 - sb.x0) * factor)),
+        largo: Math.max(0, r((sb.y1 - sb.y0) * factor)),
+        anidado: sb.anidado,
+      });
+      simbolos++;
+    }
     if (cortado) break;
   }
   if (cortado) avisos.push(`El plano es muy grande: se muestran los primeros ${puntos.toLocaleString("es-CL")} puntos y ${textos.toLocaleString("es-CL")} textos.`);
@@ -514,7 +556,7 @@ export function leerDxf(texto: string): DibujoLeido {
 
   const orden = Object.keys(tabla).map(legible);
   const lista = [...capas.values()]
-    .filter((c) => c.trazos.length || c.textos.length)
+    .filter((c) => c.trazos.length || c.textos.length || c.simbolos?.length)
     .sort((a, b) => {
       const ia = orden.indexOf(a.nombre);
       const ib = orden.indexOf(b.nombre);

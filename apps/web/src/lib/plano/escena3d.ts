@@ -8,6 +8,7 @@
 import type { CapaPlanoId, Plano, Prioridad, Punto, Recinto } from "@trenoma/contracts";
 import { capa as color, plano3d, semaforo } from "@trenoma/ui/tokens";
 import { elementosDelNivel, nivelesDeAbajo, ORDEN_CAPAS, recintosDelNivel, type MarcadorHallazgo } from "./geometria.ts";
+import { esEquipo } from "./instalaciones.ts";
 
 /** Grosor de la losa de cada recinto. */
 export const GROSOR_LOSA = 0.06;
@@ -38,6 +39,8 @@ export interface Linea {
   /** Altura a la que corre, desde el piso del nivel. */
   altura: number;
   color: string;
+  /** 3.25 · Menos de 1 si está fuera del recinto elegido. */
+  opacidad?: number;
 }
 
 export interface Zona {
@@ -47,6 +50,8 @@ export interface Zona {
   colorLosa: string;
   /** Volumen translúcido hasta el cielo del piso, solo para recintos con semáforo. */
   volumen: { altura: number; color: string; opacidad: number } | null;
+  /** 3.25 · Recinto elegido para ver sus instalaciones: bordes marcados. */
+  elegido?: boolean;
 }
 
 /**
@@ -150,6 +155,8 @@ export function escenaDelNivel(
   semaforoZonas: Map<string, Prioridad>,
   conAbajo = true,
   conTecho = false,
+  /** 3.25 · Con un recinto elegido, las instalaciones de otros recintos quedan tenues. */
+  elegido: { recinto: string; ubicaciones: Map<string, string[]> } | null = null,
 ): EscenaNivel {
   const alturaNivel = plano.niveles.find((n) => n.numero === nivel)?.altura ?? plano3d.alturaPiso;
   const conSemaforo = capas.hallazgos ? semaforoZonas : new Map<string, Prioridad>();
@@ -161,8 +168,10 @@ export function escenaDelNivel(
       prioridad,
       colorLosa: prioridad ? semaforo[prioridad].suave : color.recinto,
       volumen: prioridad ? { altura: alturaNivel, color: semaforo[prioridad].fill, opacidad: 0.16 } : null,
+      elegido: elegido?.recinto === recinto.id,
     };
   });
+  const tenue = (id: string) => !!elegido && !!elegido.ubicaciones.has(id) && !elegido.ubicaciones.get(id)!.includes(elegido.recinto);
 
   const solidos: Solido[] = [];
   const lineas: Linea[] = [];
@@ -170,10 +179,12 @@ export function escenaDelNivel(
     if (!capas[capa]) continue;
     for (const e of elementosDelNivel(plano, capa, nivel)) {
       if (e.forma === "poligono") {
-        solidos.push({ id: e.id, capa, contorno: e.puntos, base: e.base, altura: e.altura, color: color[capa], opacidad: OPACIDAD[capa] });
+        // Equipos chicos (luminaria, WC, rejilla) macizos para que se vean; shafts y ductos anchos, translúcidos.
+        const op = OPACIDAD[capa] < 1 && esEquipo(capa, e) ? 0.9 : OPACIDAD[capa];
+        solidos.push({ id: e.id, capa, contorno: e.puntos, base: e.base, altura: e.altura, color: color[capa], opacidad: tenue(e.id) ? 0.12 : op });
       } else {
         // Una cañería a nivel de piso quedaría enterrada en la losa: se sube lo justo.
-        lineas.push({ id: e.id, capa, puntos: e.puntos, altura: Math.max(e.base, GROSOR_LOSA + RADIO_LINEA), color: color[capa] });
+        lineas.push({ id: e.id, capa, puntos: e.puntos, altura: Math.max(e.base, GROSOR_LOSA + RADIO_LINEA), color: color[capa], ...(tenue(e.id) ? { opacidad: 0.15 } : {}) });
       }
     }
   }
