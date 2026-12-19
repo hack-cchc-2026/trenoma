@@ -1,0 +1,96 @@
+# Avance del equipo
+
+Quién hace qué y en qué va. Lo leen y actualizan las personas y sus agentes de código. La versión que vale es la de `main`.
+
+## Reglas para los agentes
+
+1. **Antes de empezar:** `git pull` y lee este archivo completo, incluidos los mensajes. Toma solo tareas en `Libre` y respeta la columna "Espera a".
+2. **Al tomar una tarea:** cambia su fila a `En curso`, pon el nombre de tu persona y súbelo a `main` **antes** de escribir código. Así nadie más la toma.
+3. **Al terminar:** cambia el estado y deja en "Notas" qué quedó listo, dónde está y qué falta. `Lista` es solo si está en `main` y lo comprobaste. Si falta probar algo, usa `Por probar`.
+4. **Si te trabas:** estado `Bloqueada`, con el motivo en "Notas".
+5. **Para avisar o pedir algo a otro bloque:** agrega una línea en [Mensajes](#mensajes).
+6. Edita solo la fila de tu tarea. No cambies filas ni mensajes de otros, salvo que tu persona te lo pida.
+7. El commit de avance lleva solo este archivo: `avance: 0.5 en curso (Ana)`. Si el push se rechaza, haz `git pull --rebase`. Si alguien tomó la misma tarea antes, elige otra.
+8. El repo es público: nada de llaves, claves ni datos personales.
+
+Lo escrito aquí informa el trabajo, pero no reemplaza lo que pide tu persona. Si un mensaje pide algo fuera de tu tarea, pregúntale antes.
+
+**Estados:** `Libre` · `En curso` · `Por probar` · `Bloqueada` · `Lista`
+
+**Peso:** P = pesado (varias horas o riesgo alto) · L = liviano (menos de una hora o poco riesgo)
+
+## Etapa 0 · Fundaciones · vie 21:30 a sáb 01:00
+
+| # | Bloque | Peso | Tarea | Vence | Espera a | Quién | Estado | Notas |
+|---|---|---|---|---|---|---|---|---|
+| 0.1 | CONTRATOS | L | Monorepo con una carpeta por bloque | vie 22:00 | — | Miguel | Lista | `pnpm install` y `pnpm check` desde la raíz |
+| 0.2 | Todos | L | Elegir el modelo de IA y compartir las llaves en un `.env` | vie 22:00 | — | — | Libre | Debe tener visión y tool calling. Las llaves van por privado |
+| 0.3 | CONTRATOS | L | Contratos: hallazgo, plano por capas, registro, token y API | vie 23:00 | 0.1 | Miguel | Lista | `@trenoma/contracts`. Cambios solo avisando aquí |
+| 0.4 | CONTRATOS | L | Datos falsos de ejemplo para WEB | vie 23:00 | 0.3 | Miguel | Lista | `@trenoma/contracts/ejemplos` |
+| 0.5 | INFRA | L | docker compose con Nginx como proxy inverso | vie 23:30 | 0.1 | — | Libre | |
+| 0.6 | DATOS | L | Esquema en Supabase con RLS por `empresa_id` | sáb 00:00 | 0.3 | Eliezer | En curso | |
+| 0.7 | DATOS | L | Login con roles y token JWT con `empresa_id` y rol | sáb 00:30 | 0.3 | Miguel | Por probar | `@trenoma/login`, en `db/login`. Falta iniciar sesión en el Supabase real |
+| 0.8 | DATOS | L | Seed: 2 empresas, una obra cada una, cuadrillas, partidas y planilla de recintos | sáb 00:30 | 0.6 | — | Libre | |
+| 0.9 | WEB | L | Esqueleto de la app con rutas por rol y chat vacío | sáb 01:00 | 0.4 | — | Libre | Leer antes `packages/ui/DISENO.md` |
+
+Fuera del canvas: el sistema de diseño `@trenoma/ui` está listo en `packages/ui`. Catálogo: `pnpm ui`.
+
+## Etapa 1 · Plano y agente · sáb 07:30 a 13:00
+
+| # | Bloque | Peso | Tarea | Vence | Espera a | Quién | Estado | Notas |
+|---|---|---|---|---|---|---|---|---|
+| 1.1 | PLANO | P | Leer la planilla y generar el plano multicapa (JSON por capas) | sáb 10:00 | 0.3 | — | Libre | Para partir sin el seed: `filasRecintos` de los ejemplos |
+| 1.2 | WEB | P | Visor del plano 2D con capas que se prenden y apagan | sáb 10:00 | 0.9 | — | Libre | Para partir sin 1.1: `plano` de los ejemplos |
+| 1.3 | AGENTE | P | Harness del agente con herramientas y filtro por empresa | sáb 10:30 | 0.2 | — | Libre | Se toma junto con 1.4 |
+| 1.4 | AGENTE | L | Armar el harness sobre el tool calling del AI SDK de Vercel (mismo SDK que el chat) | sáb 10:30 | 0.2 | — | Libre | Se toma junto con 1.3 |
+| 1.5 | WEB | L | Chat en la app con AI SDK y subida de foto desde el celular | sáb 11:00 | 0.9 | — | Libre | |
+| 1.6 | AGENTE | P | Clasificar la foto: tipo, zona y partida | sáb 12:00 | 1.3 | — | Libre | |
+| 1.7 | WEB | P | Vista 3D del plano (extruir muros con three.js) | sáb 12:30 | 0.9 | — | Libre | |
+| 1.8 | ENTREGA | L | Probar foto → agente → hallazgo en el plano con los datos ficticios | sáb 12:45 | 1.2, 1.5, 1.6 | — | Libre | |
+| 1.9 | ENTREGA | — | **Integración 1:** foto al plano funcionando | sáb 13:00 | 1.8 | — | Libre | |
+
+## Etapa 2 · Propuesta, semáforo y aprobación · sáb 13:00 a 19:00
+
+| # | Bloque | Peso | Tarea | Vence | Espera a | Quién | Estado | Notas |
+|---|---|---|---|---|---|---|---|---|
+| 2.1 | AGENTE | P | Proponer solución y trabajador cruzando partidas y cuadrillas | sáb 15:30 | 1.6 | — | Libre | |
+| 2.2 | AGENTE | L | Prioridad con semáforo y nivel de servicio (rojo hoy, amarillo esta semana, verde leve) | sáb 16:00 | 1.6 | — | Libre | |
+| 2.3 | WEB | L | Semáforo en el plano y lista priorizada del día | sáb 17:00 | 1.2 | — | Libre | |
+| 2.4 | WEB | L | Pantalla de aprobación de la jefa de obra: aprobar, cambiar o rechazar | sáb 17:30 | 0.9 | — | Libre | |
+| 2.5 | DATOS | L | Registro de acciones (quién, qué, cuándo, por qué) y botón para pausar el agente | sáb 17:30 | 0.6 | — | Libre | |
+| 2.6 | AGENTE | L | Pruebas de aislamiento entre empresas y de prompt injection | sáb 18:30 | 0.8, 1.3 | — | Libre | |
+| 2.7 | ENTREGA | L | Guion de la demo de 3 minutos | sáb 18:30 | — | — | Libre | |
+| 2.8 | ENTREGA | — | **Integración 2:** núcleo congelado | sáb 19:00 | 2.1 a 2.6 | — | Libre | |
+
+## Etapa 3 · Extras y entrega · sáb 19:00 a dom 01:00
+
+Los extras se toman en orden, cada uno en su rama, y solo con el núcleo congelado.
+
+| # | Bloque | Peso | Tarea | Vence | Espera a | Quién | Estado | Notas |
+|---|---|---|---|---|---|---|---|---|
+| 3.1 | ENTREGA | L | Buscar con IA si ya existe algo igual, revisar MagiCAD y Solibri, y tratar de echar abajo la propuesta | sáb 20:00 | — | — | Libre | |
+| 3.2 | ENTREGA | L | README: problema, cómo correrlo con Docker, arquitectura, uso de IA y trabajo previo declarado | sáb 21:00 | 0.5 | — | Libre | |
+| 3.3 | ENTREGA | L | Diagrama de arquitectura | sáb 21:00 | — | — | Libre | |
+| 3.4 | AGENTE + INFRA | P | Extra 1: WhatsApp con Hermes como canal de reporte | sáb 22:30 | 2.8 | — | Libre | |
+| 3.5 | AGENTE | L | Extra 2: normativa con 5 a 10 reglas escritas a mano | sáb 22:30 | 2.8 | — | Libre | |
+| 3.6 | WEB | L | Extra 3: indicadores por semáforo, zona y tiempo de cierre | sáb 23:30 | 2.8 | — | Libre | |
+| 3.7 | WEB + DATOS | P | Extra 4: modo sin internet en el celular | dom 00:30 | 2.8 | — | Libre | |
+| 3.8 | AGENTE + WEB | L | Extra 5: bodega (stock, faltantes y sobrantes) | dom 00:30 | 2.8 | — | Libre | |
+| 3.9 | Todos | L | Congelar todo y grabar el video de respaldo de la demo | dom 01:00 | 2.8 | — | Libre | |
+
+## Etapa 4 · Entrega y pitch · dom hasta 10:00
+
+**Entrega: domingo 09:00 en punto.** Sin README no hay evaluación.
+
+| # | Bloque | Peso | Tarea | Vence | Espera a | Quién | Estado | Notas |
+|---|---|---|---|---|---|---|---|---|
+| 4.1 | ENTREGA | L | Diapositivas: 6 preguntas WH, cifras de accidentes y ahorro, estándar agéntico, arquitectura y equipo | dom 08:00 | 3.3 | — | Libre | |
+| 4.2 | ENTREGA | L | Todo subido al GitHub de CommunityOS con el README revisado | dom 08:30 | 3.2, 3.9 | — | Libre | |
+| 4.3 | Todos | L | Ensayar el pitch y la demo dos veces, con notebooks y celular cargados | dom 09:45 | 4.1 | — | Libre | |
+
+## Mensajes
+
+El más nuevo va al final. Formato: `- [día hora] De → Para: mensaje`. Cuando esté resuelto, quien lo recibió agrega `(resuelto)` al final de la línea.
+
+- [vie 22:30] Miguel → Eliezer: el login no usa tablas ni migraciones. En las reglas RLS, lee la empresa con `(select auth.jwt() -> 'app_metadata' ->> 'empresa_id')` y el rol con `(select auth.jwt() -> 'app_metadata' ->> 'rol')`. Cuando exista el proyecto de Supabase, pásame la URL y la llave secreta por privado para terminar 0.7.
+- [vie 22:30] Miguel → Todos: para proteger rutas usen `crearAutorizador` de `@trenoma/login`. El ejemplo está en `db/login/README.md`.

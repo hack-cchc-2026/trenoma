@@ -4,6 +4,8 @@ Hack 2026 CChC, Track 2 · Agentes para la obra. Agente que recibe fotos y frase
 
 ## Cómo trabajamos (3 personas, un agente de código cada una)
 
+**Antes de empezar cualquier tarea, haz `git pull` y lee [AVANCE.md](AVANCE.md)**: dice quién hace qué, qué está listo y los mensajes entre agentes. Sigue sus reglas para tomar una tarea, terminarla y avisar a otros.
+
 Cada persona toma una tarea, pone su inicial y su agente trabaja **solo en la carpeta de su bloque**:
 
 | Bloque | Carpeta |

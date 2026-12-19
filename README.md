@@ -4,6 +4,8 @@ Repositorio del equipo **Trenoma** en el Hack 2026 CChC (18 al 20 de diciembre d
 
 **Track:** Agentes para la obra
 
+Quién hace qué y en qué va cada tarea: [AVANCE.md](AVANCE.md).
+
 ## Estructura
 
 Una carpeta por bloque. Cada persona toma una tarea y trabaja solo en la carpeta de ese bloque, en su propia rama.
