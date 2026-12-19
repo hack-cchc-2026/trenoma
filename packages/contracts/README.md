@@ -19,6 +19,16 @@ const entrada = API.decidir.entrada.parse(cuerpo);
 | `src/token.ts` | Datos del JWT: usuario, `empresa_id` y rol |
 | `src/api.ts` | Rutas, roles permitidos, entradas, salidas y errores |
 
+## Datos de ejemplo
+
+Para avanzar sin backend. Son ficticios y están validados contra los esquemas:
+
+```ts
+import { cuadrillas, hallazgos, plano, registro, usuarios } from "@trenoma/contracts/ejemplos";
+```
+
+Incluyen un usuario por rol, un plano de dos pisos con sus 5 capas, `filasRecintos` (la misma planta como planilla) y hallazgos en todos los estados. H-032 viene sin foto, zona ni asignación, para probar el caso incompleto.
+
 ## Reglas
 
 - `empresa_id` y `rol` salen solo del token verificado. Además, el servicio comprueba que `obra_id` y cualquier otro id recibido sean de esa empresa; si no, responde `no_existe`.

@@ -5,7 +5,8 @@
   "description": "Contratos compartidos de MODUAR: esquemas zod y tipos.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./ejemplos": "./src/ejemplos.ts"
   },
   "scripts": {
     "check": "tsc --noEmit && node --test"
