@@ -42,7 +42,12 @@ export function PasarCad({ dibujo, obraId, puede }: { dibujo: DibujoCad; obraId:
         setResultado({ error: "Revisa el piso (1 = planta baja, -1 = subterráneo) y la altura en metros." });
         return;
       }
-      setResultado(await pasarPlanoCad(obraId, dibujo.id, { nivel: n, altura: h, reemplazar, separar_plantas: separar, capas, ...(escala !== "auto" ? { escala: Number(escala) } : {}) }));
+      // Si la acción se corta (servicio ocupado, Nginx), se avisa aquí: así no se pierden las capas elegidas.
+      try {
+        setResultado(await pasarPlanoCad(obraId, dibujo.id, { nivel: n, altura: h, reemplazar, separar_plantas: separar, capas, ...(escala !== "auto" ? { escala: Number(escala) } : {}) }));
+      } catch {
+        setResultado({ error: "No se pudo pasar el plano: el servicio de planos no respondió a tiempo. Vuelve a intentar, o prueba sin separar plantas." });
+      }
     });
 
   const conteo = (nombre: string) => dibujo.capas.find((c) => c.nombre === nombre)?.trazos.length ?? 0;

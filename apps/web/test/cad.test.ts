@@ -66,6 +66,19 @@ test("los errores del archivo llegan tal cual; los demás, con un mensaje de la 
     throw new TypeError("fetch failed");
   }) as typeof fetch;
   await assert.rejects(listarDibujosCad({ obraId: "o", token: "t", base: "" }), (e: ErrorCadWeb) => e.codigo === "red");
+  // El 500 no llega como «respondió 500»: se dice qué probar.
+  responder(500, { error: { codigo: "interno", mensaje: "RangeError" } });
+  await assert.rejects(listarDibujosCad({ obraId: "o", token: "t", base: "" }), (e: ErrorCadWeb) => e.codigo === "interno" && /no pudo procesar/.test(e.message));
+  responder(500, "<html>caído</html>");
+  await assert.rejects(listarDibujosCad({ obraId: "o", token: "t", base: "" }), (e: ErrorCadWeb) => !/respondió/.test(e.message));
+  // Toda llamada lleva tiempo máximo; si se cumple, se avisa claro.
+  let conSenal = false;
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    conSenal = init?.signal instanceof AbortSignal;
+    throw new DOMException("tardó", "TimeoutError");
+  }) as typeof fetch;
+  await assert.rejects(listarDibujosCad({ obraId: "o", token: "t", base: "" }), (e: ErrorCadWeb) => e.codigo === "tiempo" && /tardó demasiado/.test(e.message));
+  assert.ok(conSenal);
 });
 
 test("revisión en el navegador: extensión, vacío y tamaño", () => {

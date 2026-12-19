@@ -33,7 +33,7 @@ export function ListaCad({
   const borrar = (id: string) =>
     empezar(async () => {
       if (!obraId) return;
-      const r = await borrarPlanoCad(obraId, id);
+      const r = await borrarPlanoCad(obraId, id).catch(() => ({ error: "No se sabe si se borró: el servicio de planos no respondió. Recarga la lista y revisa." }));
       if ("error" in r) {
         setError(r.error);
         return;

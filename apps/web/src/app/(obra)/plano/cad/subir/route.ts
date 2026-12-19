@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   try {
     return Response.json(await subirDibujoCad({ obraId: obra.id, token: jwt, base, archivo }));
   } catch (e) {
-    if (e instanceof ErrorCadWeb) return errorApi(e.status >= 400 && e.status < 600 ? e.status : 502, e.codigo === "red" || e.codigo === "respuesta_invalida" ? "interno" : e.codigo, e.message);
+    if (e instanceof ErrorCadWeb) return errorApi(e.status >= 400 && e.status < 600 ? e.status : 502, e.codigo === "red" || e.codigo === "respuesta_invalida" || e.codigo === "tiempo" ? "interno" : e.codigo, e.message);
     throw e;
   }
 }

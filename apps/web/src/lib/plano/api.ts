@@ -5,6 +5,11 @@
  */
 import { API, ErrorApi, Hallazgo, Plano } from "@trenoma/contracts";
 
+
+/** Ninguna llamada a PLANO espera más de 30 s: si está ocupado, se avisa en vez de colgar la pantalla. */
+const TOPE_PLANO_MS = 30_000;
+const conTope = (signal?: AbortSignal) => (signal ? AbortSignal.any([signal, AbortSignal.timeout(TOPE_PLANO_MS)]) : AbortSignal.timeout(TOPE_PLANO_MS));
+
 export interface PedirPlano {
   obraId: string;
   /** JWT del login del equipo (`@trenoma/login`). */
@@ -37,7 +42,7 @@ export async function pedirPlano({ obraId, token, base = "", signal }: PedirPlan
   const url = `${base.replace(/\/$/, "")}${API.verPlano.ruta}?${new URLSearchParams({ obra_id: obraId })}`;
   let res: Response;
   try {
-    res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal });
+    res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal: conTope(signal) });
   } catch (e) {
     if (signal?.aborted) throw e;
     throw new ErrorPlano(MENSAJES.red!, "red");
@@ -68,7 +73,7 @@ export async function pedirHallazgos({ obraId, token, base = "", signal }: Pedir
   const url = `${base.replace(/\/$/, "")}${API.listarHallazgos.ruta}?${new URLSearchParams({ obra_id: obraId })}`;
   let res: Response;
   try {
-    res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal });
+    res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal: conTope(signal) });
   } catch (e) {
     if (signal?.aborted) throw e;
     throw new ErrorPlano(MENSAJES_HALLAZGOS.red!, "red");
@@ -93,6 +98,7 @@ export async function guardarPlano({ plano, token, base = "" }: { plano: Plano; 
       method: "PUT",
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/json" },
       body: JSON.stringify(plano),
+      signal: conTope(),
     });
   } catch {
     throw new ErrorPlano("No se pudo guardar el plano. Revisa la señal y vuelve a intentar.", "red");
