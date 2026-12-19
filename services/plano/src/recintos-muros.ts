@@ -68,7 +68,7 @@ function rellenarPoligono(grilla: Uint8Array, ancho: number, alto: number, pol: 
 }
 
 /** Bordes de una región de celdas encadenados en el anillo más largo, en metros. */
-function contornoRegion(region: Int32Array, idRegion: number, ancho: number, alto: number, x0: number, y0: number, c: number): P2[] {
+export function contornoRegion(region: Int32Array, idRegion: number, ancho: number, alto: number, x0: number, y0: number, c: number): P2[] {
   const siguiente = new Map<number, number>();
   const nodo = (fx: number, fy: number) => fy * (ancho + 1) + fx;
   const de = (f: number, col: number) => (f < 0 || col < 0 || f >= alto || col >= ancho ? -1 : region[f * ancho + col]!);

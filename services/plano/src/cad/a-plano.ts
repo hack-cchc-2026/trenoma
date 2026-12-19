@@ -29,7 +29,7 @@ import {
 } from "@trenoma/contracts";
 import { nombreNivel } from "../generador.ts";
 import { areaDe } from "../ifc.ts";
-import { deducirRecintos } from "../recintos-muros.ts";
+import { deducirRecintosCad } from "./recintos-cad.ts";
 import { redondear } from "../util.ts";
 
 /** Espesor con que se dibuja un muro trazado como línea. */
@@ -100,6 +100,7 @@ function aPuntos(trazo: number[], k: number): Punto[] {
   return ps;
 }
 
+const largoDe = (ps: Punto[]) => ps.slice(1).reduce((L, p, i) => L + Math.hypot(p.x - ps[i]!.x, p.y - ps[i]!.y), 0);
 const cerrado = (ps: Punto[]) => ps.length >= 4 && Math.hypot(ps[0]!.x - ps.at(-1)!.x, ps[0]!.y - ps.at(-1)!.y) < 0.02;
 
 /** Rectángulo delgado a lo largo de un tramo. */
@@ -154,8 +155,8 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
 
   const textos = dibujo.capas.flatMap((c) => c.textos.map((t) => ({ ...t, p: { x: t.x * k, y: t.y * k } })));
   const elementos = new Map<CapaPlanoId, ElementoPlano[]>(ORDEN.map((c) => [c, []]));
-  const murosDeduccion: Punto[][] = [];
-  const puertasDeduccion: Punto[][] = [];
+  /** Trazos que separan piezas: muros, pilares, puertas y ventanas. Escaleras y achurados no. */
+  const trazosDeduccion: Punto[][] = [];
   const cerradosRecinto: Punto[][] = [];
   const resumenCapas: ResultadoPlanoCad["capas"] = [];
 
@@ -169,6 +170,7 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
       cuenta++;
     };
     const esVano = /puerta|door|ventan|window|escal|stair/i.test(capa.nombre);
+    const separa = !/escal|stair|achur|hatch|piso|pavim|floor/i.test(capa.nombre);
     for (const trazo of capa.trazos) {
       const ps = aPuntos(trazo, k);
       if (ps.length < 2) continue;
@@ -178,22 +180,21 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
         continue;
       }
       if (destino === "arquitectura" || destino === "estructura") {
+        // De escaleras y achurados solo separan su contorno y sus líneas largas, no el relleno ni los peldaños.
+        if (separa || (cerrado(ps) && largoDe(ps) > 4) || largoDe(ps) > 2) trazosDeduccion.push(ps);
         if (esVano) {
-          puertasDeduccion.push(...ps.slice(1).map((b, i) => franja(ps[i]!, b, ESPESOR_TRAZO)).filter((f): f is Punto[] => f !== null));
           agregar(destino, { id: randomUUID(), nivel, base: 0, forma: "linea", puntos: ps });
           continue;
         }
         // Pilar dibujado como polilínea cerrada chica: se extruye entero.
         if (destino === "estructura" && cerrado(ps) && areaDe(ps) < 2 && areaDe(ps) > 0.005) {
           const pol = ps.slice(0, -1);
-          murosDeduccion.push(pol);
           agregar(destino, { id: randomUUID(), nivel, base: 0, forma: "poligono", puntos: pol, altura });
           continue;
         }
         for (let i = 1; i < ps.length; i++) {
           const f = franja(ps[i - 1]!, ps[i]!, ESPESOR_TRAZO);
           if (!f) continue;
-          murosDeduccion.push(f);
           agregar(destino, { id: randomUUID(), nivel, base: 0, forma: "poligono", puntos: f, altura });
         }
         continue;
@@ -209,9 +210,9 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
 
   // Recintos: los dibujados; si no hay, deducidos de los muros.
   let poligonos = cerradosRecinto.filter((p) => areaDe(p) >= 0.5);
-  if (!poligonos.length && murosDeduccion.length) {
-    poligonos = deducirRecintos(murosDeduccion, puertasDeduccion, { areaMinima: 1.5 }).map((r) => r.poligono.map((q) => ({ x: r3(q.x), y: r3(q.y) })));
-    if (poligonos.length) avisos.push(`No había una capa de recintos: se dedujeron ${poligonos.length} desde los muros. Revísalos y corrígelos en «Editar plano».`);
+  if (!poligonos.length && trazosDeduccion.length) {
+    poligonos = deducirRecintosCad(trazosDeduccion).map((r) => r.poligono);
+    if (poligonos.length) avisos.push(`No había una capa de recintos: se dedujeron ${poligonos.length} desde los muros, puertas y ventanas. Revísalos y corrígelos en «Editar plano».`);
   }
   const ancho = Math.max(dibujo.ancho * k, 1);
   const largo = Math.max(dibujo.largo * k, 1);

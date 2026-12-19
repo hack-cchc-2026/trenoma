@@ -198,3 +198,29 @@ describe("casa de la guía de pruebas", () => {
     expect([n("arquitectura"), n("estructura"), n("electrica"), n("sanitaria"), n("clima")]).toEqual([7, 4, 5, 2, 2]);
   });
 });
+
+describe("recintos deducidos de un CAD sin capa de recintos", () => {
+  it("el departamento de ejemplo da sus 4 piezas con nombre", async () => {
+    const { plano } = planoDesdeCad(await leerArchivoCad(ejemplo(), datos), { obra_id: "obra-1" });
+    expect(plano.recintos.map((r) => r.nombre).sort()).toEqual(["BAÑO", "DORMITORIO 1", "DORMITORIO 2", "ESTAR COMEDOR"]);
+  });
+
+  it("separa piezas unidas por un vano sin puerta, recupera un pasillo angosto y omite el achurado", async () => {
+    // Dos piezas de 4 × 4 unidas por un vano de 1 m sin puerta; abajo, un pasillo de 1,2 m de ancho con
+    // salida por un vano de 0,9 m; arriba a la derecha, una terraza achurada (capa de escalera) de 3 × 2.
+    const d = new Dxf({ insunits: 6 }).capa("MUROS").capa("STAIR").capa("TEXTOS");
+    d.rectangulo("MUROS", 0, 0, 8, 5.2);
+    d.linea("MUROS", 4, 1.2, 4, 2.6).linea("MUROS", 4, 3.6, 4, 5.2); // tabique con vano de 1 m (2,6 a 3,6)
+    d.linea("MUROS", 0, 1.2, 3, 1.2).linea("MUROS", 3.9, 1.2, 8, 1.2); // pasillo abajo, vano de 0,9 m
+    d.rectangulo("STAIR", 8, 3.2, 3, 2);
+    for (let x = 8.2; x < 11; x += 0.2) d.linea("STAIR", x, 3.2, x, 5.2);
+    d.texto("TEXTOS", 2, 3.5, 0.25, "Estar").texto("TEXTOS", 6, 3.5, 0.25, "Comedor").texto("TEXTOS", 6, 0.6, 0.2, "Pasillo").texto("TEXTOS", 9.5, 4.2, 0.2, "Terraza");
+    const { plano } = planoDesdeCad(await leerArchivoCad(new TextEncoder().encode(d.toString()), datos), { obra_id: "obra-1" });
+    const nombres = plano.recintos.map((r) => r.nombre).sort();
+    expect(nombres).toEqual(["Comedor", "Estar", "Pasillo", "Terraza"]);
+    const m2 = (n: string) => plano.recintos.find((r) => r.nombre === n)!.m2;
+    expect(m2("Estar")).toBeGreaterThan(10);
+    expect(m2("Comedor")).toBeGreaterThan(10);
+    expect(m2("Terraza")).toBeCloseTo(6, 0);
+  });
+});
