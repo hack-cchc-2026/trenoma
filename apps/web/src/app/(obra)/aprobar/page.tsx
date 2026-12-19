@@ -1,8 +1,10 @@
-import { Vacio } from "@/components/vacio";
+import { bandejaDePantalla } from "@/lib/hallazgos/servidor";
 import { exigirSeccion } from "@/lib/sesion";
+import { BandejaAprobar } from "./bandeja";
 
-/** Pendiente: tarea 2.4, aprobar, cambiar o rechazar. */
-export default async function Aprobar() {
-  await exigirSeccion("/aprobar");
-  return <Vacio titulo="Por aprobar">No hay propuestas del agente por revisar. Aparecen aquí cuando alguien reporta desde terreno.</Vacio>;
+/** 2.4: la jefa de obra aprueba, cambia o rechaza lo que propone el agente. */
+export default async function Aprobar({ searchParams }: { searchParams: Promise<{ obra?: string | string[] }> }) {
+  const token = await exigirSeccion("/aprobar");
+  const { obra } = await searchParams;
+  return <BandejaAprobar {...await bandejaDePantalla(token, obra)} />;
 }

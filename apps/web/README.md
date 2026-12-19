@@ -15,8 +15,8 @@ Antes de escribir UI: [packages/ui/DISENO.md](../../packages/ui/DISENO.md).
 |---|---|---|
 | `/login` | Todos | — |
 | `/reportar` | Capataz, prevencionista, jefa de obra | 1.5: listo en modo de ejemplo; falta conectar al agente |
-| `/aprobar` | Jefa de obra | 2.4: aprobar, cambiar o rechazar |
 | `/plano` | Todos | 1.2, 1.7 y 2.3 listos en modo de ejemplo: 2D y 3D con semáforo y lista del día |
+| `/aprobar` | Jefa de obra | 2.4 lista; falta probarla con cuentas reales |
 | `/registro` | Todos | 2.5: registro de acciones |
 
 Los roles salen de `API` en `@trenoma/contracts`, en `src/lib/secciones.ts`. Toda pantalla nueva dentro de `src/app/(obra)` parte con `const token = await exigirSeccion("/ruta")`: el layout no basta para protegerla.
@@ -58,6 +58,29 @@ Qué dibuja el chat de la respuesta del agente: el texto en burbujas, cada herra
 | `src/lib/chat/ejemplo.ts` | Propuesta de ejemplo, sin React ni Next |
 | `src/lib/chat/fotos.ts` | Guardar la foto en Storage o en memoria |
 | `test/chat.test.ts` | Pruebas de la propuesta de ejemplo, la foto y los mensajes |
+
+## Aprobación (tarea 2.4)
+
+`/aprobar` muestra las propuestas del agente de a una, con la lista de las que esperan: primero lo rojo y, dentro de cada color, lo más antiguo. La jefa de obra puede:
+
+- **Aprobar** la propuesta tal cual. Si el agente no encontró cuadrilla, en vez de Aprobar aparece **Asignar cuadrilla**.
+- **Cambiar** prioridad, cuadrilla o trabajador. El motivo es obligatorio y se manda solo lo que cambió.
+- **Rechazar**, con motivo obligatorio.
+
+La lista se actualiza sola cada 20 segundos, pero la propuesta que se está mirando no cambia hasta decidirla o elegir otra. Si otra persona ya la decidió, lo dice.
+
+- **Modo de ejemplo:** usa los hallazgos de contracts. Las decisiones quedan en memoria del servidor y no se ven en `/plano` ni en `/registro`.
+- **Con Supabase:** pide `GET /api/hallazgos` y manda `POST /api/hallazgos/:id/decision` al agente (`AGENTE_URL`) con el token de la sesión. La obra es la de la persona (`src/lib/obra.ts`), igual que en `/plano`. Las cuadrillas se leen de Supabase con la sesión de la persona (RLS filtra por empresa) y las fotos se muestran con un enlace firmado por una hora. Si algo falla lo dice: nunca muestra datos de ejemplo en su lugar.
+
+| Archivo | Qué hace |
+|---|---|
+| `src/app/(obra)/aprobar/bandeja.tsx` | Pantalla: propuesta, lista en espera y resultado |
+| `src/app/(obra)/aprobar/formularios.tsx` | Formularios Cambiar y Rechazar |
+| `src/app/(obra)/aprobar/acciones.ts` | Acción del servidor: revisa sesión, rol y entrada |
+| `src/lib/hallazgos/decidir.ts` | Orden, reglas y mensajes, sin React ni Next |
+| `src/lib/hallazgos/api.ts` | Manda la decisión al agente |
+| `src/lib/hallazgos/servidor.ts` | De dónde sale la lista según el modo |
+| `test/hallazgos.test.ts` | Pruebas de las reglas, el formulario y la llamada |
 
 ## Plano 2D (tarea 1.2)
 
