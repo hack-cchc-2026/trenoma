@@ -1,17 +1,22 @@
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel } from "ai";
+import { configDelEnv, crearModelo, OLLAMA_URL_DEFECTO } from "../src/ia.ts";
 
-/** Modelo para las evaluaciones: `MODELO_IA` por Gateway, o Ollama local con `--ollama` (`OLLAMA_MODELO`). */
+/**
+ * Modelo para las evaluaciones: el del .env (igual que el servidor, ver `configDelEnv`), u Ollama local
+ * con `--ollama` (`OLLAMA_URL` y `OLLAMA_MODELO`).
+ */
 export function elegirModelo(): { modelo: LanguageModel; nombre: string } {
-  if (process.argv.includes("--ollama")) {
-    const url = (process.env.OLLAMA_URL ?? "http://localhost:11434").replace("host.docker.internal", "localhost");
-    const nombre = process.env.OLLAMA_MODELO ?? "qwen2.5:3b";
-    return { modelo: createOpenAICompatible({ name: "ollama", baseURL: `${url}/v1` })(nombre), nombre: `ollama/${nombre}` };
-  }
-  const nombre = process.env.MODELO_IA;
-  if (!nombre) {
-    console.error("Falta MODELO_IA en el .env de la raíz, o usa --ollama. Ver services/agente/README.md");
+  const env = process.argv.includes("--ollama")
+    ? {
+        IA_PROVEEDOR: "ollama",
+        OLLAMA_URL: (process.env.OLLAMA_URL ?? OLLAMA_URL_DEFECTO).replace("host.docker.internal", "localhost"),
+        OLLAMA_MODELO: process.env.OLLAMA_MODELO ?? "qwen2.5:3b",
+      }
+    : process.env;
+  const config = configDelEnv(env);
+  if (!config) {
+    console.error("Falta el modelo en el .env de la raíz (MODELO_IA, OLLAMA_MODELO o IA_URL + IA_MODELO), o usa --ollama. Ver services/agente/README.md");
     process.exit(1);
   }
-  return { modelo: nombre, nombre };
+  return { modelo: crearModelo(config), nombre: `${config.proveedor}/${config.modelo}` };
 }

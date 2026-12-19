@@ -7,6 +7,7 @@ import { prepararAgente } from "./agente.ts";
 import type { Base } from "./base.ts";
 import { ErrorAgente, ErrorHerramienta } from "./errores.ts";
 import { decidir, listarHallazgos, listarRegistro, pausarAgente, verAgente } from "./hallazgos.ts";
+import type { ServicioIA } from "./ia.ts";
 
 const LIMITE_BYTES = 10 * 1024 * 1024;
 const TIEMPO_MAXIMO_MS = 120_000;
@@ -35,10 +36,13 @@ function fallar(c: Context, codigo: Codigo, mensaje: string) {
 export interface OpcionesApp {
   autorizar: Autorizar;
   base: Base;
-  modelo: LanguageModel;
+  /** Modelo fijo para todas las empresas (pruebas y evaluaciones). Si hay `ia`, manda `ia`. */
+  modelo?: LanguageModel;
+  /** Modelo por empresa, con el .env como valor por defecto, y las rutas de Ajustes. */
+  ia?: ServicioIA;
 }
 
-export function crearApp({ autorizar, base, modelo }: OpcionesApp) {
+export function crearApp({ autorizar, base, modelo, ia }: OpcionesApp) {
   const app = new Hono();
 
   app.get("/salud", (c) => c.json({ ok: true, servicio: "agente" }));
@@ -52,11 +56,13 @@ export function crearApp({ autorizar, base, modelo }: OpcionesApp) {
     const token = await autorizar(c.req.header("authorization"), API.chat.roles);
     const entrada = API.chat.entrada.safeParse(await c.req.json().catch(() => null));
     if (!entrada.success) return fallar(c, "entrada_invalida", "Faltan la obra o los mensajes");
+    const elegido = ia ? await ia.modeloPara(token.empresa_id) : (modelo ?? null);
+    if (!elegido) return fallar(c, "estado_invalido", "Falta elegir el modelo de IA. La jefa de obra lo configura en Ajustes");
 
     // Se prepara antes de abrir el stream, para poder responder 404 o 409.
     let mostrar: (hallazgo: Hallazgo) => void = () => {};
     const { agente, mensajes } = await prepararAgente({
-      modelo,
+      modelo: elegido,
       base,
       alcance: { token, obra_id: entrada.data.obra_id },
       mensajes: entrada.data.messages,
@@ -112,6 +118,40 @@ export function crearApp({ autorizar, base, modelo }: OpcionesApp) {
     if (!data) return fallar(c, "entrada_invalida", "Falta la obra o si el agente queda activo");
     return c.json(await pausarAgente(base, token, data));
   });
+
+  if (ia) {
+    const { verConfigIA, guardarConfigIA, restaurarConfigIA, probarConfigIA } = API;
+    const leerEntrada = async (c: Context) => {
+      const r = guardarConfigIA.entrada.safeParse(await c.req.json().catch(() => null));
+      return r.success ? { data: r.data } : { error: r.error.issues[0]?.message ?? "Revisa los datos del modelo" };
+    };
+
+    app.get(verConfigIA.ruta, async (c) => {
+      const token = await sesion(c, verConfigIA.roles);
+      return c.json(await ia.ver(token.empresa_id));
+    });
+
+    app.put(guardarConfigIA.ruta, async (c) => {
+      const token = await sesion(c, guardarConfigIA.roles);
+      const { data, error } = await leerEntrada(c);
+      if (!data) return fallar(c, "entrada_invalida", error);
+      const config = await ia.guardar(token.empresa_id, data, { id: token.sub, nombre: token.nombre });
+      console.log(`Modelo de IA de ${token.empresa_id} cambiado por ${token.sub}: ${config.proveedor} ${config.modelo}`);
+      return c.json(config);
+    });
+
+    app.delete(restaurarConfigIA.ruta, async (c) => {
+      const token = await sesion(c, restaurarConfigIA.roles);
+      return c.json(await ia.restaurar(token.empresa_id));
+    });
+
+    app.post(probarConfigIA.ruta, async (c) => {
+      const token = await sesion(c, probarConfigIA.roles);
+      const { data, error } = await leerEntrada(c);
+      if (!data) return fallar(c, "entrada_invalida", error);
+      return c.json(await ia.probar(token.empresa_id, data));
+    });
+  }
 
   app.notFound((c) => fallar(c, "no_existe", "Esa ruta no existe"));
 

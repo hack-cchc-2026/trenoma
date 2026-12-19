@@ -16,10 +16,13 @@ docker compose -f infra/docker-compose.yml up --build
   `docker compose -f infra/docker-compose.yml --profile local up --build`.
   Queda en `localhost:54322` (usuario `postgres`, clave `moduar-local`).
   Para cargar de nuevo el esquema: `... --profile local down -v` y volver a levantar.
-- **Para la demo el `.env` tiene que estar completo.** El agente no parte sin `SUPABASE_URL`,
-  `DATABASE_URL` y `MODELO_IA` (más `AI_GATEWAY_API_KEY` para responder): se reinicia en bucle
-  y nginx devuelve 503 en `/api/chat`. El resto de la app sigue andando. Revisa con
+- **Para la demo el `.env` tiene que estar completo.** El agente no parte sin `SUPABASE_URL` y
+  `DATABASE_URL`: se reinicia en bucle y nginx devuelve 503 en `/api/chat`. Sin modelo de IA
+  (Ollama, API compatible con OpenAI o Gateway) parte, pero el chat responde "Falta elegir el
+  modelo de IA" hasta que se ponga en el `.env` o en Ajustes. Revisa con
   `docker compose -f infra/docker-compose.yml logs agente`.
+- Lo que la jefa de obra elige en Ajustes queda en el volumen `agente-datos`
+  (`IA_CONFIG_ARCHIVO=/datos-agente/ia.json`). `down -v` lo borra y vuelve al `.env`.
 
 ## Rutas
 

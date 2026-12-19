@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { API, EntradaDecision, Hallazgo, Plano, Token } from "./index.ts";
+import { API, ConfigIA, EntradaConfigIA, EntradaDecision, Hallazgo, Plano, Token } from "./index.ts";
 
 const jefa = { id: "u-1", nombre: "Carla Muñoz" };
 const asignacion = { cuadrilla: { id: "c-1", nombre: "Cuadrilla Sanitaria 1" }, trabajador: null };
@@ -86,4 +86,17 @@ test("token: exige empresa y un rol conocido", () => {
   assert.ok(ok(Token, token));
   assert.ok(!ok(Token, { ...token, empresa_id: "" }));
   assert.ok(!ok(Token, { ...token, rol: "admin" }));
+});
+
+test("configuración de IA: la URL es obligatoria fuera de gateway y no se aceptan campos de más", () => {
+  assert.ok(EntradaConfigIA.safeParse({ proveedor: "gateway", modelo: "openai/gpt-4.1-mini" }).success);
+  assert.ok(EntradaConfigIA.safeParse({ proveedor: "ollama", url: "http://192.168.1.20:11434", modelo: "qwen3-vl:8b" }).success);
+  assert.equal(EntradaConfigIA.safeParse({ proveedor: "ollama", modelo: "qwen3-vl:8b" }).success, false);
+  assert.equal(EntradaConfigIA.safeParse({ proveedor: "openai", url: "file:///etc/passwd", modelo: "x" }).success, false);
+  assert.equal(EntradaConfigIA.safeParse({ proveedor: "openai", url: "javascript:alert(1)", modelo: "x" }).success, false);
+  assert.equal(EntradaConfigIA.safeParse({ proveedor: "gateway", modelo: "x", empresa_id: "e-2" }).success, false);
+  assert.equal(EntradaConfigIA.safeParse({ proveedor: "gateway", modelo: "  " }).success, false);
+  // La salida no tiene dónde llevar la llave.
+  const config = ConfigIA.parse({ proveedor: "openai", url: "https://api.groq.com/openai/v1", modelo: "m", tiene_llave: true, origen: "pantalla", actualizado_por: null, actualizado_en: null, llave: "sk-secreta" });
+  assert.equal("llave" in config, false);
 });

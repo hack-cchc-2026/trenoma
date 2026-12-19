@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Id, Prioridad, Rol } from "./comun.ts";
 import { Hallazgo } from "./hallazgo.ts";
+import { ConfigIA, EntradaConfigIA, PruebaIA } from "./ia.ts";
 import { FilaRecinto } from "./obra.ts";
 import { Plano } from "./plano.ts";
 import { Registro } from "./registro.ts";
@@ -88,6 +89,13 @@ export const API = {
   listarRegistro: { metodo: "GET", ruta: "/api/registro", roles: todos, entrada: PorObra, salida: z.array(Registro) },
   verAgente: { metodo: "GET", ruta: "/api/agente", roles: todos, entrada: PorObra, salida: EstadoAgente },
   pausarAgente: { metodo: "PUT", ruta: "/api/agente", roles: jefa, entrada: EntradaAgente, salida: EstadoAgente },
+  /** Modelo de IA de la empresa del token. La llave nunca vuelve: solo `tiene_llave`. */
+  verConfigIA: { metodo: "GET", ruta: "/api/agente/modelo", roles: jefa, entrada: null, salida: ConfigIA },
+  guardarConfigIA: { metodo: "PUT", ruta: "/api/agente/modelo", roles: jefa, entrada: EntradaConfigIA, salida: ConfigIA },
+  /** Vuelve a lo que dice el .env del servidor. */
+  restaurarConfigIA: { metodo: "DELETE", ruta: "/api/agente/modelo", roles: jefa, entrada: null, salida: ConfigIA },
+  /** Prueba una configuración sin guardarla. */
+  probarConfigIA: { metodo: "POST", ruta: "/api/agente/modelo/prueba", roles: jefa, entrada: EntradaConfigIA, salida: PruebaIA },
   verPlano: { metodo: "GET", ruta: "/api/plano", roles: todos, entrada: PorObra, salida: Plano },
   generarPlano: {
     metodo: "POST",

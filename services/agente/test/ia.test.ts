@@ -1,0 +1,248 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, statSync } from "node:fs";
+import { createServer, type IncomingHttpHeaders } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { ConfigIA, type Token } from "@trenoma/contracts";
+import { ErrorSesion } from "@trenoma/login";
+import { crearApp } from "../src/app.ts";
+import type { Alcance } from "../src/base.ts";
+import { configDelEnv, crearModelo, crearServicioIA, normalizarUrl, type Configuracion } from "../src/ia.ts";
+import { andes, biobio, crearBase, dice, jefa, jefaBiobio, modeloCon } from "./apoyo.ts";
+
+const SECRETA = "sk-prueba-no-es-real-123";
+const archivoNuevo = () => join(mkdtempSync(join(tmpdir(), "ia-")), "sub", "ia.json");
+const carla = { id: jefa.token.sub, nombre: jefa.token.nombre };
+
+/** Servicio falso con la API de chat de OpenAI. Guarda las cabeceras de cada pedido. */
+async function servidorOpenAI({ llave = null as string | null, herramientas = true } = {}) {
+  const pedidos: { ruta: string; headers: IncomingHttpHeaders }[] = [];
+  const server = createServer((req, res) => {
+    let cuerpo = "";
+    req.on("data", (d) => (cuerpo += d));
+    req.on("end", () => {
+      pedidos.push({ ruta: req.url ?? "", headers: req.headers });
+      const json = (status: number, dato: unknown) => {
+        res.writeHead(status, { "content-type": "application/json" });
+        res.end(JSON.stringify(dato));
+      };
+      if (llave && req.headers.authorization !== `Bearer ${llave}`) return json(401, { error: { message: "Incorrect API key" } });
+      if (req.url === "/v1/models") return json(200, { object: "list", data: [{ id: "qwen3-vl:8b" }, { id: "llama3.2" }] });
+      if (req.url !== "/v1/chat/completions") return json(404, { error: { message: "no existe" } });
+      const conTools = herramientas && Boolean(JSON.parse(cuerpo).tools);
+      const message = conTools
+        ? { role: "assistant", content: null, tool_calls: [{ id: "c1", type: "function", function: { name: "marcar", arguments: '{"palabra":"ok"}' } }] }
+        : { role: "assistant", content: "listo" };
+      json(200, {
+        id: "x",
+        object: "chat.completion",
+        created: 1,
+        model: "m",
+        choices: [{ index: 0, message, finish_reason: conTools ? "tool_calls" : "stop" }],
+        usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+      });
+    });
+  });
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  after(() => server.close());
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, pedidos };
+}
+
+test("el .env elige el proveedor: IA_PROVEEDOR, o gateway con MODELO_IA, o Ollama con OLLAMA_MODELO", () => {
+  assert.deepEqual(configDelEnv({ MODELO_IA: "openai/gpt-4.1-mini", AI_GATEWAY_API_KEY: "k", OLLAMA_MODELO: "x" }), {
+    proveedor: "gateway",
+    url: null,
+    modelo: "openai/gpt-4.1-mini",
+    llave: "k",
+  });
+  assert.deepEqual(configDelEnv({ MODELO_IA: "", OLLAMA_URL: "http://192.168.1.20:11434/v1/", OLLAMA_MODELO: "qwen3-vl:8b" }), {
+    proveedor: "ollama",
+    url: "http://192.168.1.20:11434",
+    modelo: "qwen3-vl:8b",
+    llave: null,
+  });
+  assert.deepEqual(
+    configDelEnv({ IA_PROVEEDOR: "openai", IA_URL: "https://api.groq.com/openai/v1/", IA_MODELO: "m", IA_API_KEY: "k", MODELO_IA: "otro" }),
+    { proveedor: "openai", url: "https://api.groq.com/openai/v1", modelo: "m", llave: "k" },
+  );
+  assert.equal(configDelEnv({ IA_PROVEEDOR: "openai", IA_MODELO: "m" }), null, "openai sin URL");
+  assert.equal(configDelEnv({}), null);
+  assert.equal(normalizarUrl("ollama", ""), "http://localhost:11434");
+  assert.equal(normalizarUrl("gateway", "https://x"), null);
+});
+
+test("la llave se guarda en el servidor y nunca sale; el archivo queda solo para el dueño", async () => {
+  const archivo = archivoNuevo();
+  const ia = crearServicioIA({ archivo, env: {}, ahora: () => new Date("2026-12-19T05:00:00Z") });
+  assert.equal((await ia.ver("e-1")).origen, "sin_configurar");
+  assert.equal(await ia.modeloPara("e-1"), null);
+
+  const guardada = await ia.guardar("e-1", { proveedor: "openai", url: "https://api.groq.com/openai/v1/", modelo: "m", llave: SECRETA }, carla);
+  ConfigIA.parse(guardada);
+  assert.equal(guardada.tiene_llave, true);
+  assert.equal(guardada.url, "https://api.groq.com/openai/v1");
+  assert.deepEqual(guardada.actualizado_por, carla);
+  assert.equal(JSON.stringify(guardada).includes(SECRETA), false);
+  assert.equal(JSON.stringify(await ia.ver("e-1")).includes(SECRETA), false);
+
+  assert.ok(readFileSync(archivo, "utf8").includes(SECRETA));
+  assert.equal(statSync(archivo).mode & 0o077, 0, "nadie más que el dueño lee el archivo");
+  // Otro proceso lee lo mismo.
+  assert.equal((await crearServicioIA({ archivo, env: {} }).ver("e-1")).modelo, "m");
+});
+
+test("sin llave nueva se mantiene la guardada, salvo que cambien el proveedor o la URL", async () => {
+  const ia = crearServicioIA({ archivo: archivoNuevo(), env: {} });
+  await ia.guardar("e-1", { proveedor: "openai", url: "https://a.example/v1", modelo: "m", llave: SECRETA }, carla);
+  assert.equal((await ia.guardar("e-1", { proveedor: "openai", url: "https://a.example/v1", modelo: "otro" }, carla)).tiene_llave, true);
+  assert.equal((await ia.guardar("e-1", { proveedor: "openai", url: "https://a.example/v1", modelo: "otro", llave: "" }, carla)).tiene_llave, true);
+  assert.equal((await ia.guardar("e-1", { proveedor: "openai", url: "https://malo.example/v1", modelo: "otro" }, carla)).tiene_llave, false);
+
+  await ia.guardar("e-1", { proveedor: "openai", url: "https://a.example/v1", modelo: "m", llave: SECRETA }, carla);
+  assert.equal((await ia.guardar("e-1", { proveedor: "openai", url: "https://a.example/v1", modelo: "m", borrar_llave: true }, carla)).tiene_llave, false);
+});
+
+test("cada empresa tiene su configuración y el .env es el valor por defecto", async () => {
+  const env = { OLLAMA_URL: "http://localhost:11434", OLLAMA_MODELO: "qwen2.5:3b" };
+  const creados: Configuracion[] = [];
+  const ia = crearServicioIA({ archivo: archivoNuevo(), env, crear: (c) => (creados.push(c), crearModelo(c)) });
+
+  await ia.guardar("e-1", { proveedor: "openai", url: "https://a.example/v1", modelo: "m", llave: SECRETA }, carla);
+  assert.equal((await ia.ver("e-2")).origen, "env");
+  assert.equal((await ia.ver("e-2")).modelo, "qwen2.5:3b");
+
+  await ia.modeloPara("e-2");
+  assert.deepEqual(creados.at(-1), { proveedor: "ollama", url: "http://localhost:11434", modelo: "qwen2.5:3b", llave: null });
+  await ia.modeloPara("e-1");
+  assert.equal(creados.at(-1)?.llave, SECRETA);
+
+  const vuelta = await ia.restaurar("e-1");
+  assert.equal(vuelta.origen, "env");
+  assert.equal(vuelta.proveedor, "ollama");
+});
+
+test("la llave del .env sirve solo para su mismo servicio", async () => {
+  const env = { IA_PROVEEDOR: "openai", IA_URL: "https://a.example/v1", IA_MODELO: "m", IA_API_KEY: SECRETA };
+  const creados: Configuracion[] = [];
+  const ia = crearServicioIA({ archivo: archivoNuevo(), env, crear: (c) => (creados.push(c), crearModelo(c)) });
+
+  assert.equal((await ia.guardar("e-1", { proveedor: "openai", url: "https://a.example/v1/", modelo: "otro" }, carla)).tiene_llave, true);
+  await ia.modeloPara("e-1");
+  assert.equal(creados.at(-1)?.llave, SECRETA);
+
+  assert.equal((await ia.guardar("e-1", { proveedor: "openai", url: "https://malo.example/v1", modelo: "otro" }, carla)).tiene_llave, false);
+  await ia.modeloPara("e-1");
+  assert.equal(creados.at(-1)?.llave, null);
+});
+
+test("probar: lista los modelos, responde y usa herramientas, con la llave en la cabecera", async () => {
+  const falso = await servidorOpenAI({ llave: SECRETA });
+  const ia = crearServicioIA({ archivo: archivoNuevo(), env: {} });
+
+  const bien = await ia.probar("e-1", { proveedor: "openai", url: `${falso.url}/v1`, modelo: "qwen3-vl:8b", llave: SECRETA });
+  assert.equal(bien.ok, true, bien.mensaje);
+  assert.equal(bien.herramientas, true);
+  assert.deepEqual(bien.modelos, ["llama3.2", "qwen3-vl:8b"]);
+  assert.ok(falso.pedidos.every((p) => p.headers.authorization === `Bearer ${SECRETA}`));
+
+  const mala = await ia.probar("e-1", { proveedor: "openai", url: `${falso.url}/v1`, modelo: "m", llave: "otra" });
+  assert.equal(mala.ok, false);
+  assert.match(mala.mensaje, /rechazó la llave/);
+  assert.equal(mala.mensaje.includes("otra"), false);
+});
+
+test("probar con Ollama: agrega /v1, no manda llave y avisa si el modelo no usa herramientas", async () => {
+  const falso = await servidorOpenAI({ herramientas: false });
+  const ia = crearServicioIA({ archivo: archivoNuevo(), env: {} });
+  const r = await ia.probar("e-1", { proveedor: "ollama", url: falso.url, modelo: "llama3.2" });
+  assert.equal(r.ok, false);
+  assert.equal(r.herramientas, false);
+  assert.match(r.mensaje, /tool calling/);
+  assert.ok(falso.pedidos.length >= 2);
+  assert.ok(falso.pedidos.every((p) => p.ruta.startsWith("/v1/") && p.headers.authorization === undefined));
+});
+
+test("probar con un servicio apagado lo dice en palabras simples", async () => {
+  const ia = crearServicioIA({ archivo: archivoNuevo(), env: {} });
+  const r = await ia.probar("e-1", { proveedor: "ollama", url: "http://127.0.0.1:9", modelo: "x" });
+  assert.equal(r.ok, false);
+  assert.match(r.mensaje, /No se pudo conectar/);
+});
+
+test("probar no manda la llave guardada a una URL nueva", async () => {
+  const falso = await servidorOpenAI();
+  const ia = crearServicioIA({ archivo: archivoNuevo(), env: {} });
+  await ia.guardar("e-1", { proveedor: "openai", url: "https://a.example/v1", modelo: "m", llave: SECRETA }, carla);
+  await ia.probar("e-1", { proveedor: "openai", url: `${falso.url}/v1`, modelo: "m" });
+  assert.ok(falso.pedidos.length > 0);
+  assert.ok(falso.pedidos.every((p) => p.headers.authorization === undefined));
+});
+
+// Rutas
+
+const { base } = await crearBase();
+const appCon = (ia: ReturnType<typeof crearServicioIA>, quien: Alcance) =>
+  crearApp({
+    base,
+    ia,
+    autorizar: async (_, roles) => {
+      if (!roles.includes(quien.token.rol)) throw new ErrorSesion("sin_permiso", "Tu rol no puede hacer esto");
+      return quien.token as Token;
+    },
+  });
+const pedir = (ia: ReturnType<typeof crearServicioIA>, quien: Alcance, method: string, ruta: string, cuerpo?: unknown) =>
+  appCon(ia, quien).request(ruta, {
+    method,
+    headers: { "content-type": "application/json" },
+    ...(cuerpo === undefined ? {} : { body: JSON.stringify(cuerpo) }),
+  });
+
+test("rutas: solo la jefa ve y cambia el modelo, cada una el de su empresa, y la llave no vuelve", async () => {
+  const ia = crearServicioIA({ archivo: archivoNuevo(), env: { OLLAMA_MODELO: "qwen2.5:3b" } });
+  const entrada = { proveedor: "openai", url: "https://a.example/v1", modelo: "m", llave: SECRETA };
+
+  assert.equal((await pedir(ia, andes, "GET", "/api/agente/modelo")).status, 403);
+  assert.equal((await pedir(ia, andes, "PUT", "/api/agente/modelo", entrada)).status, 403);
+
+  const puesto = await pedir(ia, jefa, "PUT", "/api/agente/modelo", entrada);
+  assert.equal(puesto.status, 200);
+  const texto = await puesto.text();
+  assert.equal(texto.includes(SECRETA), false);
+  assert.equal(ConfigIA.parse(JSON.parse(texto)).origen, "pantalla");
+
+  const otra = ConfigIA.parse(await (await pedir(ia, jefaBiobio, "GET", "/api/agente/modelo")).json());
+  assert.equal(otra.origen, "env");
+  assert.equal(otra.modelo, "qwen2.5:3b");
+
+  const mala = await pedir(ia, jefa, "PUT", "/api/agente/modelo", { proveedor: "ollama", modelo: "x" });
+  assert.equal(mala.status, 400);
+  assert.match(await mala.text(), /Falta la URL/);
+  assert.equal((await pedir(ia, jefa, "PUT", "/api/agente/modelo", { ...entrada, empresa_id: biobio.token.empresa_id })).status, 400);
+
+  const restaurada = ConfigIA.parse(await (await pedir(ia, jefa, "DELETE", "/api/agente/modelo")).json());
+  assert.equal(restaurada.origen, "env");
+});
+
+test("el chat usa el modelo de la empresa de quien escribe", async () => {
+  const usados: string[] = [];
+  const ia = crearServicioIA({
+    archivo: archivoNuevo(),
+    env: {},
+    crear: (c) => (usados.push(c.modelo), modeloCon("listo")),
+  });
+  const chat = (quien: Alcance) =>
+    pedir(ia, quien, "POST", "/api/chat", { obra_id: quien.obra_id, messages: [dice("Hay una grieta en el pasillo")] });
+
+  const sinModelo = await chat(andes);
+  assert.equal(sinModelo.status, 409);
+  assert.match(await sinModelo.text(), /Falta elegir el modelo/);
+
+  await ia.guardar(andes.token.empresa_id, { proveedor: "ollama", url: "http://localhost:11434", modelo: "de-andes" }, carla);
+  const r = await chat(andes);
+  assert.equal(r.status, 200);
+  await r.text();
+  assert.deepEqual(usados, ["de-andes"]);
+  assert.equal((await chat(biobio)).status, 409, "Biobío no usa el modelo de Andes");
+});

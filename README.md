@@ -53,7 +53,7 @@ docker compose -f infra/docker-compose.yml up --build
 
 - App: <http://localhost:8080>
 - Con Postgres local en vez de Supabase: agrega `--profile local`.
-- El agente no parte sin `SUPABASE_URL`, `DATABASE_URL` y el modelo de IA. Revisa con `docker compose -f infra/docker-compose.yml logs agente`.
+- El agente no parte sin `SUPABASE_URL` y `DATABASE_URL`. Sin modelo de IA parte, pero no responde reportes hasta que se elija uno en el `.env` o en Ajustes. Revisa con `docker compose -f infra/docker-compose.yml logs agente`.
 
 Más detalle en [infra/README.md](infra/README.md).
 
@@ -86,7 +86,7 @@ Base de datos: `sh db/aplicar.sh` aplica las migraciones y corre las pruebas de 
 
 ## Uso de IA
 
-- **En el producto:** un modelo de lenguaje con visión y uso de herramientas (tool calling), a través del AI SDK de Vercel. Para la demo corre de forma local con Ollama en un PC del equipo (RTX 5060), sin enviar fotos de obra a servicios externos.
+- **En el producto:** un modelo de lenguaje con visión y uso de herramientas (tool calling), a través del AI SDK de Vercel. Para la demo corre de forma local con Ollama en un PC del equipo (RTX 5060), sin enviar fotos de obra a servicios externos. La jefa de obra puede cambiarlo en **Ajustes**: Ollama, cualquier API compatible con la de OpenAI o Vercel AI Gateway, con prueba de conexión. La llave queda solo en el servidor del agente.
 - **Para construirlo:** cada integrante trabajó con un agente de código (Claude Code), coordinados por [AVANCE.md](AVANCE.md) y las reglas de [CLAUDE.md](CLAUDE.md). Los commits hechos por agentes quedan a su nombre en el historial.
 
 ## Trabajo previo declarado

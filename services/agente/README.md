@@ -15,11 +15,44 @@ pnpm --filter @trenoma/agente dev     # http://localhost:4002
 |---|---|
 | `SUPABASE_URL` | Para verificar el token |
 | `DATABASE_URL` | Conexión directa a Postgres. En Supabase está en Connect. Es secreta |
-| `MODELO_IA` | `proveedor/modelo`, según la lista de Vercel AI Gateway. Debe ver imágenes y usar herramientas |
-| `AI_GATEWAY_API_KEY` | Llave de Vercel AI Gateway. Es secreta |
 | `PORT` | Opcional. En local es 4002; docker compose usa 4001 |
 
-Para usar la llave de un proveedor sin pasar por Gateway, instala su paquete del AI SDK y entrega ese modelo a `crearApp` en `src/servidor.ts`. El resto no cambia.
+Más las variables del modelo de IA, en la sección siguiente.
+
+## Modelo de IA
+
+El agente habla con tres tipos de proveedor. El modelo tiene que ver imágenes y usar herramientas (tool calling).
+
+| Proveedor | Para qué | Variables del `.env` |
+|---|---|---|
+| `ollama` | Modelo local en un PC (sin llave ni costo por uso) | `OLLAMA_URL` (por defecto `http://localhost:11434`, con o sin `/v1`) y `OLLAMA_MODELO` |
+| `openai` | Cualquier servicio con la API de chat de OpenAI (`/v1/chat/completions`): OpenAI, Groq, OpenRouter, DeepSeek, LM Studio, vLLM… | `IA_URL` (URL base, terminada en `/v1`), `IA_MODELO` e `IA_API_KEY` (secreta; puede ir vacía si el servicio no la pide) |
+| `gateway` | Vercel AI Gateway | `MODELO_IA` (`proveedor/modelo`) y `AI_GATEWAY_API_KEY` (secreta) |
+
+`IA_PROVEEDOR` elige uno. Si no está: `gateway` si hay `MODELO_IA`, si no `ollama` si hay `OLLAMA_MODELO`. Ese es el **valor por defecto** para todas las empresas. Sin ninguno, el agente parte igual y el chat responde `estado_invalido` con "Falta elegir el modelo de IA" hasta que la jefa de obra elija uno.
+
+**Ajustes en la web.** La jefa de obra puede elegir otro proveedor, URL, modelo y llave para su empresa en `/ajustes`, y probar la conexión antes de guardar. Rutas, según `API` de `@trenoma/contracts` y solo para `jefa_obra`:
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /api/agente/modelo` | El modelo de la empresa del token (`ConfigIA`). Dice `tiene_llave`, nunca la llave |
+| `PUT /api/agente/modelo` | Guarda `EntradaConfigIA`. Sin `llave`, mantiene la guardada solo si no cambian el proveedor ni la URL |
+| `DELETE /api/agente/modelo` | Vuelve al `.env` |
+| `POST /api/agente/modelo/prueba` | Prueba sin guardar: lista los modelos (`/models`), pide un texto y una llamada a herramienta. Responde `PruebaIA` |
+
+- **Dónde queda:** en un JSON del servidor, por empresa: `IA_CONFIG_ARCHIVO`, o `services/agente/.config/ia.json` (ignorado por git, permisos `600`). No va a la base ni al navegador. En docker compose queda en el volumen `agente-datos`.
+- **La llave no cambia de dirección:** una llave guardada solo se manda a la URL con que se guardó, y la del `.env` solo a su mismo servicio. Si cambias la URL, hay que escribirla de nuevo.
+- **Cada empresa usa la suya:** el chat elige el modelo con la `empresa_id` del token.
+- La URL la escribe la jefa de obra y el agente la llama desde el servidor: déjalo en una red de confianza.
+
+### Ollama en el PC con la RTX 5060
+
+```sh
+ollama pull qwen3-vl:8b        # o el modelo con visión y herramientas que elijan
+OLLAMA_HOST=0.0.0.0 ollama serve   # para que lo vean otros PC o Docker
+```
+
+En el `.env` de la raíz: `OLLAMA_URL=http://<ip-del-pc>:11434` y `OLLAMA_MODELO=qwen3-vl:8b` (en docker compose, `http://host.docker.internal:11434` si Ollama corre en el mismo PC). Después, en `/ajustes`, **Probar conexión** dice si responde y si usa herramientas.
 
 ## API
 
@@ -76,7 +109,7 @@ Las herramientas aceptan números como texto y datos opcionales omitidos. El age
 pnpm --filter @trenoma/agente evaluar
 ```
 
-Corre los casos de `evaluacion/casos.json` con el modelo del `.env` y muestra los aciertos de tipo, zona y partida. Usa el seed en memoria, así que solo necesita `MODELO_IA` y `AI_GATEWAY_API_KEY`. Cada corrida gasta créditos.
+Corre los casos de `evaluacion/casos.json` con el modelo del `.env` (el mismo valor por defecto del servidor) y muestra los aciertos de tipo, zona y partida. Usa el seed en memoria, así que solo necesita las variables del modelo. Con `--ollama` usa `OLLAMA_URL` y `OLLAMA_MODELO`. Con un proveedor pagado, cada corrida gasta créditos.
 
 Para probar con fotos, déjalas en `evaluacion/fotos/` y agrega `"foto": "nombre.jpg"` al caso. El repo es público: sin caras, patentes ni nombres.
 

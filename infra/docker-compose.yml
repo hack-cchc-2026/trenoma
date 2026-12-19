@@ -61,6 +61,10 @@ services:
       PLANO_URL: http://plano:4003
       # Ollama del notebook (modo sin internet). Ollama debe escuchar en 0.0.0.0.
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      # Modelo elegido en /ajustes, por empresa. Queda en el volumen, no en la imagen.
+      IA_CONFIG_ARCHIVO: /datos-agente/ia.json
+    volumes:
+      - agente-datos:/datos-agente
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
@@ -103,3 +107,4 @@ networks:
 
 volumes:
   db-datos:
+  agente-datos:

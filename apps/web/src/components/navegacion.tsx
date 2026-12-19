@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@trenoma/ui";
-import { ClipboardCheck, History, Map, MessageSquare } from "lucide-react";
+import { ClipboardCheck, History, Map, MessageSquare, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { RutaSeccion } from "@/lib/secciones";
@@ -11,6 +11,7 @@ const ICONO = {
   "/aprobar": ClipboardCheck,
   "/plano": Map,
   "/registro": History,
+  "/ajustes": Settings,
 } as const;
 
 /** Abajo en el celular, a mano del pulgar; arriba en pantallas grandes. */

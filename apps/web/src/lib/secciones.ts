@@ -6,6 +6,7 @@ export const SECCIONES = [
   { ruta: "/aprobar", etiqueta: "Aprobar", roles: API.decidir.roles },
   { ruta: "/plano", etiqueta: "Plano", roles: API.verPlano.roles },
   { ruta: "/registro", etiqueta: "Registro", roles: API.listarRegistro.roles },
+  { ruta: "/ajustes", etiqueta: "Ajustes", roles: API.guardarConfigIA.roles },
 ] as const;
 
 export type RutaSeccion = (typeof SECCIONES)[number]["ruta"];
