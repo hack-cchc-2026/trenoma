@@ -11,7 +11,7 @@ export const PROVEEDORES: Record<ProveedorIA, { nombre: string; descripcion: str
   },
   openai: {
     nombre: "API compatible con OpenAI",
-    descripcion: "OpenAI, Groq, OpenRouter, DeepSeek, LM Studio o vLLM: su URL base, el modelo y la llave.",
+    descripcion: "OpenAI, Gemini, Groq, OpenRouter, DeepSeek, LM Studio o vLLM: su URL base, el modelo y la llave.",
     url: "https://api.openai.com/v1",
     modelo: "gpt-4.1-mini",
     conLlave: true,

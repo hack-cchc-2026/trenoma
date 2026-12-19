@@ -155,7 +155,7 @@ export function PantallaAjustes({ config: inicial, aviso, error }: AjustesIA) {
             ayuda={
               form.proveedor === "ollama"
                 ? "Del PC donde corre Ollama, con el puerto 11434. Si está en otro PC, Ollama debe escuchar en 0.0.0.0."
-                : "La que entrega el proveedor, terminada en /v1. Por ejemplo https://api.groq.com/openai/v1"
+                : "La que entrega el proveedor. Por ejemplo https://api.groq.com/openai/v1 o, para Gemini, https://generativelanguage.googleapis.com/v1beta/openai"
             }
           >
             {(props) => (
