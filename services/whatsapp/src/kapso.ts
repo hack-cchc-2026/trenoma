@@ -73,6 +73,7 @@ interface MensajeKapso {
   from?: string;
   text?: { body?: string };
   image?: { caption?: string };
+  document?: { caption?: string };
   /** Toque del botón de una plantilla. */
   button?: { text?: string; payload?: string };
   interactive?: { button_reply?: { id?: string; title?: string } };
@@ -97,6 +98,8 @@ const REPETIR_PLANTILLA_MS = 60 * 60_000;
 /** Cada cuánto se vuelve a preguntar si Meta ya aprobó la plantilla. */
 const REVISAR_PLANTILLA_MS = 60_000;
 const NADA_PENDIENTE = "Ya te mandé todo lo que tenías pendiente.";
+/** Una foto mandada como documento también se acepta. */
+const esImagen = (m: MensajeKapso) => m.type === "image" || (m.type === "document" && (m.kapso?.media_data?.content_type ?? "").startsWith("image/"));
 
 export function crearKapso(opciones: OpcionesKapso) {
   const base = (opciones.url ?? "https://api.kapso.ai").replace(/\/$/, "");
@@ -248,6 +251,16 @@ export function crearKapso(opciones: OpcionesKapso) {
     }
     if (m.id) ultimos.set(`${phone_number_id}:${telefono}`, m.id);
     escribio.set(`${phone_number_id}:${telefono}`, ahora());
+    // Una foto tarda en bajar y la frase que la acompaña llega aparte: el puente la espera para un solo turno.
+    const listo = esImagen(m) ? puente.receptor.esperando?.(telefono) : undefined;
+    try {
+      await atenderDe(puente, m, telefono);
+    } finally {
+      listo?.();
+    }
+  }
+
+  async function atenderDe(puente: { numero: NumeroKapso; receptor: Receptor }, m: MensajeKapso, telefono: string): Promise<void> {
 
     // Cualquier mensaje abre el plazo: primero sale lo que estaba esperando, y después se atiende lo que escribió.
     let entregados = 0;
@@ -268,8 +281,8 @@ export function crearKapso(opciones: OpcionesKapso) {
     const entrante: Entrante = { telefono, texto: "", foto: null, otro: null };
     if (m.type === "text") {
       entrante.texto = m.text?.body ?? "";
-    } else if (m.type === "image") {
-      entrante.texto = m.kapso?.message_type_data?.caption ?? m.image?.caption ?? "";
+    } else if (esImagen(m)) {
+      entrante.texto = m.kapso?.message_type_data?.caption ?? m.image?.caption ?? m.document?.caption ?? "";
       const url = m.kapso?.media_data?.url ?? m.kapso?.media_url;
       if (url) {
         try {

@@ -42,6 +42,8 @@ const CONVERSACION_VENCE_MS = 60 * 60 * 1000;
 const AVISO_NO_REGISTRADO_MS = 24 * 60 * 60 * 1000;
 const MAX_PENDIENTES = 8;
 const MAX_RESPUESTA = 3500;
+/** Tope de espera por una foto que se está bajando: si no llega, el turno parte igual. */
+const ESPERA_FOTO_MS = 35_000;
 
 export const TEXTOS = {
   noRegistrado: "Este número no está registrado en MODUAR. Agrégalo en Ajustes de la app, o pídele a la jefa de obra que lo agregue.",
@@ -138,6 +140,8 @@ interface Estado {
   cola: Promise<void>;
   /** Lo que la persona mandó y el agente no alcanzó a responder: va junto con su próximo mensaje. */
   arrastre: MensajeChat | null;
+  /** Fotos que se están bajando: el turno no parte hasta que lleguen, para ir junto con la frase. */
+  bajando: number;
 }
 
 /**
@@ -154,7 +158,7 @@ export function crearPuente(opciones: OpcionesPuente) {
 
   const estadoDe = (telefono: string): Estado => {
     let e = estados.get(telefono);
-    if (!e) estados.set(telefono, (e = { mensajes: [], ultima: 0, pendientes: [], timer: null, cola: Promise.resolve(), arrastre: null }));
+    if (!e) estados.set(telefono, (e = { mensajes: [], ultima: 0, pendientes: [], timer: null, cola: Promise.resolve(), arrastre: null, bajando: 0 }));
     return e;
   };
 
@@ -268,6 +272,8 @@ export function crearPuente(opciones: OpcionesPuente) {
     if (estado.timer) clearTimeout(estado.timer);
     estado.timer = setTimeout(() => {
       estado.timer = null;
+      // Viene una foto en camino: cuando llegue se vuelve a programar y sale todo en un turno.
+      if (estado.bajando > 0) return;
       // Un turno a la vez por persona: lo que llegue mientras piensa el agente va en el siguiente.
       const p = (estado.cola = estado.cola.then(() => turno(contacto, estado)).catch((e) => console.error("[whatsapp] falla en el turno:", e)));
       enCurso.add(p);
@@ -308,6 +314,32 @@ export function crearPuente(opciones: OpcionesPuente) {
       if (estado.pendientes.length >= MAX_PENDIENTES) return;
       estado.pendientes.push(entrante);
       programar(contacto, estado);
+    },
+
+    /**
+     * Viene una foto de ese teléfono y se está bajando. La frase que llegue mientras tanto la espera, para que
+     * foto y frase salgan en un solo turno. Hay que llamar lo que devuelve cuando la foto ya pasó por `recibir`.
+     */
+    esperando(telefono: string): () => void {
+      const contacto = buscar(telefono);
+      if (!contacto) return () => {};
+      const estado = estadoDe(contacto.telefono);
+      estado.bajando++;
+      if (estado.timer) {
+        clearTimeout(estado.timer);
+        estado.timer = null;
+      }
+      let listo = false;
+      const terminar = () => {
+        if (listo) return;
+        listo = true;
+        clearTimeout(tope);
+        estado.bajando--;
+        if (estado.bajando === 0 && estado.pendientes.length > 0 && !estado.timer) programar(contacto, estado);
+      };
+      const tope = setTimeout(terminar, ESPERA_FOTO_MS);
+      tope.unref?.();
+      return terminar;
     },
 
     /** Para pruebas y para apagar con calma: espera los turnos en curso. */

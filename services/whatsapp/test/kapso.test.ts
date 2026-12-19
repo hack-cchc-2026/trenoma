@@ -72,7 +72,7 @@ function supabaseFalso() {
 }
 
 /** Kapso con dos números (uno por empresa), el agente real y la API de Kapso simulada. */
-function armar(modelo = reporteCompleto()) {
+function armar(modelo = reporteCompleto(), opciones: { demoraFoto?: number; fotoFalla?: boolean } = {}) {
   const app = crearApp({
     base,
     modelo,
@@ -87,6 +87,8 @@ function armar(modelo = reporteCompleto()) {
   const pedirKapso = async (url: string, init: RequestInit) => {
     const headers = Object.fromEntries(Object.entries((init.headers ?? {}) as Record<string, string>));
     kapsoLlamadas.push({ url, headers, cuerpo: init.body ? JSON.parse(String(init.body)) : null });
+    if (url === FOTO_URL && opciones.demoraFoto) await new Promise((r) => setTimeout(r, opciones.demoraFoto));
+    if (url === FOTO_URL && opciones.fotoFalla) return new Response("no", { status: 500 });
     if (url === FOTO_URL) return new Response(Buffer.from("foto-de-prueba"), { headers: { "Content-Type": "image/jpeg" } });
     return Response.json({ messages: [{ id: "wamid.salida" }] });
   };
@@ -187,6 +189,16 @@ test("una foto con frase por Kapso termina en un hallazgo y la respuesta sale po
   assert.match(cuerpo.text.body, /Cuadrilla Sanitaria 1 · M\. Rojas/);
   // Mientras pensaba, marcó leído con "escribiendo…".
   assert.ok(kapsoLlamadas.some((l) => (l.cuerpo as { typing_indicator?: unknown } | null)?.typing_indicator));
+});
+
+test("foto lenta y frase aparte por Kapso salen en un solo turno, con la foto", async () => {
+  const { kapso, http, enviados, fotos } = armar(reporteCompleto(), { demoraFoto: 80 });
+  await webhook(http, conFoto(""));
+  await webhook(http, recibido({ type: "text", text: { body: "Filtración en el baño del 204" } }));
+  await kapso.terminar();
+  assert.equal(fotos.length, 1, "la foto llegó al hallazgo");
+  assert.equal(enviados().length, 1, "una sola respuesta");
+  assert.equal((await pg.query("select 1 from public.hallazgo")).rows.length, 1);
 });
 
 test("sin firma válida no entra nada, y una entrega repetida se atiende una sola vez", async () => {
