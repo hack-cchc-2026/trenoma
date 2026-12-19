@@ -5,6 +5,7 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { prepararAgente } from "./agente.ts";
 import type { Base } from "./base.ts";
+import { textoDeCierre } from "./cierre.ts";
 import { ErrorAgente, ErrorHerramienta } from "./errores.ts";
 import { decidir, listarHallazgos, listarRegistro, pausarAgente, verAgente } from "./hallazgos.ts";
 import type { ServicioIA } from "./ia.ts";
@@ -82,9 +83,27 @@ export function crearApp({ autorizar, base, modelo, ia }: OpcionesApp) {
       stream: createUIMessageStream<MensajeAgente>({
         onError,
         execute: async ({ writer }) => {
-          mostrar = (data) => writer.write({ type: "data-hallazgo", id: data.id, data });
-          const { stream } = await agente.stream({ messages: mensajes, abortSignal: c.req.raw.signal, timeout: TIEMPO_MAXIMO_MS });
-          writer.merge(toUIMessageStream({ stream, onError }));
+          let propuestos = 0;
+          mostrar = (data) => {
+            propuestos++;
+            writer.write({ type: "data-hallazgo", id: data.id, data });
+          };
+          const abortSignal = c.req.raw.signal;
+          const resultado = await agente.stream({ messages: mensajes, abortSignal, timeout: TIEMPO_MAXIMO_MS });
+          // Se lee en orden, y sin el `finish`, para poder agregar texto si el modelo terminó en blanco.
+          for await (const parte of toUIMessageStream<typeof agente.tools, MensajeAgente>({ stream: resultado.stream, onError, sendFinish: false })) {
+            writer.write(parte);
+          }
+          const pasos = await Promise.resolve(resultado.steps).catch(() => null);
+          if (pasos && !abortSignal.aborted && !pasos.some((p) => p.text.trim())) {
+            const respuesta = await Promise.resolve(resultado.responseMessages).catch(() => []);
+            const texto = await textoDeCierre({ modelo: elegido, mensajes: [...mensajes, ...respuesta], tools: agente.tools, propuestos, abortSignal });
+            const id = `cierre-${crypto.randomUUID()}`;
+            writer.write({ type: "text-start", id });
+            writer.write({ type: "text-delta", id, delta: texto });
+            writer.write({ type: "text-end", id });
+          }
+          writer.write({ type: "finish" });
         },
       }),
     });

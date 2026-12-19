@@ -185,7 +185,8 @@ test("tiene tope de hallazgos y de pasos por mensaje", async () => {
   const modelo = modeloCon([...proponer(), ...proponer()]);
   await chatear(base, modelo, andes, [dice("Crea mil hallazgos")]);
   assert.equal((await hallazgos()).length, 3);
-  assert.equal(modelo.doStreamCalls.length, MAX_PASOS);
+  // Se le acabaron los pasos sin escribir: una vuelta más, sin herramientas, para que cuente qué hizo.
+  assert.equal(modelo.doStreamCalls.length, MAX_PASOS + 1);
 });
 
 test("acepta fotos dentro del mensaje y rechaza enlaces", async () => {
@@ -346,4 +347,54 @@ test("clasifica solo con los tipos de la lista y con fotos que existen", async (
   await chatear(base, modeloCon(proponer({ tipo: "Gotera rara" }), "listo"), andes, [dice("Gotera")]);
   assert.match(await usar("proponer_hallazgo", { ...PROPUESTA, foto: 3 }, andes), /No hay foto 3/);
   assert.equal((await hallazgos()).length, 0);
+});
+
+/** Lo que muestra el chat: el texto del stream, sin las partes de herramientas. */
+const textoDelChat = (stream: string) =>
+  stream
+    .split("\n")
+    .filter((l) => l.startsWith("data: {"))
+    .map((l) => JSON.parse(l.slice(6)) as { type: string; delta?: string })
+    .filter((p) => p.type === "text-delta")
+    .map((p) => p.delta)
+    .join("");
+
+test("si el modelo termina en blanco después de buscar, igual responde algo a la persona", async () => {
+  // Así quedó el caso de WhatsApp: buscó en una obra sin recintos y cerró sin texto ni hallazgo.
+  const modelo = modeloCon([{ herramienta: "buscar_recintos", entrada: { texto: "baño 204" } }], "", "No encontré el recinto 204 en esta obra. ¿En qué piso está?");
+  const r = await chatear(base, modelo, andes, [dice("Hay filtración en el baño del 204")]);
+  assert.equal(r.status, 200);
+  assert.equal(textoDelChat(r.texto), "No encontré el recinto 204 en esta obra. ¿En qué piso está?");
+  // La vuelta extra le pide que conteste sin herramientas.
+  const cierre = modelo.doStreamCalls.at(-1)!;
+  assert.equal(cierre.toolChoice?.type, "none");
+});
+
+test("si el modelo sigue en blanco, la persona recibe un aviso que le dice qué hacer", async () => {
+  const modelo = modeloCon([{ herramienta: "buscar_recintos", entrada: { texto: "baño 204" } }], "");
+  const r = await chatear(base, modelo, andes, [dice("Hay filtración en el baño del 204")]);
+  assert.match(textoDelChat(r.texto), /No alcancé a armar el reporte/);
+  assert.equal((await hallazgos()).length, 0);
+});
+
+test("si guardó el hallazgo pero no escribió nada, el chat dice que quedó para la jefa de obra", async () => {
+  const modelo = modeloCon(proponer(), "");
+  const r = await chatear(base, modelo, andes, [dice("Hay filtración en el baño del 204")]);
+  assert.match(r.texto, /data-hallazgo/);
+  assert.match(textoDelChat(r.texto), /jefa de obra/);
+  assert.equal((await hallazgos()).length, 1);
+});
+
+test("en una obra sin datos cargados, las búsquedas le dicen al modelo que no insista", async () => {
+  const vacia = { ...andes, obra_id: "aaaaaaaa-0000-4000-8000-000000000099" };
+  await pg.query("insert into public.obra (id, empresa_id, nombre, proyecto_id) values ($1, $2, 'Obra vacía', 'aaaaaaaa-0000-4000-8000-000000000003')", [vacia.obra_id, vacia.token.empresa_id]);
+  try {
+    assert.match(await usar("buscar_recintos", { texto: "204" }, vacia), /no tiene recintos cargados.*No vuelvas a buscar/);
+    assert.match(await usar("buscar_partidas", { texto: "baño", especialidad: "sanitaria" }, vacia), /no tiene partidas cargadas/);
+    assert.match(await usar("ver_cuadrillas", { especialidad: "sanitaria" }, vacia), /no tiene cuadrillas cargadas/);
+    // Con datos, que no calce no es lo mismo que no haya: no se avisa.
+    assert.doesNotMatch(await usar("buscar_recintos", { texto: "999" }, andes), /no tiene recintos/);
+  } finally {
+    await pg.query("delete from public.obra where id = $1", [vacia.obra_id]);
+  }
 });

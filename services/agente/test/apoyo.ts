@@ -42,7 +42,7 @@ export const bodeguero = alcance("a", 106, "Raúl Cortés", "bodeguero");
 
 type Paso = string | { herramienta: string; entrada: unknown }[];
 
-/** Modelo simulado: responde estos pasos en orden, texto o llamadas a herramientas. */
+/** Modelo simulado: responde estos pasos en orden, texto o llamadas a herramientas. "" responde en blanco. */
 export function modeloCon(...pasos: Paso[]) {
   const usage = {
     inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
@@ -52,8 +52,11 @@ export function modeloCon(...pasos: Paso[]) {
   return new MockLanguageModelV4({
     doStream: async () => {
       const paso = pasos[Math.min(n++, pasos.length - 1)]!;
+      // "" es un paso que termina sin texto ni herramientas, como hacen a veces Gemini y los modelos locales.
       const partes =
-        typeof paso === "string"
+        paso === ""
+          ? []
+          : typeof paso === "string"
           ? [
               { type: "text-start" as const, id: "t" },
               { type: "text-delta" as const, id: "t", delta: paso },

@@ -119,6 +119,16 @@ export function crearHerramientas(
       return hacer(consultar);
     });
 
+  /**
+   * Si la búsqueda no trajo nada y la obra no tiene ninguno cargado, se lo dice al modelo. Sin esto,
+   * un modelo chico repite la misma búsqueda con otras palabras hasta gastar los pasos.
+   */
+  const siNoHay = async <T extends object>(consultar: Consultar, tabla: keyof typeof OBRA_SIN, resultado: T, vacio: boolean) => {
+    if (!vacio) return resultado;
+    const [fila] = await consultar<{ hay: boolean }>(`select exists (select 1 from public.${tabla} where empresa_id = $1 and obra_id = $2) as hay`, ids);
+    return fila?.hay ? resultado : { ...resultado, aviso: OBRA_SIN[tabla] };
+  };
+
   return {
     buscar_recintos: tool({
       description: "Busca recintos del plano de esta obra por código, nombre o piso, con sus m². Sirve para ubicar lo que se reporta y para decir qué recintos tiene un piso.",
@@ -133,7 +143,8 @@ export function crearHerramientas(
              where empresa_id = $1 and obra_id = $2 and ($3::int is null or nivel = $3::int) order by nivel, codigo`,
             [...ids, nivel],
           );
-          return recortar("recintos", filas.filter((r) => calza(texto, `${r.codigo} ${r.nombre}`)));
+          const calzan = filas.filter((r) => calza(texto, `${r.codigo} ${r.nombre}`));
+          return siNoHay(consultar, "recinto", recortar("recintos", calzan), filas.length === 0);
         }),
     }),
 
@@ -156,7 +167,7 @@ export function crearHerramientas(
           if (calzan.length === 0 && texto.trim() !== "" && filas.length > 0) {
             return { ...recortar("partidas", filas), aviso: `Ninguna partida tiene las palabras "${texto}". Estas son ${especialidad === null ? "todas" : `las de ${especialidad}`}: elige la que corresponde al trabajo o deja null.` };
           }
-          return recortar("partidas", calzan);
+          return siNoHay(consultar, "partida", recortar("partidas", calzan), filas.length === 0);
         }),
     }),
 
@@ -186,7 +197,8 @@ export function crearHerramientas(
              group by c.id order by c.nombre`,
             [...ids, especialidad],
           );
-          return recortar("cuadrillas", filas.filter((c) => calza(texto, [c.nombre, ...c.trabajadores.map((t) => t.nombre)].join(" "))));
+          const calzan = filas.filter((c) => calza(texto, [c.nombre, ...c.trabajadores.map((t) => t.nombre)].join(" ")));
+          return siNoHay(consultar, "cuadrilla", recortar("cuadrillas", calzan), filas.length === 0);
         }),
     }),
 
@@ -629,6 +641,15 @@ const lineaRegistro = ({ cuando, accion, quien, que, por_que }: FilaRegistro) =>
   que: que.slice(0, MAX_TEXTO * 2),
   por_que: por_que?.slice(0, MAX_TEXTO * 2) ?? null,
 });
+
+/** Lo que se le dice al modelo cuando la obra no tiene nada cargado en esa tabla. */
+export const OBRA_SIN = {
+  recinto:
+    "Esta obra todavía no tiene recintos cargados. No vuelvas a buscar: usa codigo_recinto null y dile a la persona que falta cargar los recintos de la obra.",
+  partida: "Esta obra todavía no tiene partidas cargadas. No vuelvas a buscar: usa codigo_partida null.",
+  cuadrilla:
+    "Esta obra todavía no tiene cuadrillas cargadas. No vuelvas a buscar: deja cuadrilla_id y trabajador_id en null y dile a la persona que la jefa de obra tendrá que asignar a alguien.",
+} as const;
 
 function recortar<T>(nombre: string, filas: T[]) {
   return { [nombre]: filas.slice(0, MAX_FILAS), ...(filas.length > MAX_FILAS && { aviso: "Hay más resultados. Afina la búsqueda." }) };
