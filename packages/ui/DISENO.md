@@ -95,6 +95,12 @@ Importa todo desde `@trenoma/ui`. Si existe aquí, **úsalo en vez de crear otro
 | `PanelFlotante` | Paneles sobre el plano (capas, leyenda, detalle) | Único lugar con sombra |
 | `Badge` | Etiquetas cortas | `neutro`, `marca`, `contorno`. Para prioridad usa `SemaforoBadge` |
 | `Input`, `Textarea`, `Label`, `Field` | Formularios | `Field` conecta etiqueta, ayuda y error con ARIA |
+| `Selector` | Elegir de una lista | En vez de `<select>`. `opciones`, con `grupo`, `icono` y `disabled` opcionales |
+| `InputSugerencias` | Escribir con sugerencias | En vez de `<datalist>`. Acepta cualquier texto |
+| `SelectorFecha` | Elegir un día | En vez de `type="date"`. Valor `"2026-12-19"` o `""` |
+| `Casilla` | Sí o no | En vez de `type="checkbox"`. `ayuda` para la explicación |
+| `Opciones` | Elegir entre 2 a 4, todas a la vista | En vez de `type="radio"`. `detalle` opcional |
+| `InputArchivo` | Elegir un archivo | En vez de `type="file"`. La cámara del reporte sigue en `ComposerTerreno` |
 | `SemaforoIcono` | Forma de color de la prioridad | `pulso` para rojo nuevo |
 | `SemaforoBadge` | Prioridad con palabra y plazo | `conPlazo`, `size` |
 | `SemaforoSelector` | Cambiar prioridad (jefa de obra) | Radio group accesible |
@@ -111,9 +117,11 @@ Importa todo desde `@trenoma/ui`. Si existe aquí, **úsalo en vez de crear otro
 | `Registro` | Bitácora quién / qué / cuándo / por qué | |
 | `Encabezado`, `Marca` | Barra superior con empresa, obra y rol | En todas las pantallas |
 
+**No uses los controles del navegador** (`<select>`, `<datalist>`, `type="date"`, `checkbox`, `radio`, `file`): cada uno los dibuja distinto. Las barras de scroll ya vienen en el tema; no las cambies por pantalla.
+
 Vocabulario compartido en `lib/dominio.ts`: `PRIORIDAD`, `ORDEN_PRIORIDAD`, `ESTADO`, `ROL`, `CAPA`. Úsalo para etiquetas: no reescribas "Rojo · Hoy" a mano.
 
-Si un componente de shadcn/ui hace falta (Dialog, Sheet, Tabs, Select, Toast…), instálalo con `pnpm dlx shadcn@latest add <componente>` dentro de `apps/web`: toma estos colores solo porque el tema usa los nombres de variables de shadcn. No lo restyles con colores propios.
+Si un componente de shadcn/ui hace falta (Dialog, Sheet, Tabs, Toast…), instálalo con `pnpm dlx shadcn@latest add <componente>` dentro de `apps/web`: toma estos colores solo porque el tema usa los nombres de variables de shadcn. No lo restyles con colores propios.
 
 ---
 
@@ -146,6 +154,7 @@ Si un componente de shadcn/ui hace falta (Dialog, Sheet, Tabs, Select, Toast…)
 - [ ] Rojo/amarillo/verde aparecen solo como prioridad, y siempre con forma + palabra.
 - [ ] Lo propuesto por el agente se ve como propuesta (punteado / ✦).
 - [ ] Un solo botón `primary`.
+- [ ] Listas, fechas, casillas y archivos con los componentes de aquí, no con los del navegador.
 - [ ] Usable en 390 px de ancho; toques ≥ 44 px; texto de lectura ≥ 16 px.
 - [ ] `Encabezado` con empresa, obra y rol.
 - [ ] Foco visible al navegar con teclado; imágenes con `alt`; íconos decorativos con `aria-hidden`.

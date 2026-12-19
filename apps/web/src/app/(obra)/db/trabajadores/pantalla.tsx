@@ -1,7 +1,7 @@
 "use client";
 
 import { Especialidad } from "@trenoma/contracts";
-import { Badge, Button, buttonVariants, Card, cn, Field, Input, ROL } from "@trenoma/ui";
+import { Badge, Button, buttonVariants, Card, Casilla, cn, Field, Input, ROL, Selector, SelectorFecha } from "@trenoma/ui";
 import { FileText, HardHat, IdCard, Pencil, Plus, Search, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -32,8 +32,6 @@ import { CredencialTrabajador } from "./credencial";
 
 const SIN_RED: Resultado = { ok: false, mensaje: "No se pudo guardar. Revisa la señal y vuelve a intentar." };
 
-const SELECT =
-  "h-11 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/20 disabled:opacity-50";
 
 /** Llama a una acción y deja su resultado a la vista. */
 function useAccion() {
@@ -123,10 +121,9 @@ export function PantallaPlantilla({ plantilla, equipo, administra, obra, puedeEd
               </div>
             )}
           </Field>
-          <label className="flex min-h-11 items-center gap-3">
-            <input type="checkbox" checked={soloDisponibles} onChange={(e) => setSoloDisponibles(e.target.checked)} className="size-5 accent-primary" />
+          <Casilla checked={soloDisponibles} onChange={setSoloDisponibles}>
             Solo disponibles
-          </label>
+          </Casilla>
         </div>
       )}
 
@@ -187,13 +184,7 @@ function ElegirEspecialidad({ valor, alCambiar }: { valor: Especialidad; alCambi
   return (
     <Field label="Especialidad">
       {(p) => (
-        <select {...p} value={valor} onChange={(e) => alCambiar(Especialidad.parse(e.target.value))} className={SELECT}>
-          {Especialidad.options.map((e) => (
-            <option key={e} value={e}>
-              {ESPECIALIDAD[e]}
-            </option>
-          ))}
-        </select>
+        <Selector {...p} value={valor} onChange={alCambiar} opciones={Especialidad.options.map((e) => ({ value: e, label: ESPECIALIDAD[e] }))} />
       )}
     </Field>
   );
@@ -203,13 +194,7 @@ function ElegirCuadrilla({ valor, alCambiar, cuadrillas }: { valor: string; alCa
   return (
     <Field label="Cuadrilla">
       {(p) => (
-        <select {...p} value={valor} onChange={(e) => alCambiar(e.target.value)} className={SELECT} required>
-          {cuadrillas.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nombre} · {ESPECIALIDAD[c.especialidad]}
-            </option>
-          ))}
-        </select>
+        <Selector {...p} value={valor} onChange={alCambiar} opciones={cuadrillas.map((c) => ({ value: c.id, label: `${c.nombre} · ${ESPECIALIDAD[c.especialidad]}` }))} />
       )}
     </Field>
   );
@@ -217,13 +202,9 @@ function ElegirCuadrilla({ valor, alCambiar, cuadrillas }: { valor: string; alCa
 
 function Disponible({ valor, alCambiar }: { valor: boolean; alCambiar: (v: boolean) => void }) {
   return (
-    <label className="flex min-h-11 items-start gap-3">
-      <input type="checkbox" checked={valor} onChange={(e) => alCambiar(e.target.checked)} className="mt-1 size-5 shrink-0 accent-primary" />
-      <span>
-        Disponible
-        <span className="block text-sm text-muted-foreground">Si está con licencia, de vacaciones o ya no viene, desmárcalo.</span>
-      </span>
-    </label>
+    <Casilla checked={valor} onChange={alCambiar} ayuda="Si está con licencia, de vacaciones o ya no viene, desmárcalo.">
+      Disponible
+    </Casilla>
   );
 }
 
@@ -252,7 +233,7 @@ function CamposFicha({ ficha, alCambiar }: { ficha: Ficha; alCambiar: (f: Ficha)
         {(p) => <Input {...p} {...campo("telefono")} type="tel" inputMode="tel" placeholder="+56 9 1234 5678" maxLength={20} />}
       </Field>
       <Field label="Fecha de ingreso" ayuda="Opcional.">
-        {(p) => <Input {...p} {...campo("fecha_ingreso")} type="date" />}
+        {(p) => <SelectorFecha {...p} value={ficha.fecha_ingreso} onChange={(fecha_ingreso) => alCambiar({ ...ficha, fecha_ingreso })} />}
       </Field>
     </div>
   );

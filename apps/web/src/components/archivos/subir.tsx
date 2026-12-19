@@ -2,9 +2,9 @@
 
 import { rutaLegible, ubicarArchivo, type NodoCarpeta } from "@trenoma/contracts";
 import { createClient } from "@supabase/supabase-js";
-import { Button, Card, Field, Input } from "@trenoma/ui";
+import { Button, Card, Field, Input, InputArchivo } from "@trenoma/ui";
 import { FolderOpen, Upload, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { anularSubida, empezarSubida, subirArchivoEjemplo, terminarSubida, type Resultado } from "@/app/(obra)/db/acciones";
 import { datosDeCarpeta, LIMITE_ARCHIVO, pesoLegible } from "@/lib/archivos/reglas";
 import type { PantallaArchivos } from "@/lib/archivos/servidor";
@@ -26,14 +26,12 @@ export function SubirArchivo({ obras, trabajadores, carpetas, storage, ruta, alC
   const [carpeta, setCarpeta] = useState(inicial.carpeta);
   const [obra, setObra] = useState<string | null>(null);
   const [trabajador, setTrabajador] = useState<string | null>(inicial.trabajador_id);
-  const entrada = useRef<HTMLInputElement>(null);
   const { resultado, setResultado, ocupado, correr } = useAccion();
   const limite = storage ? LIMITE_ARCHIVO : LIMITE_EJEMPLO;
 
   const limpiar = () => {
     setArchivo(null);
     setNombre("");
-    if (entrada.current) entrada.current.value = "";
   };
 
   const destino = rutaLegible(
@@ -87,17 +85,14 @@ export function SubirArchivo({ obras, trabajadores, carpetas, storage, ruta, alC
       >
         <Field label="Archivo" ayuda={`Hasta ${pesoLegible(limite)}.`} className="md:col-span-2">
           {(p) => (
-            <input
+            <InputArchivo
               {...p}
-              ref={entrada}
-              type="file"
-              onChange={(e) => {
-                const a = e.target.files?.[0] ?? null;
+              archivo={archivo}
+              onChange={(a) => {
                 setArchivo(a);
                 setNombre(a?.name ?? "");
                 setResultado(null);
               }}
-              className="min-h-11 w-full rounded-md border border-input bg-card px-3 py-2 text-base file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1.5 file:font-semibold file:text-foreground"
             />
           )}
         </Field>
@@ -107,7 +102,7 @@ export function SubirArchivo({ obras, trabajadores, carpetas, storage, ruta, alC
           </p>
         )}
         <Field label="Nombre">{(p) => <Input {...p} value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={200} placeholder="El del archivo" />}</Field>
-        <ElegirCarpeta valor={carpeta} alCambiar={setCarpeta} carpetas={carpetas} id="carpetas-subir" />
+        <ElegirCarpeta valor={carpeta} alCambiar={setCarpeta} carpetas={carpetas} />
         <ElegirObra valor={obra} alCambiar={setObra} obras={obras} />
         <ElegirTrabajador valor={trabajador} alCambiar={setTrabajador} trabajadores={trabajadores} />
         <div className="flex flex-col gap-2 md:col-span-2">

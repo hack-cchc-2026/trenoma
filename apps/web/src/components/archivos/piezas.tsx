@@ -1,15 +1,12 @@
 "use client";
 
-import { cn, Field, Input } from "@trenoma/ui";
+import { cn, Field, InputSugerencias, Selector } from "@trenoma/ui";
 import { File, FileImage, FileSpreadsheet, FileText, Map as IconoPlano, Sparkles } from "lucide-react";
 import { useState, useTransition } from "react";
 import type { Resultado } from "@/app/(obra)/db/acciones";
 import { CARPETA_INICIAL, type Ref } from "@/lib/archivos/reglas";
 
 export const SIN_RED: Resultado = { ok: false, mensaje: "No se pudo guardar. Revisa la señal y vuelve a intentar." };
-
-export const SELECT =
-  "h-11 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/20 disabled:opacity-50";
 
 export function useAccion() {
   const [resultado, setResultado] = useState<Resultado | null>(null);
@@ -42,14 +39,12 @@ export function ElegirObra({ valor, alCambiar, obras }: { valor: string | null; 
   return (
     <Field label="Construcción">
       {(p) => (
-        <select {...p} value={valor ?? ""} onChange={(e) => alCambiar(e.target.value || null)} className={SELECT}>
-          <option value="">Toda la empresa</option>
-          {obras.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.nombre}
-            </option>
-          ))}
-        </select>
+        <Selector
+          {...p}
+          value={valor ?? ""}
+          onChange={(v) => alCambiar(v || null)}
+          opciones={[{ value: "", label: "Toda la empresa" }, ...obras.map((o) => ({ value: o.id, label: o.nombre }))]}
+        />
       )}
     </Field>
   );
@@ -59,32 +54,29 @@ export function ElegirTrabajador({ valor, alCambiar, trabajadores }: { valor: st
   return (
     <Field label="Trabajador (opcional)" ayuda="Queda en su carpeta: contratos, exámenes, licencias. Ligarlo no se lo comparte.">
       {(p) => (
-        <select {...p} value={valor ?? ""} onChange={(e) => alCambiar(e.target.value || null)} className={SELECT}>
-          <option value="">Ninguno</option>
-          {trabajadores.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.nombre}
-            </option>
-          ))}
-        </select>
+        <Selector
+          {...p}
+          value={valor ?? ""}
+          onChange={(v) => alCambiar(v || null)}
+          opciones={[{ value: "", label: "Ninguno" }, ...trabajadores.map((t) => ({ value: t.id, label: t.nombre }))]}
+        />
       )}
     </Field>
   );
 }
 
-export function ElegirCarpeta({ valor, alCambiar, carpetas, id }: { valor: string; alCambiar: (v: string) => void; carpetas: string[]; id: string }) {
+export function ElegirCarpeta({ valor, alCambiar, carpetas }: { valor: string; alCambiar: (v: string) => void; carpetas: string[] }) {
   return (
     <Field label="Carpeta" ayuda="Elige una o escribe una nueva. Con «Planos» queda en Planos.">
       {(p) => (
-        <>
-          <Input {...p} value={valor} onChange={(e) => alCambiar(e.target.value)} list={id} maxLength={60} required />
-          <datalist id={id}>
-            {[...new Set([CARPETA_INICIAL, "Contratos", "Seguridad", "Especificaciones", "Planos", ...carpetas])]
-              .map((c) => (
-                <option key={c} value={c} />
-              ))}
-          </datalist>
-        </>
+        <InputSugerencias
+          {...p}
+          value={valor}
+          onChange={alCambiar}
+          sugerencias={[CARPETA_INICIAL, "Contratos", "Seguridad", "Especificaciones", "Planos", ...carpetas]}
+          maxLength={60}
+          required
+        />
       )}
     </Field>
   );

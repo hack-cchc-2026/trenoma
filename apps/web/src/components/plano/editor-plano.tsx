@@ -1,7 +1,7 @@
 "use client";
 
 import type { CapaPlanoId, Plano, Punto } from "@trenoma/contracts";
-import { Badge, Button, cn, Field, Input } from "@trenoma/ui";
+import { Badge, Button, cn, Field, Input, Selector } from "@trenoma/ui";
 import { capa as color, neutro } from "@trenoma/ui/tokens";
 import { ArrowDown, ArrowUp, Check, Combine, Magnet, Maximize, Minus, MousePointer2, Plus, Save, Trash2, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as EventoPuntero } from "react";
@@ -463,20 +463,16 @@ export function EditorPlano({ plano: inicial, onGuardar, aviso, className }: Edi
                 <Badge variant="contorno">{elegido.elemento.forma === "linea" ? "Línea" : "Sólido"}</Badge>
                 <span className="dato text-sm text-muted-foreground">{elegido.elemento.puntos.length} puntos · a {elegido.elemento.base} m del piso</span>
               </p>
-              <label className="flex flex-col gap-1 text-sm font-semibold">
-                Capa
-                <select
-                  className="min-h-11 rounded-md border border-border bg-background px-3 text-base font-normal"
-                  value={elegido.capa}
-                  onChange={(e) => cambiar(cambiarCapa(plano, elegido.elemento.id, e.target.value as CapaPlanoId))}
-                >
-                  {ORDEN_CAPAS.map((c) => (
-                    <option key={c} value={c}>
-                      {NOMBRE_CAPA[c]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <Field label="Capa">
+                {(p) => (
+                  <Selector
+                    {...p}
+                    value={elegido.capa}
+                    onChange={(c) => cambiar(cambiarCapa(plano, elegido.elemento.id, c))}
+                    opciones={ORDEN_CAPAS.map((c) => ({ value: c, label: NOMBRE_CAPA[c] }))}
+                  />
+                )}
+              </Field>
             </div>
           )}
           {elegido?.tipo === "recinto" &&

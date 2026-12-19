@@ -90,7 +90,7 @@ export function SemaforoSelector({ value, onChange, name = "prioridad", classNam
           <label
             key={p}
             className={cn(
-              "flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md border px-2 py-1.5 text-center transition-colors",
+              "relative flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md border px-2 py-1.5 text-center transition-colors",
               activo ? cn(badge[p], "border-current") : "border-border bg-card hover:bg-muted",
             )}
           >

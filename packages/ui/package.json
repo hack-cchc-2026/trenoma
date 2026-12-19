@@ -15,7 +15,7 @@
   "scripts": {
     "dev": "vite --config playground/vite.config.ts",
     "build:playground": "vite build --config playground/vite.config.ts",
-    "check": "node scripts/check-tokens.ts && tsc --noEmit"
+    "check": "node scripts/check-tokens.ts && tsc --noEmit && node --test test/*.test.ts"
   },
   "peerDependencies": {
     "react": ">=19",

@@ -13,5 +13,5 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["src", "playground", "scripts"]
+  "include": ["src", "playground", "scripts", "test"]
 }

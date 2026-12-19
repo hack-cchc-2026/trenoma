@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Field, Input } from "@trenoma/ui";
+import { Button, Casilla, Field, Input } from "@trenoma/ui";
 import { useActionState, useState } from "react";
 import { CLAVE_MINIMA } from "@/lib/cuentas/reglas";
 import { crearCuenta } from "./acciones";
@@ -54,19 +54,9 @@ export function FormularioCuenta({ invitacion, correoAbierto }: Props) {
         </>
       )}
       {!invitacion && (
-        <label className="flex min-h-11 items-start gap-3">
-          <input
-            type="checkbox"
-            name="ejemplo"
-            checked={ejemplo}
-            onChange={(e) => setEjemplo(e.target.checked)}
-            className="mt-1 size-5 shrink-0 accent-primary"
-          />
-          <span>
-            Partir con una obra de ejemplo
-            <span className="block text-sm text-muted-foreground">Recintos, partidas y cuadrillas ficticias, para probar de inmediato.</span>
-          </span>
-        </label>
+        <Casilla name="ejemplo" checked={ejemplo} onChange={setEjemplo} ayuda="Recintos, partidas y cuadrillas ficticias, para probar de inmediato.">
+          Partir con una obra de ejemplo
+        </Casilla>
       )}
       <p role="alert" className="text-destructive empty:hidden">
         {estado?.error}

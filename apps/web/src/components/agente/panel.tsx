@@ -1,13 +1,13 @@
 "use client";
 
 import type { Autonomia, ClasePaso, Encargo, MensajeAgente, PasoAgente } from "@trenoma/contracts";
-import { AgenteEstado, Badge, Button, buttonVariants, cn, SemaforoBadge } from "@trenoma/ui";
+import { AgenteEstado, Badge, Button, buttonVariants, cn, Opciones, SemaforoBadge } from "@trenoma/ui";
 import {
   BellRing, Check, CircleAlert, ClipboardCheck, ListOrdered, LogIn, LogOut, MapPin, MessageCircle, Repeat, Send, Sparkles, UserCheck, UserSearch, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { SIN_CONFIRMAR } from "@/lib/agente/api";
 import type { Vivo } from "@/lib/agente/servidor";
 import { conversaciones, pendientesDe, personasConFila, totalPendientes, type FilaDePersona } from "@/lib/agente/vista";
@@ -178,7 +178,6 @@ const OPCIONES: Record<Autonomia, { nombre: string; detalle: string }> = {
 function SelectorAutonomia({ actual, por, puede, alGuardar }: { actual: Autonomia; por: string | null; puede: boolean; alGuardar: (a: Autonomia) => void }) {
   const [elegida, setElegida] = useState(actual);
   const [base, setBase] = useState(actual);
-  const grupo = useId();
   // Cambió en el servidor (se guardó, o la cambió otra persona): se muestra lo que quedó.
   if (base !== actual) {
     setBase(actual);
@@ -192,20 +191,13 @@ function SelectorAutonomia({ actual, por, puede, alGuardar }: { actual: Autonomi
       </summary>
       <div className="border-t border-border p-4">
         {puede && (
-          <div role="radiogroup" aria-label="Cuánto decide solo el agente" className="mb-3 grid grid-cols-3 gap-2">
-            {(Object.keys(OPCIONES) as Autonomia[]).map((a) => (
-              <label
-                key={a}
-                className={cn(
-                  "flex min-h-14 cursor-pointer items-center justify-center rounded-md border px-2 text-center font-semibold leading-tight transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2",
-                  a === elegida ? "border-foreground bg-primary-soft text-primary-ink shadow-[inset_0_-2px_0_var(--color-foreground)]" : "border-border-strong bg-card hover:bg-muted",
-                )}
-              >
-                <input type="radio" name={grupo} value={a} checked={a === elegida} onChange={() => setElegida(a)} className="sr-only" />
-                {OPCIONES[a].nombre}
-              </label>
-            ))}
-          </div>
+          <Opciones
+            aria-label="Cuánto decide solo el agente"
+            className="mb-3 grid-cols-3"
+            value={elegida}
+            onChange={setElegida}
+            opciones={(Object.keys(OPCIONES) as Autonomia[]).map((a) => ({ value: a, label: OPCIONES[a].nombre }))}
+          />
         )}
         <p>{OPCIONES[elegida].detalle}</p>
         {elegida !== actual ? (

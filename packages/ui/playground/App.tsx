@@ -10,6 +10,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Casilla,
   ComposerTerreno,
   ESTADO,
   EstadoBadge,
@@ -19,11 +20,16 @@ import {
   HallazgoFila,
   Indicador,
   Input,
+  InputArchivo,
+  InputSugerencias,
   MensajeChat,
+  Opciones,
   ORDEN_PRIORIDAD,
   PRIORIDAD,
   PanelFlotante,
   Registro,
+  Selector,
+  SelectorFecha,
   SemaforoBadge,
   SemaforoIcono,
   SemaforoSelector,
@@ -237,6 +243,10 @@ export function App() {
           </div>
         </Seccion>
 
+        <Seccion titulo="Elegir" id="elegir">
+          <ElegirDemo />
+        </Seccion>
+
         <Seccion titulo="Registro y formularios" id="registro">
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>
@@ -305,6 +315,63 @@ function Muestra({ nombre, hex }: { nombre: string; hex: string }) {
         <p className="truncate text-xs font-semibold">{nombre}</p>
         <p className="dato text-[0.6875rem] text-muted-foreground">{hex}</p>
       </div>
+    </div>
+  );
+}
+
+function ElegirDemo() {
+  const [prioridad, setPrioridad] = useState<Prioridad | "todas">("todas");
+  const [zona, setZona] = useState("");
+  const [carpeta, setCarpeta] = useState("General");
+  const [fecha, setFecha] = useState("2026-12-19");
+  const [disponible, setDisponible] = useState(true);
+  const [modo, setModo] = useState("propone");
+  const [archivo, setArchivo] = useState<File | null>(null);
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <Field label="Prioridad">
+        {(p) => (
+          <Selector
+            {...p}
+            value={prioridad}
+            onChange={setPrioridad}
+            opciones={[
+              { value: "todas", label: "Todas" },
+              ...ORDEN_PRIORIDAD.map((c) => ({ value: c, label: `${PRIORIDAD[c].etiqueta} · ${PRIORIDAD[c].plazo}`, icono: <SemaforoIcono prioridad={c} className="size-4 shrink-0" /> })),
+            ]}
+          />
+        )}
+      </Field>
+      <Field label="Recinto" error={zona ? undefined : "Elige dónde es."}>
+        {(p) => (
+          <Selector
+            {...p}
+            value={zona}
+            onChange={setZona}
+            placeholder="Elige un recinto"
+            opciones={[1, 2, 3].flatMap((piso) => [1, 2, 3, 4, 5].map((n) => ({ value: `D-${piso}0${n}`, label: `D-${piso}0${n}`, grupo: `Piso ${piso}`, disabled: n === 4 })))}
+          />
+        )}
+      </Field>
+      <Field label="Carpeta" ayuda="Elige una o escribe una nueva.">
+        {(p) => <InputSugerencias {...p} value={carpeta} onChange={setCarpeta} sugerencias={["General", "Contratos", "Seguridad", "Planos"]} />}
+      </Field>
+      <Field label="Fecha de ingreso">{(p) => <SelectorFecha {...p} value={fecha} onChange={setFecha} />}</Field>
+      <Field label="Archivo">{(p) => <InputArchivo {...p} archivo={archivo} onChange={setArchivo} />}</Field>
+      <Casilla checked={disponible} onChange={setDisponible} ayuda="Si está con licencia, desmárcalo.">
+        Disponible
+      </Casilla>
+      <Opciones
+        aria-label="Cuánto decide solo"
+        className="grid-cols-3 md:col-span-2"
+        value={modo}
+        onChange={setModo}
+        opciones={[
+          { value: "propone", label: "Solo propone" },
+          { value: "color", label: "Por color" },
+          { value: "todo", label: "Todo" },
+        ]}
+      />
     </div>
   );
 }

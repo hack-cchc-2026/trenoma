@@ -1,16 +1,14 @@
 "use client";
 
 import { ErrorApi, LIMITE_CAD_BYTES, ResumenDibujoCad } from "@trenoma/contracts";
-import { Button, cn } from "@trenoma/ui";
-import { FileUp } from "lucide-react";
+import { Button, cn, InputArchivo } from "@trenoma/ui";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { revisarArchivoCad } from "@/lib/cad/api";
 
 /** Subir un .dwg o .dxf a la obra. PLANO lo revisa, lo convierte y queda en la lista. */
 export function SubirCad({ obraId, className, destino = "/plano/cad?id=" }: { obraId: string; className?: string; /** A dónde ir al terminar; se le agrega el id. */ destino?: string }) {
   const router = useRouter();
-  const input = useRef<HTMLInputElement>(null);
   const ayuda = useId();
   const [archivo, setArchivo] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +36,6 @@ export function SubirCad({ obraId, className, destino = "/plano/cad?id=" }: { ob
       }
       const { id } = ResumenDibujoCad.parse(cuerpo);
       setArchivo(null);
-      if (input.current) input.current.value = "";
       router.push(`${destino}${encodeURIComponent(id)}`);
       router.refresh();
     } catch {
@@ -51,18 +48,9 @@ export function SubirCad({ obraId, className, destino = "/plano/cad?id=" }: { ob
   return (
     <section aria-label="Subir plano CAD" className={cn("flex flex-col gap-2 rounded-lg border border-border bg-card p-3", className)}>
       <h2 className="text-lg">Subir plano</h2>
-      <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-dashed border-border-strong px-3 py-2 text-sm hover:bg-muted">
-        <FileUp className="size-4 shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1 truncate">{archivo ? archivo.name : "Elegir .dwg o .dxf"}</span>
-        <input
-          ref={input}
-          type="file"
-          accept=".dwg,.dxf"
-          className="sr-only"
-          aria-describedby={ayuda}
-          onChange={(e) => elegir(e.target.files?.[0] ?? null)}
-        />
-      </label>
+      <InputArchivo archivo={archivo} onChange={elegir} accept=".dwg,.dxf" aria-describedby={ayuda}>
+        Elegir .dwg o .dxf
+      </InputArchivo>
       <p id={ayuda} className="text-sm text-muted-foreground">
         DWG de AutoCAD R13 a 2026, o DXF de texto. Hasta 15 MB.
       </p>

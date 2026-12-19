@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, buttonVariants, Card, EstadoBadge, Field, Input, ORDEN_PRIORIDAD, PRIORIDAD, SemaforoBadge } from "@trenoma/ui";
+import { Button, buttonVariants, Card, EstadoBadge, Field, Input, ORDEN_PRIORIDAD, PRIORIDAD, Selector, SemaforoBadge, SemaforoIcono } from "@trenoma/ui";
 import { ChevronDown, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -12,8 +12,6 @@ import { etiquetaServicio, nivelDeServicio } from "@/lib/plano/semaforo";
 import { cuandoLegible } from "@/lib/registro/cuando";
 
 const DE_A = 30;
-const SELECT =
-  "h-11 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/20";
 
 interface Props {
   reportes: Reporte[];
@@ -55,26 +53,25 @@ export function PantallaReportes({ reportes, obraId, aviso, error, ahora: ahoraI
         </Field>
         <Field label="Estado">
           {(p) => (
-            <select {...p} value={filtro.etapa} onChange={(e) => cambiar({ etapa: e.target.value as FiltroReportes["etapa"] })} className={SELECT}>
-              <option value="todas">Todos</option>
-              {Object.entries(ETAPAS).map(([etapa, nombre]) => (
-                <option key={etapa} value={etapa}>
-                  {nombre}
-                </option>
-              ))}
-            </select>
+            <Selector
+              {...p}
+              value={filtro.etapa}
+              onChange={(etapa) => cambiar({ etapa })}
+              opciones={[{ value: "todas", label: "Todos" }, ...Object.entries(ETAPAS).map(([etapa, nombre]) => ({ value: etapa as FiltroReportes["etapa"], label: nombre }))]}
+            />
           )}
         </Field>
         <Field label="Prioridad">
           {(p) => (
-            <select {...p} value={filtro.prioridad} onChange={(e) => cambiar({ prioridad: e.target.value as FiltroReportes["prioridad"] })} className={SELECT}>
-              <option value="todas">Todas</option>
-              {ORDEN_PRIORIDAD.map((c) => (
-                <option key={c} value={c}>
-                  {PRIORIDAD[c].etiqueta} · {PRIORIDAD[c].plazo}
-                </option>
-              ))}
-            </select>
+            <Selector
+              {...p}
+              value={filtro.prioridad}
+              onChange={(prioridad) => cambiar({ prioridad })}
+              opciones={[
+                { value: "todas", label: "Todas" },
+                ...ORDEN_PRIORIDAD.map((c) => ({ value: c, label: `${PRIORIDAD[c].etiqueta} · ${PRIORIDAD[c].plazo}`, icono: <SemaforoIcono prioridad={c} className="size-4 shrink-0" /> })),
+              ]}
+            />
           )}
         </Field>
       </div>

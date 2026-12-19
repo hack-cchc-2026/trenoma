@@ -1,7 +1,7 @@
 "use client";
 
 import type { ConfigIA, ProveedorIA, PruebaIA } from "@trenoma/contracts";
-import { Badge, Button, cn, Field, Input } from "@trenoma/ui";
+import { Badge, Button, Casilla, cn, Field, Input, InputSugerencias, Opciones } from "@trenoma/ui";
 import { PlugZap, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -115,39 +115,23 @@ export function PantallaAjustes({ config: inicial, aviso, error }: AjustesIA) {
           correr("guardar");
         }}
       >
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-semibold">Proveedor</legend>
-          <div className="grid gap-2 md:grid-cols-2">
-            {ORDEN_PROVEEDORES.map((p: ProveedorIA) => {
-              const activo = p === form.proveedor;
-              return (
-                <label
-                  key={p}
-                  className={cn(
-                    "flex min-h-11 cursor-pointer flex-col gap-1 rounded-md border p-3 transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/20",
-                    activo ? "border-primary bg-primary-soft text-primary-ink" : "border-border bg-card hover:bg-muted",
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="proveedor"
-                    value={p}
-                    checked={activo}
-                    onChange={() => {
-                      setForm(cambiarProveedor(form, p, config));
-                      setPrueba(null);
-                      setResultado(null);
-                    }}
-                    className="sr-only"
-                    disabled={ocupado}
-                  />
-                  <span className="font-semibold">{PROVEEDORES[p].nombre}</span>
-                  <span className="text-sm">{PROVEEDORES[p].descripcion}</span>
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-semibold" aria-hidden>
+            Proveedor
+          </span>
+          <Opciones
+            aria-label="Proveedor"
+            className="md:grid-cols-2"
+            value={form.proveedor}
+            onChange={(p) => {
+              setForm(cambiarProveedor(form, p, config));
+              setPrueba(null);
+              setResultado(null);
+            }}
+            opciones={ORDEN_PROVEEDORES.map((p: ProveedorIA) => ({ value: p, label: PROVEEDORES[p].nombre, detalle: PROVEEDORES[p].descripcion }))}
+            disabled={ocupado}
+          />
+        </div>
 
         {form.proveedor !== "gateway" && (
           <Field
@@ -179,27 +163,17 @@ export function PantallaAjustes({ config: inicial, aviso, error }: AjustesIA) {
           }
         >
           {(props) => (
-            <>
-              <Input
-                {...props}
-                autoComplete="off"
-                spellCheck={false}
-                className="dato"
-                list={modelos.length ? "modelos-ia" : undefined}
-                value={form.modelo}
-                onChange={(e) => cambiar({ modelo: e.target.value })}
-                placeholder={meta.modelo}
-                disabled={ocupado}
-                required
-              />
-              {modelos.length > 0 && (
-                <datalist id="modelos-ia">
-                  {modelos.map((m) => (
-                    <option key={m} value={m} />
-                  ))}
-                </datalist>
-              )}
-            </>
+            <InputSugerencias
+              {...props}
+              spellCheck={false}
+              className="dato"
+              sugerencias={modelos}
+              value={form.modelo}
+              onChange={(modelo) => cambiar({ modelo })}
+              placeholder={meta.modelo}
+              disabled={ocupado}
+              required
+            />
           )}
         </Field>
 
@@ -226,16 +200,9 @@ export function PantallaAjustes({ config: inicial, aviso, error }: AjustesIA) {
         </Field>
 
         {config.origen === "pantalla" && config.tiene_llave && form.proveedor === config.proveedor && (
-          <label className="flex min-h-11 cursor-pointer items-center gap-3">
-            <input
-              type="checkbox"
-              className="size-5 accent-primary"
-              checked={form.borrarLlave}
-              onChange={(e) => cambiar({ borrarLlave: e.target.checked, llave: "" })}
-              disabled={ocupado}
-            />
+          <Casilla checked={form.borrarLlave} onChange={(borrarLlave) => cambiar({ borrarLlave, llave: "" })} disabled={ocupado}>
             Borrar la llave guardada
-          </label>
+          </Casilla>
         )}
 
         <div role="status" className="empty:hidden">

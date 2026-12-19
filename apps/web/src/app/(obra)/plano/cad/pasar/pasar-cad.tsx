@@ -1,7 +1,7 @@
 "use client";
 
 import { destinosCapasCad, type DestinoCapaCad, type DibujoCad } from "@trenoma/contracts";
-import { Button, buttonVariants, Card, Field, Input } from "@trenoma/ui";
+import { Button, buttonVariants, Card, Casilla, Field, Input, Selector } from "@trenoma/ui";
 import { capa as color } from "@trenoma/ui/tokens";
 import { ArrowRight, PencilRuler } from "lucide-react";
 import Link from "next/link";
@@ -9,15 +9,15 @@ import { useState, useTransition } from "react";
 import { VisorCad } from "@/components/cad/visor-cad";
 import { pasarPlanoCad } from "../acciones";
 
-const DESTINOS: { id: DestinoCapaCad; etiqueta: string }[] = [
-  { id: "arquitectura", etiqueta: "Muros y arquitectura" },
-  { id: "estructura", etiqueta: "Estructura (pilares, vigas)" },
-  { id: "sanitaria", etiqueta: "Sanitaria (cañerías)" },
-  { id: "electrica", etiqueta: "Eléctrica (canales)" },
-  { id: "clima", etiqueta: "Clima (ductos)" },
-  { id: "gas", etiqueta: "Gas (cañerías y artefactos)" },
-  { id: "recintos", etiqueta: "Recintos (piezas cerradas)" },
-  { id: "omitir", etiqueta: "No usar" },
+const DESTINOS: { value: DestinoCapaCad; label: string }[] = [
+  { value: "arquitectura", label: "Muros y arquitectura" },
+  { value: "estructura", label: "Estructura (pilares, vigas)" },
+  { value: "sanitaria", label: "Sanitaria (cañerías)" },
+  { value: "electrica", label: "Eléctrica (canales)" },
+  { value: "clima", label: "Clima (ductos)" },
+  { value: "gas", label: "Gas (cañerías y artefactos)" },
+  { value: "recintos", label: "Recintos (piezas cerradas)" },
+  { value: "omitir", label: "No usar" },
 ];
 const muestra = (d: DestinoCapaCad) => (d === "omitir" ? null : d === "recintos" ? color.recinto : color[d]);
 
@@ -75,18 +75,7 @@ export function PasarCad({ dibujo, obraId, puede }: { dibujo: DibujoCad; obraId:
                     <span className="dato min-w-0 flex-1 truncate">{c.nombre}</span>
                     <span className="dato text-xs font-normal text-muted-foreground">{conteo(c.nombre)} trazos</span>
                   </label>
-                  <select
-                    id={`capa-${c.nombre}`}
-                    className="min-h-11 rounded-md border border-border bg-background px-3 text-base"
-                    value={d}
-                    onChange={(e) => setCapas((m) => ({ ...m, [c.nombre]: e.target.value as DestinoCapaCad }))}
-                  >
-                    {DESTINOS.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.etiqueta}
-                      </option>
-                    ))}
-                  </select>
+                  <Selector id={`capa-${c.nombre}`} value={d} onChange={(destino) => setCapas((m) => ({ ...m, [c.nombre]: destino }))} opciones={DESTINOS} />
                 </li>
               );
             })}
@@ -101,24 +90,30 @@ export function PasarCad({ dibujo, obraId, puede }: { dibujo: DibujoCad; obraId:
               {(p) => <Input {...p} inputMode="decimal" value={altura} onChange={(e) => setAltura(e.target.value)} className="dato" />}
             </Field>
           </div>
-          <label className="flex flex-col gap-1 text-sm font-semibold">
-            Unidades del dibujo
-            <select className="min-h-11 rounded-md border border-border bg-background px-3 text-base font-normal" value={escala} onChange={(e) => setEscala(e.target.value)}>
-              <option value="auto">{dibujo.en_metros ? `Lo que dice el archivo (${dibujo.unidades}), si calza` : "Adivinar por el tamaño"}</option>
-              <option value="1">Metros</option>
-              <option value="0.01">Centímetros</option>
-              <option value="0.001">Milímetros</option>
-            </select>
-            <span className="font-normal text-muted-foreground">Algunos archivos dicen mm y están dibujados en metros: si el plano queda chico o gigante, elige la unidad aquí.</span>
-          </label>
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" className="size-5" checked={separar} onChange={(e) => setSeparar(e.target.checked)} />
+          <Field
+            label="Unidades del dibujo"
+            ayuda="Algunos archivos dicen mm y están dibujados en metros: si el plano queda chico o gigante, elige la unidad aquí."
+          >
+            {(p) => (
+              <Selector
+                {...p}
+                value={escala}
+                onChange={setEscala}
+                opciones={[
+                  { value: "auto", label: dibujo.en_metros ? `Lo que dice el archivo (${dibujo.unidades}), si calza` : "Adivinar por el tamaño" },
+                  { value: "1", label: "Metros" },
+                  { value: "0.01", label: "Centímetros" },
+                  { value: "0.001", label: "Milímetros" },
+                ]}
+              />
+            )}
+          </Field>
+          <Casilla checked={separar} onChange={setSeparar} className="text-sm">
             Si el dibujo trae varias plantas lado a lado, pasar cada una a su piso (la de la izquierda abajo)
-          </label>
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" className="size-5" checked={reemplazar} onChange={(e) => setReemplazar(e.target.checked)} />
+          </Casilla>
+          <Casilla checked={reemplazar} onChange={setReemplazar} className="text-sm">
             Borrar los otros pisos del plano (si no, este piso se agrega o reemplaza al mismo número)
-          </label>
+          </Casilla>
           <Button onClick={pasar} disabled={pasando || !puede}>
             <ArrowRight aria-hidden /> {pasando ? "Pasando al plano…" : "Pasar al plano"}
           </Button>

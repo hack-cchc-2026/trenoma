@@ -1,7 +1,7 @@
 "use client";
 
 import { Rol } from "@trenoma/contracts";
-import { Badge, Button, Card, cn, Field, Input, ROL } from "@trenoma/ui";
+import { Badge, Button, Card, Casilla, cn, Field, Input, ROL, Selector } from "@trenoma/ui";
 import { Check, Copy, UserPlus } from "lucide-react";
 import { useState, useTransition } from "react";
 import { PUEDE, type Pendiente, type Persona } from "@/lib/cuentas/reglas";
@@ -34,40 +34,16 @@ function Aviso({ resultado }: { resultado: Resultado | null }) {
 function ElegirRol({ valor, alCambiar, disabled }: { valor: Rol; alCambiar: (r: Rol) => void; disabled?: boolean }) {
   return (
     <Field label="Rol" ayuda={PUEDE[valor]}>
-      {(p) => (
-        <select
-          {...p}
-          value={valor}
-          onChange={(e) => alCambiar(Rol.parse(e.target.value))}
-          disabled={disabled}
-          className="h-11 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/20 disabled:opacity-50"
-        >
-          {Rol.options.map((r) => (
-            <option key={r} value={r}>
-              {ROL[r]}
-            </option>
-          ))}
-        </select>
-      )}
+      {(p) => <Selector {...p} value={valor} onChange={alCambiar} disabled={disabled} opciones={Rol.options.map((r) => ({ value: r, label: ROL[r] }))} />}
     </Field>
   );
 }
 
 function Administra({ valor, alCambiar, disabled }: { valor: boolean; alCambiar: (v: boolean) => void; disabled?: boolean }) {
   return (
-    <label className="flex min-h-11 items-start gap-3">
-      <input
-        type="checkbox"
-        checked={valor}
-        onChange={(e) => alCambiar(e.target.checked)}
-        disabled={disabled}
-        className="mt-1 size-5 shrink-0 accent-primary"
-      />
-      <span>
-        Administra las cuentas
-        <span className="block text-sm text-muted-foreground">Invita, cambia roles y quita accesos.</span>
-      </span>
-    </label>
+    <Casilla checked={valor} onChange={alCambiar} disabled={disabled} ayuda="Invita, cambia roles y quita accesos.">
+      Administra las cuentas
+    </Casilla>
   );
 }
 

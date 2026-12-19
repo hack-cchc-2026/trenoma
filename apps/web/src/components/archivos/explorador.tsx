@@ -1,7 +1,7 @@
 "use client";
 
 import type { NodoCarpeta } from "@trenoma/contracts";
-import { Button, Card, cn, Field, Input } from "@trenoma/ui";
+import { Button, Card, cn, Field, Input, Selector } from "@trenoma/ui";
 import { Camera, ChevronRight, FileText, Folder, FolderOpen, HardHat, Map as IconoPlano, Search, Sparkles, X } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
@@ -20,7 +20,6 @@ import {
 } from "@/lib/archivos/reglas";
 import type { PantallaArchivos } from "@/lib/archivos/servidor";
 import { FilaArchivo } from "./fila";
-import { SELECT } from "./piezas";
 
 /** Qué hay en cada carpeta de la entrada, para quien llega por primera vez. */
 const DE_QUE_TRATA: Record<string, string> = {
@@ -127,15 +126,12 @@ export function ExploradorArchivos({ archivos, personas, obras, trabajadores, yo
         {elegirObra && (
           <Field label="Construcción">
             {(p) => (
-              <select {...p} value={obra} onChange={(e) => setObra(e.target.value)} className={SELECT}>
-                <option value="todas">Todas</option>
-                <option value="empresa">Toda la empresa</option>
-                {obras.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.nombre}
-                  </option>
-                ))}
-              </select>
+              <Selector
+                {...p}
+                value={obra}
+                onChange={setObra}
+                opciones={[{ value: "todas", label: "Todas" }, { value: "empresa", label: "Toda la empresa" }, ...obras.map((o) => ({ value: o.id, label: o.nombre }))]}
+              />
             )}
           </Field>
         )}

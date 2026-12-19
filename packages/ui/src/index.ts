@@ -7,6 +7,9 @@ export * from "./components/button";
 export * from "./components/card";
 export * from "./components/badge";
 export * from "./components/input";
+export * from "./components/selector";
+export * from "./components/fecha";
+export * from "./components/opciones";
 
 // Dominio
 export * from "./components/semaforo";

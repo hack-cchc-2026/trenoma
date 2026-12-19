@@ -1,7 +1,7 @@
 "use client";
 
 import { rutaLegible } from "@trenoma/contracts";
-import { Badge, Button, buttonVariants, cn, Field, Input } from "@trenoma/ui";
+import { Badge, Button, buttonVariants, Casilla, cn, Field, Input } from "@trenoma/ui";
 import { Download, FileText, FolderOpen, Map as IconoPlano, Pencil, Sparkles, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -126,7 +126,7 @@ function EditarArchivo({ archivo: a, obras, trabajadores, personas, carpetas, yo
         }}
       >
         <Field label="Nombre">{(p) => <Input {...p} value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={200} required />}</Field>
-        <ElegirCarpeta valor={carpeta} alCambiar={setCarpeta} carpetas={carpetas} id={`carpetas-${a.id}`} />
+        <ElegirCarpeta valor={carpeta} alCambiar={setCarpeta} carpetas={carpetas} />
         <ElegirObra valor={obra} alCambiar={setObra} obras={obras} />
         <ElegirTrabajador valor={trabajador} alCambiar={setTrabajador} trabajadores={trabajadores} />
         <div className="md:col-span-2">
@@ -144,15 +144,9 @@ function EditarArchivo({ archivo: a, obras, trabajadores, personas, carpetas, yo
         ) : (
           <div className="grid gap-1 sm:grid-cols-2">
             {otros.map((p) => (
-              <label key={p.id} className="flex min-h-11 items-center gap-3">
-                <input
-                  type="checkbox"
-                  checked={con.includes(p.id)}
-                  onChange={(e) => setCon((c) => (e.target.checked ? [...c, p.id] : c.filter((x) => x !== p.id)))}
-                  className="size-5 shrink-0 accent-primary"
-                />
+              <Casilla key={p.id} checked={con.includes(p.id)} onChange={(si) => setCon((c) => (si ? [...c, p.id] : c.filter((x) => x !== p.id)))}>
                 {p.nombre}
-              </label>
+              </Casilla>
             ))}
           </div>
         )}

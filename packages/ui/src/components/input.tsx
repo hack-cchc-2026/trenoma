@@ -2,10 +2,8 @@
 
 import type { InputHTMLAttributes, LabelHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
 import { useId } from "react";
+import { campo } from "../lib/campo";
 import { cn } from "../lib/cn";
-
-const campo =
-  "w-full rounded-md border border-input bg-card px-3 text-base text-foreground placeholder:text-muted-foreground/80 transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/20 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20";
 
 /** Texto de 16 px mínimo: evita el zoom automático de iOS al enfocar. */
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {

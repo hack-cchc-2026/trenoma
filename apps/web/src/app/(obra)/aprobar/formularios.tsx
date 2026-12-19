@@ -1,8 +1,8 @@
 "use client";
 
 import type { Asignacion, EntradaDecision, Hallazgo } from "@trenoma/contracts";
-import { Button, Field, SemaforoSelector, Textarea } from "@trenoma/ui";
-import { useEffect, useRef, useState, type FormEvent, type SelectHTMLAttributes } from "react";
+import { Button, Field, Selector, SemaforoSelector, Textarea } from "@trenoma/ui";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { armarCambio, type ErroresCambio } from "@/lib/hallazgos/decidir";
 import type { CuadrillaOpcion } from "@/lib/hallazgos/servidor";
 
@@ -23,16 +23,6 @@ function useFocoAlAbrir() {
     titulo.current?.scrollIntoView({ block: "start" });
   }, []);
   return titulo;
-}
-
-/** Selector nativo: en el celular abre la lista grande del sistema. */
-function Selector(props: SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <select
-      {...props}
-      className="h-11 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/20 disabled:opacity-50 aria-invalid:border-destructive"
-    />
-  );
 }
 
 export function FormularioCambiar({ hallazgo: h, guardada, cuadrillas, guardando, onVolver, onEnviar }: Props & { guardada: Asignacion | null; cuadrillas: CuadrillaOpcion[] }) {
@@ -69,34 +59,27 @@ export function FormularioCambiar({ hallazgo: h, guardada, cuadrillas, guardando
           <Selector
             {...campo}
             value={cuadrillaId}
-            onChange={(e) => {
-              setCuadrilla(e.target.value);
+            onChange={(id) => {
+              setCuadrilla(id);
               setTrabajador("");
             }}
-          >
-            <option value="" disabled>
-              Elige una cuadrilla
-            </option>
-            {cuadrillas.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nombre}
-                {c.trabajadores.some((t) => t.disponible) ? "" : " (nadie disponible)"}
-              </option>
-            ))}
-          </Selector>
+            placeholder="Elige una cuadrilla"
+            opciones={cuadrillas.map((c) => ({ value: c.id, label: `${c.nombre}${c.trabajadores.some((t) => t.disponible) ? "" : " (nadie disponible)"}` }))}
+          />
         )}
       </Field>
       <Field label="Trabajador">
         {(campo) => (
-          <Selector {...campo} value={trabajadorId} onChange={(e) => setTrabajador(e.target.value)} disabled={!cuadrillaId}>
-            <option value="">Que lo defina la cuadrilla</option>
-            {trabajadores.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.nombre}
-                {t.disponible ? "" : " (no disponible)"}
-              </option>
-            ))}
-          </Selector>
+          <Selector
+            {...campo}
+            value={trabajadorId}
+            onChange={setTrabajador}
+            disabled={!cuadrillaId}
+            opciones={[
+              { value: "", label: "Que lo defina la cuadrilla" },
+              ...trabajadores.map((t) => ({ value: t.id, label: `${t.nombre}${t.disponible ? "" : " (no disponible)"}` })),
+            ]}
+          />
         )}
       </Field>
       <Field label="Motivo (obligatorio)" ayuda="Queda en el registro de la obra." error={errores.motivo}>
