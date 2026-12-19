@@ -1,0 +1,92 @@
+# MODUAR en un servidor con Coolify. Mismos servicios que docker-compose.yml, con estas diferencias:
+# - No publica puertos: el dominio y el HTTPS los pone Coolify, apuntando al servicio nginx (puerto 80).
+# - La configuración de nginx va dentro de la imagen.
+# - Las variables se escriben en Coolify, nunca en el repo: SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DATABASE_URL y,
+#   si se quiere un modelo de IA por defecto, las de infra/.env.example. Sin ellas, se elige en Ajustes.
+# Coolify entrega todas las variables a todos los servicios: las que no le tocan a cada uno se tapan aquí
+# con "no-aplica". No sirve dejarlas vacías: Coolify rellena las vacías con el valor real.
+
+x-sin-secretos: &sin-secretos
+  DATABASE_URL: no-aplica
+  SUPABASE_SECRET_KEY: no-aplica
+  IA_API_KEY: no-aplica
+  AI_GATEWAY_API_KEY: no-aplica
+
+x-salud: &salud
+  interval: 15s
+  timeout: 5s
+  retries: 5
+  start_period: 30s
+
+services:
+  nginx:
+    build: ./infra/nginx
+    restart: unless-stopped
+    environment: *sin-secretos
+    depends_on: [web, agente, plano]
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/salud"]
+    mem_limit: 64m
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/node.Dockerfile
+      args:
+        PAQUETE: "@trenoma/web"
+    restart: unless-stopped
+    environment:
+      <<: *sin-secretos
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      NEXT_TELEMETRY_DISABLED: "1"
+      AGENTE_URL: http://agente:4001
+      PLANO_URL: http://plano:4003
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY}
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/login"]
+    mem_limit: 1g
+
+  agente:
+    build:
+      context: .
+      dockerfile: infra/docker/node.Dockerfile
+      args:
+        PAQUETE: "@trenoma/agente"
+    restart: unless-stopped
+    environment:
+      PORT: "4001"
+      PLANO_URL: http://plano:4003
+      SUPABASE_URL: ${SUPABASE_URL}
+      DATABASE_URL: ${DATABASE_URL}
+      SUPABASE_SECRET_KEY: no-aplica
+      # Modelo elegido en Ajustes, por empresa. Queda en el volumen.
+      IA_CONFIG_ARCHIVO: /datos-agente/ia.json
+      # Cualquiera puede registrarse y elegir modelo en Ajustes: solo se llama a estos servicios, nunca a la red interna.
+      IA_SITIOS_PERMITIDOS: api.openai.com,api.groq.com,openrouter.ai,api.deepseek.com
+    volumes:
+      - agente-datos:/datos-agente
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4001/salud"]
+    mem_limit: 768m
+
+  plano:
+    build:
+      context: .
+      dockerfile: services/plano/Dockerfile
+    restart: unless-stopped
+    environment:
+      <<: *sin-secretos
+      PORT: "4003"
+      SUPABASE_URL: ${SUPABASE_URL}
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4003/salud"]
+    mem_limit: 768m
+
+volumes:
+  agente-datos:

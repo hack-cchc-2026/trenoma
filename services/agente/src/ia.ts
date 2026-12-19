@@ -13,6 +13,7 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { ConfigIA, EntradaConfigIA, PersonaRef, ProveedorIA, PruebaIA } from "@trenoma/contracts";
 import { APICallError, createGateway, generateText, tool, type LanguageModel } from "ai";
 import { z } from "zod";
+import { ErrorAgente } from "./errores.ts";
 
 /** Una configuración completa, con la llave. Solo vive en el servidor. */
 export interface Configuracion {
@@ -41,6 +42,19 @@ export function normalizarUrl(proveedor: ProveedorIA, url: string | null | undef
   let limpia = (url ?? "").trim().replace(/\/+$/, "");
   if (proveedor === "ollama") limpia = limpia.replace(/\/v1$/, "") || OLLAMA_URL_DEFECTO;
   return limpia;
+}
+
+/**
+ * Con `IA_SITIOS_PERMITIDOS` (dominios separados por comas) solo se acepta https hacia esos dominios. Hace falta
+ * donde cualquiera puede registrarse: la URL la escribe la persona y la llama el servidor, que ve su red interna.
+ * Sin la variable se acepta cualquiera, como el Ollama de otro PC.
+ */
+export function sitioPermitido(c: Pick<Configuracion, "proveedor" | "url">, env: Entorno = process.env): boolean {
+  const sitios = (env.IA_SITIOS_PERMITIDOS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (sitios.length === 0 || c.proveedor === "gateway") return true;
+  if (!c.url || !URL.canParse(c.url)) return false;
+  const { protocol, hostname, port } = new URL(c.url);
+  return protocol === "https:" && port === "" && sitios.includes(hostname);
 }
 
 /** Dirección de la API de chat de OpenAI para ese proveedor. */
@@ -184,6 +198,8 @@ export function crearServicioIA(opciones: OpcionesServicioIA = {}) {
   const ahora = opciones.ahora ?? (() => new Date());
   const crear = opciones.crear ?? crearModelo;
   const defecto = configDelEnv(env);
+  // Lo del .env lo puso quien administra el servidor: no pasa por la lista.
+  const permitida = (c: Configuracion) => (defecto !== null && mismoServicio(c, defecto)) || sitioPermitido(c, env);
 
   let datos: Promise<Record<string, Guardada>> | null = null;
   const leer = () =>
@@ -234,6 +250,9 @@ export function crearServicioIA(opciones: OpcionesServicioIA = {}) {
   const resolver = async (empresa: string, entrada: EntradaConfigIA): Promise<Configuracion> => {
     const proveedor = entrada.proveedor;
     const url = normalizarUrl(proveedor, entrada.url);
+    if (!permitida({ proveedor, url, modelo: entrada.modelo, llave: null })) {
+      throw new ErrorAgente("entrada_invalida", `Este servidor solo acepta modelos por https en: ${env.IA_SITIOS_PERMITIDOS}`);
+    }
     const actual = (await leer())[empresa];
     let llave: string | null = null;
     if (entrada.borrar_llave) llave = null;
@@ -273,7 +292,7 @@ export function crearServicioIA(opciones: OpcionesServicioIA = {}) {
     /** Modelo para el chat de esa empresa, o null si no hay ninguno configurado. */
     async modeloPara(empresa: string): Promise<LanguageModel | null> {
       const config = (await leer())[empresa] ?? defecto;
-      if (!config) return null;
+      if (!config || !permitida(config)) return null;
       return crear({ proveedor: config.proveedor, url: config.url, modelo: config.modelo, llave: llaveEfectiva(config, defecto) });
     },
   };

@@ -26,6 +26,19 @@ docker compose -f infra/docker-compose.yml up --build
 - Lo que la jefa de obra elige en Ajustes queda en el volumen `agente-datos`
   (`IA_CONFIG_ARCHIVO=/datos-agente/ia.json`). `down -v` lo borra y vuelve al `.env`.
 
+## En un servidor con Coolify
+
+`infra/coolify.yml` levanta nginx, web, agente y plano sin publicar puertos: el dominio y el HTTPS los pone Coolify.
+
+1. Aplicación nueva desde el repo, tipo Docker Compose, con `/infra/coolify.yml`.
+2. Variables en Coolify: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` y `DATABASE_URL` (en Supabase: Connect, Session
+   pooler). Opcional, las del modelo de IA: las usan todas las empresas, también las que se registren solas.
+3. Dominio en el servicio `nginx`, puerto 80.
+
+- Coolify entrega todas las variables a todos los servicios. El archivo tapa en cada uno las que no le tocan, así la
+  clave de la base llega solo al agente. Una variable secreta nueva hay que taparla también ahí.
+- `IA_SITIOS_PERMITIDOS` limita a qué servicios de IA puede llamar el agente. Ollama de un PC no funciona así.
+
 ## Rutas
 
 Las rutas pasan **completas**, tal como están en `packages/contracts` (`API.*.ruta`):
@@ -59,6 +72,7 @@ Si un servicio todavía no existe o se cae, nginx igual arranca y esa ruta respo
 ## Archivos
 
 - `docker-compose.yml`: nginx, web, agente, plano y `db` (perfil `local`).
+- `coolify.yml` y `nginx/Dockerfile`: lo mismo para un servidor con Coolify.
 - `nginx/nginx.conf`: proxy inverso.
 - `docker/node.Dockerfile`: imagen para web y agente (`--build-arg PAQUETE`). Un bloque con
   Dockerfile propio (como plano) usa el suyo.

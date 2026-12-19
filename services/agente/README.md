@@ -43,7 +43,7 @@ El agente habla con tres tipos de proveedor. El modelo tiene que ver imágenes y
 - **Dónde queda:** en un JSON del servidor, por empresa: `IA_CONFIG_ARCHIVO`, o `services/agente/.config/ia.json` (ignorado por git, permisos `600`). No va a la base ni al navegador. En docker compose queda en el volumen `agente-datos`.
 - **La llave no cambia de dirección:** una llave guardada solo se manda a la URL con que se guardó, y la del `.env` solo a su mismo servicio. Si cambias la URL, hay que escribirla de nuevo.
 - **Cada empresa usa la suya:** el chat elige el modelo con la `empresa_id` del token.
-- La URL la escribe la jefa de obra y el agente la llama desde el servidor: déjalo en una red de confianza.
+- La URL la escribe la jefa de obra y el agente la llama desde el servidor. En un servidor público, donde cualquiera se registra, pon `IA_SITIOS_PERMITIDOS` con los dominios aceptados, separados por comas: solo se llama por https a esos, nunca a la red interna. Sin la variable se acepta cualquier URL.
 
 ### Ollama en el PC con la RTX 5060
 

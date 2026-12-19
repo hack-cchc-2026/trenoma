@@ -165,6 +165,30 @@ test("probar con Ollama: agrega /v1, no manda llave y avisa si el modelo no usa 
   assert.ok(falso.pedidos.every((p) => p.ruta.startsWith("/v1/") && p.headers.authorization === undefined));
 });
 
+test("con sitios permitidos, ni probar ni guardar ni el chat llaman a otra parte", async () => {
+  const archivo = archivoNuevo();
+  const env = { IA_SITIOS_PERMITIDOS: "api.groq.com, openrouter.ai", OLLAMA_MODELO: "m", OLLAMA_URL: "http://10.0.0.5:11434" };
+  // Guardada antes de poner la lista.
+  await crearServicioIA({ archivo, env: {} }).guardar("e-1", { proveedor: "openai", url: "http://10.0.0.1:8000/v1", modelo: "m" }, { id: "u", nombre: "U" });
+  const ia = crearServicioIA({ archivo, env });
+  assert.equal(await ia.modeloPara("e-1"), null);
+  for (const url of [
+    "http://10.0.0.1:8000/v1",
+    "http://api.groq.com/v1",
+    "https://api.groq.com:8443/v1",
+    "https://api.groq.com.otro.example/v1",
+    "https://api.groq.com@10.0.0.1/v1",
+  ]) {
+    const entrada = { proveedor: "openai" as const, url, modelo: "m" };
+    await assert.rejects(ia.probar("e-2", entrada), /solo acepta modelos/, url);
+    await assert.rejects(ia.guardar("e-2", entrada, { id: "u", nombre: "U" }), /solo acepta modelos/, url);
+  }
+  await assert.rejects(ia.probar("e-2", { proveedor: "ollama", url: "http://localhost:11434", modelo: "m" }), /solo acepta modelos/);
+  assert.equal((await ia.guardar("e-2", { proveedor: "openai", url: "https://api.groq.com/openai/v1", modelo: "m" }, { id: "u", nombre: "U" })).modelo, "m");
+  // El del .env sigue sirviendo aunque sea interno.
+  assert.ok(await ia.modeloPara("e-3"));
+});
+
 test("probar con un servicio apagado lo dice en palabras simples", async () => {
   const ia = crearServicioIA({ archivo: archivoNuevo(), env: {} });
   const r = await ia.probar("e-1", { proveedor: "ollama", url: "http://127.0.0.1:9", modelo: "x" });
