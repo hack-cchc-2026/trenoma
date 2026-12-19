@@ -51,7 +51,7 @@ Usa una base en memoria (PGlite) con `db/migrations` y `datos/seed.sql`. No nece
 Con la base y el plano del docker compose (perfil `local`):
 
 ```sh
-docker compose -f infra/docker-compose.yml --profile local up -d --build db plano nginx
+docker compose --env-file .env -f infra/docker-compose.yml --profile local up -d --build db plano nginx
 DATABASE_URL=postgresql://postgres:moduar-local@127.0.0.1:54322/moduar \
 PLANO_URL=http://localhost:8080 \
 PLANO_SUPABASE_URL=http://host.docker.internal:54399 \
