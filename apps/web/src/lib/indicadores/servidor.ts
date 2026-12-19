@@ -1,7 +1,7 @@
 import "server-only";
 import type { Hallazgo, Token } from "@trenoma/contracts";
 import { hallazgosObraEnMarcha } from "@/ejemplos/obra-en-marcha";
-import { urlAgente } from "@/lib/chat/agente";
+import { SIN_AGENTE, urlAgente } from "@/lib/chat/agente";
 import { jwtSesion } from "@/lib/chat/sesion-api";
 import { memoriaEjemplo } from "@/lib/ejemplo/memoria";
 import { modoEjemplo } from "@/lib/entorno";
@@ -68,10 +68,10 @@ export async function indicadoresDePantalla(token: Token, obraPedida?: string | 
   }
 
   const base = urlAgente();
-  if (!base) return conError("Falta conectar el agente (AGENTE_URL en el .env) para traer los hallazgos.");
+  if (!base) return conError(SIN_AGENTE);
   const jwt = await jwtSesion();
   if (!jwt) return conError("Tu sesión venció. Vuelve a entrar para ver los indicadores.");
-  if (!obra) return conError("Tu usuario no tiene una obra asignada, o no se pudo leer. Revisa la señal y vuelve a intentar.");
+  if (!obra) return conError("No hay una construcción para mostrar. Créala o elígela en Proyectos.");
 
   try {
     const hallazgos = await pedirHallazgos({ obraId: obra.id, token: jwt, base, signal: AbortSignal.timeout(15_000) });

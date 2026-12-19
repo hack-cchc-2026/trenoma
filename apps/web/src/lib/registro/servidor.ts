@@ -1,7 +1,7 @@
 import "server-only";
 import type { Token } from "@trenoma/contracts";
 import type { RegistroVista } from "@trenoma/ui";
-import { urlAgente } from "@/lib/chat/agente";
+import { SIN_AGENTE, urlAgente } from "@/lib/chat/agente";
 import { fechaChile } from "@/lib/chat/ejemplo";
 import { jwtSesion } from "@/lib/chat/sesion-api";
 import { guardarPausa, memoriaEjemplo } from "@/lib/ejemplo/memoria";
@@ -39,11 +39,11 @@ export async function bitacoraDePantalla(token: Token, obraPedida?: string | str
   }
 
   const base = urlAgente();
-  if (!base) return conError("Falta conectar el agente (AGENTE_URL en el .env) para traer el registro.");
+  if (!base) return conError(SIN_AGENTE);
   const jwt = await jwtSesion();
   if (!jwt) return conError("Tu sesión venció. Vuelve a entrar para ver el registro.");
   const obra = await obraActual(obraPedida);
-  if (!obra) return conError("Tu usuario no tiene una obra asignada, o no se pudo leer. Revisa la señal y vuelve a intentar.");
+  if (!obra) return conError("No hay una construcción para mostrar. Créala o elígela en Proyectos.");
 
   const pedido = { obraId: obra.id, token: jwt, base };
   const [registro, agente] = await Promise.allSettled([pedirRegistro(pedido), pedirAgente(pedido)]);
@@ -66,10 +66,10 @@ export async function cambiarAgente(token: Token, activo: boolean, obraPedida?: 
     return activo;
   }
   const base = urlAgente();
-  if (!base) throw new ErrorRegistro("Falta conectar el agente (AGENTE_URL en el .env).");
+  if (!base) throw new ErrorRegistro(SIN_AGENTE);
   const jwt = await jwtSesion();
   if (!jwt) throw new ErrorRegistro("Tu sesión venció. Vuelve a entrar.");
   const obra = await obraActual(obraPedida);
-  if (!obra) throw new ErrorRegistro("Tu usuario no tiene una obra asignada.");
+  if (!obra) throw new ErrorRegistro("No hay una construcción donde pausar el agente.");
   return (await enviarPausa({ obraId: obra.id, token: jwt, base, activo, motivo })).activo;
 }

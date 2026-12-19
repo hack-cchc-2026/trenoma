@@ -3,13 +3,17 @@ import { cn } from "@trenoma/ui";
 import Link from "next/link";
 import { PlanoConLista } from "@/components/plano";
 import { Refrescar } from "@/components/refrescar";
+import { SinObra } from "@/components/sin-obra";
 import { planosEjemplo } from "@/ejemplos/planos";
+import { faltaObra } from "@/lib/obra";
 import { exigirSeccion } from "@/lib/sesion";
 import { planoDePantalla } from "@/lib/plano/servidor";
 
 /** 1.2, 1.7 y 2.3: visor 2D y 3D con capas y semáforo, y la lista priorizada del día. */
 export default async function PlanoObra({ searchParams }: { searchParams: Promise<{ obra?: string; ejemplo?: string }> }) {
   const token = await exigirSeccion("/plano");
+  const falta = await faltaObra(token);
+  if (falta) return <SinObra seccion="Plano de la obra" falta={falta} />;
   const { obra, ejemplo } = await searchParams;
   const { plano, hallazgos, aviso, ejemplo: elegido, conDecisiones, obraId } = await planoDePantalla({ obraId: obra, ejemplo });
 

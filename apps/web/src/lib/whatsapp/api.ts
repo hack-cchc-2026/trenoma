@@ -18,7 +18,7 @@ export interface PedidoWhatsApp {
   base: string;
 }
 
-export const SIN_RED_WHATSAPP = "No se pudo hablar con el servicio de WhatsApp. Revisa que esté corriendo y vuelve a intentar.";
+export const SIN_RED_WHATSAPP = "WhatsApp no responde en este momento. Vuelve a intentar en unos minutos.";
 
 const MENSAJES: Partial<Record<ErrorApi["error"]["codigo"], string>> = {
   sin_sesion: "Tu sesión venció. Vuelve a entrar.",

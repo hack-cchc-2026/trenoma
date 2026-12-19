@@ -54,8 +54,8 @@ export async function nombresDe(token: Token, obraId?: string): Promise<{ empres
   // Nombre corto: a 390 px el completo no deja ver el rol.
   const actual = await obraActual(obraId);
   if (modoEjemplo()) return { empresa: "Andes Sur", obra: actual?.nombre ?? obra.nombre };
-  const { empresa } = await obrasDeSesion();
-  return { empresa: corto(empresa ?? token.empresa_id), obra: actual?.nombre ?? "Sin obra asignada" };
+  const { empresa, fallo } = await obrasDeSesion();
+  return { empresa: corto(empresa ?? token.empresa_id), obra: actual?.nombre ?? (fallo ? "No se pudo leer la obra" : "Sin construcciones") };
 }
 
 /** "Constructora Andes Sur (ficticia)" → "Andes Sur": a 390 px el nombre completo tapa el rol. */

@@ -12,7 +12,7 @@ export type { Abiertos, Cartera, ConstruccionVista, ProyectoVista } from "./cart
 
 /** Proyectos de la empresa del token, cada uno con sus construcciones y hallazgos abiertos por color. */
 export async function carteraDeSesion(token: Token): Promise<Cartera> {
-  const { obras } = await obrasDeSesion();
+  const { obras, fallo } = await obrasDeSesion();
   if (modoEjemplo()) {
     const hallazgos = ejemplos.hallazgos.filter((h) => h.empresa_id === token.empresa_id && ABIERTO.includes(h.estado as never));
     return armar(memoriaProyectos.proyectos.filter((p) => p.empresa_id === token.empresa_id), obras, hallazgos);
@@ -25,7 +25,8 @@ export async function carteraDeSesion(token: Token): Promise<Cartera> {
     ]);
     if (proyectos.error) throw new Error(proyectos.error.message);
     if (hallazgos.error) console.error("[proyectos] no se pudieron contar los hallazgos:", hallazgos.error.message);
-    return armar((proyectos.data ?? []) as Proyecto[], obras, (hallazgos.data ?? []) as never);
+    const cartera = armar((proyectos.data ?? []) as Proyecto[], obras, (hallazgos.data ?? []) as never);
+    return fallo ? { ...cartera, error: "No se pudieron leer las construcciones. Revisa la señal y vuelve a intentar." } : cartera;
   } catch (e) {
     console.error("[proyectos] no se pudieron leer:", e);
     return { proyectos: [], sueltas: [], error: "No se pudieron cargar los proyectos. Revisa la señal y vuelve a intentar." };

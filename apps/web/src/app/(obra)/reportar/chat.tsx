@@ -12,7 +12,7 @@ import { SelectorFoto, type FotoElegida } from "./selector-foto";
 
 interface ChatProps {
   nombre: string;
-  /** Obra a la que va el reporte. null si todavía no se sabe (con Supabase, hasta que DATOS conecte la obra). */
+  /** Obra a la que va el reporte. null si no hay: la página avisa antes de llegar aquí. */
   obraId: string | null;
 }
 
@@ -95,7 +95,7 @@ export function Chat({ nombre, obraId }: ChatProps) {
       <div aria-live="polite">
         {!obraId && (
           <p role="status" className="px-4 pb-2 text-sm">
-            Tu usuario no tiene una obra asignada. Pídele a la jefa de obra que te agregue a una para poder reportar.
+            No hay una construcción donde reportar. Elige una en Proyectos.
           </p>
         )}
         {subiendo && (

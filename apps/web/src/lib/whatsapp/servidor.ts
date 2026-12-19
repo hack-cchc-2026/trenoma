@@ -10,7 +10,11 @@ export function urlWhatsApp(): string | null {
   return process.env.WHATSAPP_URL?.replace(/\/$/, "") || null;
 }
 
+export const SIN_WHATSAPP = "Reportar por WhatsApp todavía no está disponible en este sitio.";
+
 export interface AjustesWhatsApp {
+  /** false: este servidor no tiene el puente de WhatsApp. No es una falla, reintentar no sirve. */
+  disponible: boolean;
   estado: EstadoWhatsApp | null;
   aviso: string | null;
   error: string | null;
@@ -28,7 +32,7 @@ function estadoEjemplo(token: Token): EstadoWhatsApp {
 
 async function pedido(): Promise<PedidoWhatsApp> {
   const base = urlWhatsApp();
-  if (!base) throw new ErrorWhatsApp("El WhatsApp no está activo en este servidor (falta WHATSAPP_URL en el .env).");
+  if (!base) throw new ErrorWhatsApp(SIN_WHATSAPP);
   const token = await jwtSesion();
   if (!token) throw new ErrorWhatsApp("Tu sesión venció. Vuelve a entrar.");
   return { base, token };
@@ -36,12 +40,14 @@ async function pedido(): Promise<PedidoWhatsApp> {
 
 export async function whatsappDePantalla(token: Token): Promise<AjustesWhatsApp> {
   if (modoEjemplo()) {
-    return { estado: estadoEjemplo(token), aviso: "Modo de ejemplo: el número queda en memoria y nadie lo recibe por WhatsApp.", error: null };
+    return { disponible: true, estado: estadoEjemplo(token), aviso: "Modo de ejemplo: el número queda en memoria y nadie lo recibe por WhatsApp.", error: null };
   }
+  // Sin WHATSAPP_URL en el .env. Ver services/whatsapp/README.md.
+  if (!urlWhatsApp()) return { disponible: false, estado: null, aviso: null, error: null };
   try {
-    return { estado: await pedirWhatsApp(await pedido()), aviso: null, error: null };
+    return { disponible: true, estado: await pedirWhatsApp(await pedido()), aviso: null, error: null };
   } catch (e) {
-    return { estado: null, aviso: null, error: e instanceof ErrorWhatsApp ? e.message : "No se pudo leer tu WhatsApp. Vuelve a intentar." };
+    return { disponible: true, estado: null, aviso: null, error: e instanceof ErrorWhatsApp ? e.message : "No se pudo leer tu WhatsApp. Vuelve a intentar." };
   }
 }
 

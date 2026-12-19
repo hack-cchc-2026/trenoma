@@ -1,6 +1,6 @@
 import "server-only";
 import type { ConfigIA, EntradaConfigIA, PruebaIA, Token } from "@trenoma/contracts";
-import { urlAgente } from "@/lib/chat/agente";
+import { SIN_AGENTE, urlAgente } from "@/lib/chat/agente";
 import { jwtSesion } from "@/lib/chat/sesion-api";
 import { modoEjemplo } from "@/lib/entorno";
 import { enviarConfigIA, ErrorIA, pedirConfigIA, probarConfigIA, restaurarConfigIA, type PedidoIA } from "./api.ts";
@@ -26,7 +26,7 @@ export interface AjustesIA {
 
 async function pedido(): Promise<PedidoIA> {
   const base = urlAgente();
-  if (!base) throw new ErrorIA("Falta conectar el agente (AGENTE_URL en el .env) para ver y cambiar el modelo.");
+  if (!base) throw new ErrorIA(SIN_AGENTE);
   const token = await jwtSesion();
   if (!token) throw new ErrorIA("Tu sesión venció. Vuelve a entrar.");
   return { base, token };

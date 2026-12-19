@@ -42,9 +42,9 @@ export async function restaurar(): Promise<Resultado> {
   if ("error" in sesion) return { ok: false, mensaje: sesion.error };
   try {
     const config = await restaurarIA(sesion.token);
-    return { ok: true, mensaje: "Volviste al modelo del .env del servidor.", config };
+    return { ok: true, mensaje: "Volviste al modelo por defecto del servidor.", config };
   } catch (e) {
-    return falla(e, "volver al .env");
+    return falla(e, "volver al modelo por defecto");
   } finally {
     revalidatePath("/ajustes");
   }

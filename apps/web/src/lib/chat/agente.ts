@@ -8,8 +8,13 @@ import { errorApi } from "./sesion-api.ts";
 
 /** Origen del servicio del agente (services/agente), por ejemplo "http://localhost:4002". Vacío = no conectado. */
 export function urlAgente(): string | null {
-  return process.env.AGENTE_URL?.replace(/\/$/, "") || null;
+  const url = process.env.AGENTE_URL?.replace(/\/$/, "") || null;
+  if (!url) console.error("[agente] falta AGENTE_URL en el .env");
+  return url;
 }
+
+/** Para la persona. El detalle técnico queda en el log del servidor. */
+export const SIN_AGENTE = "El agente no está conectado en este sitio. Avísale a quien lo administra.";
 
 /**
  * Lee una foto que guardó esta misma app: en memoria (modo de ejemplo) o con su enlace firmado de Supabase Storage.

@@ -37,9 +37,9 @@ export async function planoDePantalla({ obraId, ejemplo }: { obraId?: string; ej
 
   const respaldo = (aviso: string): PlanoPantalla => ({ plano: elegido.plano, hallazgos: [], aviso, ejemplo: null, conDecisiones: false, obraId: null });
   const base = process.env.PLANO_URL;
-  if (!base || !configSupabase()) return respaldo("Falta conectar PLANO (PLANO_URL). Ves un plano de ejemplo.");
+  if (!base || !configSupabase()) return respaldo("El servicio de planos no está conectado en este sitio. Ves un plano de ejemplo.");
   const obra = await obraActual(obraId);
-  if (!obra) return respaldo("Tu usuario no tiene una obra asignada. Ves un plano de ejemplo.");
+  if (!obra) return respaldo("No hay una construcción para mostrar. Ves un plano de ejemplo.");
   const { data } = await (await crearSupabase()).auth.getSession();
   if (!data.session) return respaldo("Tu sesión venció. Vuelve a entrar para ver el plano.");
   try {
@@ -53,7 +53,7 @@ export async function planoDePantalla({ obraId, ejemplo }: { obraId?: string; ej
             (lista) => ({ lista, aviso: null }),
             (e: unknown) => ({ lista: [], aviso: e instanceof Error ? e.message : "No se pudieron traer los hallazgos." }),
           )
-        : { lista: [], aviso: "Falta conectar el agente (AGENTE_URL): el plano va sin hallazgos." },
+        : { lista: [], aviso: "El agente no está conectado en este sitio: el plano va sin hallazgos." },
     ]);
     return { plano, hallazgos: hallazgos.lista, aviso: hallazgos.aviso, ejemplo: null, conDecisiones: true, obraId: obra.id };
   } catch (e) {

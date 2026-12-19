@@ -15,7 +15,7 @@ type Aviso = { ok: boolean; mensaje: string };
 
 function origenLegible(config: ConfigIA): string {
   if (config.origen === "sin_configurar") return "Sin modelo: el agente no responde hasta que elijas uno.";
-  if (config.origen === "env") return "Viene del .env del servidor.";
+  if (config.origen === "env") return "Es el modelo por defecto del servidor.";
   const quien = config.actualizado_por?.nombre ?? "Alguien";
   return config.actualizado_en ? `Lo eligió ${quien}, ${cuandoLegible(config.actualizado_en, new Date()).toLowerCase()}.` : `Lo eligió ${quien}.`;
 }
@@ -275,7 +275,7 @@ export function PantallaAjustes({ config: inicial, aviso, error }: AjustesIA) {
           </Button>
           {config.origen === "pantalla" && (
             <Button type="button" variant="ghost" onClick={() => correr("restaurar")} disabled={ocupado}>
-              <RotateCcw aria-hidden /> Volver al .env
+              <RotateCcw aria-hidden /> Volver al modelo por defecto
             </Button>
           )}
         </div>

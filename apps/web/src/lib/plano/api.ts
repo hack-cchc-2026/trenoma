@@ -28,7 +28,7 @@ export class ErrorPlano extends Error {
 const MENSAJES: Partial<Record<ErrorPlano["codigo"], string>> = {
   sin_sesion: "Tu sesión venció. Vuelve a entrar para ver el plano.",
   sin_permiso: "Tu rol no puede ver el plano de esta obra.",
-  no_existe: "Esta obra todavía no tiene plano. Súbelo desde la planilla de recintos.",
+  no_existe: "Esta construcción todavía no tiene un plano cargado.",
   red: "No se pudo traer el plano. Revisa la señal y vuelve a intentar.",
   respuesta_invalida: "El plano llegó con un formato que no se puede dibujar.",
 };
@@ -61,7 +61,7 @@ const MENSAJES_HALLAZGOS: Partial<Record<ErrorPlano["codigo"], string>> = {
 };
 
 /** Ruta que todavía no existe en el servicio: responde 404 sin el `ErrorApi` del contrato. */
-export const SIN_RUTA_HALLAZGOS = "Los hallazgos todavía no llegan al plano: falta GET /api/hallazgos en el agente.";
+export const SIN_RUTA_HALLAZGOS = "Los hallazgos todavía no llegan al plano en este sitio.";
 
 /** Hallazgos de la obra para la capa de hallazgos del visor. Mismos parámetros que `pedirPlano`. */
 export async function pedirHallazgos({ obraId, token, base = "", signal }: PedirPlano): Promise<Hallazgo[]> {

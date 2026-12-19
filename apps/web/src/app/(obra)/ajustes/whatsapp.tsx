@@ -70,12 +70,23 @@ function EditarNumero({
 }
 
 /** Ajustes · WhatsApp: cada persona registra su número para reportar por WhatsApp; la jefa ve el de su equipo. */
-export function SeccionWhatsApp({ estado: inicial, aviso, error, principal }: AjustesWhatsApp & { principal: boolean }) {
+export function SeccionWhatsApp({ disponible, estado: inicial, aviso, error, principal }: AjustesWhatsApp & { principal: boolean }) {
   const router = useRouter();
   const [estado, setEstado] = useState(inicial);
   const [editando, setEditando] = useState<string | null>(null);
   const [resultado, setResultado] = useState<Aviso | null>(null);
   const [ocupado, iniciar] = useTransition();
+
+  if (!disponible) {
+    return (
+      <section className="rounded-lg border border-border bg-card p-4" aria-labelledby="whatsapp">
+        <h2 id="whatsapp" className="text-xl">
+          WhatsApp
+        </h2>
+        <p className="mt-2">Reportar por WhatsApp todavía no está disponible en este sitio. Por ahora, los reportes se hacen en la app.</p>
+      </section>
+    );
+  }
 
   if (error || !estado) {
     return (

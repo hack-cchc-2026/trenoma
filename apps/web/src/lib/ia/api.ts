@@ -30,7 +30,7 @@ export interface PedidoIA {
   signal?: AbortSignal;
 }
 
-export const SIN_RED_IA = "No se pudo hablar con el agente. Revisa que esté corriendo y vuelve a intentar.";
+export const SIN_RED_IA = "El agente no responde en este momento. Vuelve a intentar en unos minutos.";
 
 async function llamar<T>(ruta: string, { token, base, signal }: PedidoIA, salida: Esquema<T>, method: string, body: unknown, espera: number): Promise<T> {
   let res: Response;

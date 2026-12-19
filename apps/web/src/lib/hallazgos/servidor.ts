@@ -1,7 +1,7 @@
 import "server-only";
 import type { Cuadrilla, EntradaDecision, Hallazgo, Token } from "@trenoma/contracts";
 import * as ejemplos from "@trenoma/contracts/ejemplos";
-import { urlAgente } from "@/lib/chat/agente";
+import { SIN_AGENTE, urlAgente } from "@/lib/chat/agente";
 import { fechaChile } from "@/lib/chat/ejemplo";
 import { jwtSesion } from "@/lib/chat/sesion-api";
 import { guardarDecision, memoriaEjemplo } from "@/lib/ejemplo/memoria";
@@ -43,12 +43,12 @@ export async function bandejaDePantalla(token: Token, obraPedida?: string | stri
   }
 
   const base = urlAgente();
-  if (!base) return conError("Falta conectar el agente (AGENTE_URL en el .env) para traer las propuestas.");
+  if (!base) return conError(SIN_AGENTE);
   const jwt = await jwtSesion();
   if (!jwt) return conError("Tu sesión venció. Vuelve a entrar para ver las propuestas.");
 
   const obra = await obraActual(obraPedida);
-  if (!obra) return conError("Tu usuario no tiene una obra asignada, o no se pudo leer. Revisa la señal y vuelve a intentar.");
+  if (!obra) return conError("No hay una construcción para mostrar. Créala o elígela en Proyectos.");
   const obraId = obra.id;
 
   try {
@@ -103,7 +103,7 @@ export async function decidirHallazgo(token: Token, hallazgoId: string, decision
     return nuevo;
   }
   const base = urlAgente();
-  if (!base) throw new ErrorDecision("Falta conectar el agente (AGENTE_URL en el .env).");
+  if (!base) throw new ErrorDecision(SIN_AGENTE);
   const jwt = await jwtSesion();
   if (!jwt) throw new ErrorDecision("Tu sesión venció. Vuelve a entrar para decidir.");
   return enviarDecision({ hallazgoId, decision, token: jwt, base });
