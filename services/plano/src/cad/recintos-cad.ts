@@ -30,11 +30,20 @@ export interface OpcionesRecintosCad {
   /** Lado mínimo (m) del rectángulo que encierra la pieza. */
   anchoMinimo?: number;
   maxCeldas?: number;
+  /**
+   * Zonas que ya se saben (escaleras): cada una queda como un recinto propio, aunque dé al exterior, y sus
+   * trazos interiores (peldaños) no separan nada. Con `alargar`, la zona se estira en ese eje hasta el muro
+   * más cercano (hasta `alargueMaximo`): el descanso de llegada queda con la escalera.
+   */
+  fijas?: { poligono: Punto[]; alargar?: "x" | "y" }[];
+  alargueMaximo?: number;
 }
 
 export interface RecintoCad {
   poligono: Punto[];
   m2: number;
+  /** Índice en `opciones.fijas`, si el recinto es una de ellas. */
+  fija?: number;
 }
 
 export function deducirRecintosCad(trazos: Punto[][], opciones: OpcionesRecintosCad = {}): RecintoCad[] {
@@ -67,6 +76,59 @@ export function deducirRecintosCad(trazos: Punto[][], opciones: OpcionesRecintos
       }
     }
   }
+
+  // Zonas fijas: sus celdas son de la zona y, para el resto, cuentan como muro.
+  const fija = new Int32Array(n).fill(-1);
+  (opciones.fijas ?? []).forEach(({ poligono: pol, alargar }, idx) => {
+    const cf0 = Math.max(0, Math.floor((Math.min(...pol.map((p) => p.x)) - x0) / c));
+    const cf1 = Math.min(ancho - 1, Math.floor((Math.max(...pol.map((p) => p.x)) - x0) / c));
+    const ff0 = Math.max(0, Math.floor((Math.min(...pol.map((p) => p.y)) - y0) / c));
+    const ff1 = Math.min(alto - 1, Math.floor((Math.max(...pol.map((p) => p.y)) - y0) / c));
+    const marcar = (f: number, col: number) => {
+      fija[f * ancho + col] = idx;
+      muro[f * ancho + col] = 1;
+    };
+    // Antes de marcar: en cada extremo del eje, ¿hay un muro cerca en casi todo el ancho? (descanso cerrado)
+    // Las primeras celdas se cruzan aunque sean trazo: es la línea del borde de la escalera.
+    const BORDE = 2;
+    const alargues: { sentido: number; desde: number; largos: number[]; hasta: number }[] = [];
+    if (alargar) {
+      const maxPasos = Math.round((opciones.alargueMaximo ?? 1.6) / c);
+      const lineas = alargar === "y" ? [cf0, cf1] : [ff0, ff1];
+      for (const sentido of [-1, 1]) {
+        const desde = alargar === "y" ? (sentido < 0 ? ff0 : ff1) : sentido < 0 ? cf0 : cf1;
+        const largos: number[] = [];
+        for (let l = lineas[0]!; l <= lineas[1]!; l++) {
+          let pasos = 1;
+          for (; pasos <= maxPasos; pasos++) {
+            const pos = desde + sentido * pasos;
+            const [f, col] = alargar === "y" ? [pos, l] : [l, pos];
+            if (f < 0 || col < 0 || f >= alto || col >= ancho) break;
+            if (muro[f * ancho + col] && pasos > BORDE) break;
+          }
+          largos.push(pasos - 1);
+        }
+        const conMuro = largos.filter((p) => p < maxPasos).length;
+        if (conMuro < largos.length * 0.8) continue;
+        const hasta = [...largos].sort((x, y) => x - y)[Math.floor(largos.length / 2)]!;
+        if (hasta > BORDE) alargues.push({ sentido, desde, largos, hasta });
+      }
+    }
+    for (let f = ff0; f <= ff1; f++) for (let col = cf0; col <= cf1; col++) if (dentroDe({ x: x0 + (col + 0.5) * c, y: y0 + (f + 0.5) * c }, pol)) marcar(f, col);
+    for (const { sentido, desde, largos, hasta } of alargues) {
+      const lineas = alargar === "y" ? [cf0, cf1] : [ff0, ff1];
+      for (let l = lineas[0]!; l <= lineas[1]!; l++) {
+        const tope = Math.min(largos[l - lineas[0]!]!, hasta);
+        for (let p = 0; p <= tope; p++) {
+          const pos = desde + sentido * p;
+          const [f, col] = alargar === "y" ? [pos, l] : [l, pos];
+          if (f < 0 || col < 0 || f >= alto || col >= ancho) break;
+          if (muro[f * ancho + col] && p > BORDE && fija[f * ancho + col] !== idx) break;
+          marcar(f, col);
+        }
+      }
+    }
+  });
 
   // Distancia (en celdas, 8 vecinos con costo 1 y 1,4) a la celda de muro más cercana: dos pasadas.
   const dist = new Float32Array(n).fill(1e9);
@@ -139,11 +201,21 @@ export function deducirRecintosCad(trazos: Punto[][], opciones: OpcionesRecintos
     frente = nuevo;
   }
 
-  const tamaños = new Array<number>(proximo).fill(0);
+  const fijas = opciones.fijas ?? [];
+  for (let i = 0; i < n; i++) if (fija[i]! >= 0) marca[i] = proximo + fija[i]!;
+  const total = proximo + fijas.length;
+  const tamaños = new Array<number>(total).fill(0);
   for (let i = 0; i < n; i++) if (marca[i]! > 0) tamaños[marca[i]!]!++;
   const salida: RecintoCad[] = [];
-  for (let id = 1; id < proximo; id++) {
+  for (let id = 1; id < total; id++) {
     const m2 = tamaños[id]! * c * c;
+    if (id >= proximo) {
+      // Una zona fija se emite tal cual (sin los filtros de pieza), si quedó con algo de superficie.
+      if (m2 < 0.5) continue;
+      const poligono = contornoRegion(marca, id, ancho, alto, x0, y0, c).map((p) => ({ x: Math.round(p.x * 1000) / 1000, y: Math.round(p.y * 1000) / 1000 }));
+      if (poligono.length >= 3) salida.push({ poligono, m2: Math.round(m2 * 100) / 100, fija: id - proximo });
+      continue;
+    }
     if (m2 < areaMinima) continue;
     const poligono = contornoRegion(marca, id, ancho, alto, x0, y0, c).map((p) => ({ x: Math.round(p.x * 1000) / 1000, y: Math.round(p.y * 1000) / 1000 }));
     if (poligono.length < 3) continue;
@@ -155,6 +227,16 @@ export function deducirRecintosCad(trazos: Punto[][], opciones: OpcionesRecintos
     salida.push({ poligono, m2: Math.round(m2 * 100) / 100 });
   }
   return salida.sort((a, b) => b.m2 - a.m2);
+
+  function dentroDe(p: Punto, pol: Punto[]) {
+    let si = false;
+    for (let i = 0, j = pol.length - 1; i < pol.length; j = i++) {
+      const a = pol[i]!;
+      const b = pol[j]!;
+      if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) si = !si;
+    }
+    return si;
+  }
 
   /** Celdas a más de `radio` de un trazo, agrupadas (4 vecinos); `borde` si el grupo toca el borde de la grilla. */
   function nucleos(radio: number): { celdas: number[]; borde: boolean }[] {

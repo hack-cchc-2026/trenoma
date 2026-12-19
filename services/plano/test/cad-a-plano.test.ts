@@ -4,6 +4,7 @@ import { ErrorSesion } from "@trenoma/login";
 import { describe, expect, it } from "vitest";
 import { crearApp, type Autorizar } from "../src/app.ts";
 import { planoDesdeCad } from "../src/cad/a-plano.ts";
+import { detectarEscaleras } from "../src/cad/escaleras.ts";
 import { leerArchivoCad } from "../src/cad/leer.ts";
 import { Dxf } from "./dxf-sintetico.ts";
 
@@ -222,5 +223,35 @@ describe("recintos deducidos de un CAD sin capa de recintos", () => {
     expect(m2("Estar")).toBeGreaterThan(10);
     expect(m2("Comedor")).toBeGreaterThan(10);
     expect(m2("Terraza")).toBeCloseTo(6, 0);
+  });
+});
+
+describe("escaleras en un CAD", () => {
+  it("una escalera queda como recinto propio con su descanso, aunque su caja dé al exterior; un achurado no es escalera", async () => {
+    // Pieza de 5 × 4; a su derecha, la caja de la escalera (1,2 m de ancho) abierta abajo, con 10 peldaños
+    // de 0,25 y un descanso de 1,2 m arriba. Abajo de la pieza, una terraza achurada con contorno cerrado.
+    const d = new Dxf({ insunits: 6 }).capa("MUROS").capa("STAIR").capa("TEXTOS");
+    d.rectangulo("MUROS", 0, 0, 5, 4);
+    d.linea("MUROS", 5, 0, 6.4, 0).linea("MUROS", 6.4, 0, 6.4, 4.5);
+    for (let i = 0; i <= 10; i++) d.linea("STAIR", 5.1, 1.2 + i * 0.25, 6.3, 1.2 + i * 0.25);
+    d.rectangulo("STAIR", 0, 4, 3, 1.5);
+    for (let x = 0.2; x < 3; x += 0.2) d.linea("STAIR", x, 4, x, 5.5);
+    d.texto("TEXTOS", 2.5, 2, 0.25, "Estar").texto("TEXTOS", 1.5, 4.7, 0.2, "Terraza");
+    const { plano, avisos } = planoDesdeCad(await leerArchivoCad(new TextEncoder().encode(d.toString()), datos), { obra_id: "obra-1" });
+    const nombres = plano.recintos.map((r) => r.nombre).sort();
+    expect(nombres).toEqual(["Escalera", "Estar", "Terraza"]);
+    const escalera = plano.recintos.find((r) => r.nombre === "Escalera")!;
+    // Peldaños (1,2 × 2,5) más el descanso hasta el muro de arriba (1,2 × 1,2), con el redondeo de la grilla.
+    expect(escalera.m2).toBeGreaterThan(3.8);
+    expect(escalera.m2).toBeLessThan(4.8);
+    expect(avisos.some((a) => a.includes("1 es escalera"))).toBe(true);
+  });
+
+  it("detectarEscaleras pide peldaños seguidos y parejos", () => {
+    const peldaños = (n: number, paso: number) => Array.from({ length: n }, (_, i) => [{ x: 0, y: i * paso }, { x: 1, y: i * paso }]);
+    expect(detectarEscaleras([peldaños(10, 0.28)])).toHaveLength(1);
+    expect(detectarEscaleras([peldaños(10, 0.28)])[0]!.corre).toBe("y");
+    expect(detectarEscaleras([peldaños(5, 0.28)])).toHaveLength(0); // muy pocos
+    expect(detectarEscaleras([peldaños(10, 0.8)])).toHaveLength(0); // muy separados
   });
 });

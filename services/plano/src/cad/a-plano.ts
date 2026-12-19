@@ -29,6 +29,7 @@ import {
 } from "@trenoma/contracts";
 import { nombreNivel } from "../generador.ts";
 import { areaDe } from "../ifc.ts";
+import { detectarEscaleras } from "./escaleras.ts";
 import { deducirRecintosCad } from "./recintos-cad.ts";
 import { redondear } from "../util.ts";
 
@@ -158,6 +159,8 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
   /** Trazos que separan piezas: muros, pilares, puertas y ventanas. Escaleras y achurados no. */
   const trazosDeduccion: Punto[][] = [];
   const cerradosRecinto: Punto[][] = [];
+  /** Trazos de arquitectura y estructura, por capa: ahí se buscan las escaleras. */
+  const trazosPorCapa: Punto[][][] = [];
   const resumenCapas: ResultadoPlanoCad["capas"] = [];
 
   for (const capa of dibujo.capas) {
@@ -171,6 +174,8 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
     };
     const esVano = /puerta|door|ventan|window|escal|stair/i.test(capa.nombre);
     const separa = !/escal|stair|achur|hatch|piso|pavim|floor/i.test(capa.nombre);
+    const deCapa: Punto[][] = [];
+    if (destino === "arquitectura" || destino === "estructura") trazosPorCapa.push(deCapa);
     for (const trazo of capa.trazos) {
       const ps = aPuntos(trazo, k);
       if (ps.length < 2) continue;
@@ -180,6 +185,7 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
         continue;
       }
       if (destino === "arquitectura" || destino === "estructura") {
+        deCapa.push(ps);
         // De escaleras y achurados solo separan su contorno y sus líneas largas, no el relleno ni los peldaños.
         if (separa || (cerrado(ps) && largoDe(ps) > 4) || largoDe(ps) > 2) trazosDeduccion.push(ps);
         if (esVano) {
@@ -210,9 +216,15 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
 
   // Recintos: los dibujados; si no hay, deducidos de los muros.
   let poligonos = cerradosRecinto.filter((p) => areaDe(p) >= 0.5);
+  const escaleras = new Set<Punto[]>();
   if (!poligonos.length && trazosDeduccion.length) {
-    poligonos = deducirRecintosCad(trazosDeduccion).map((r) => r.poligono);
-    if (poligonos.length) avisos.push(`No había una capa de recintos: se dedujeron ${poligonos.length} desde los muros, puertas y ventanas. Revísalos y corrígelos en «Editar plano».`);
+    const deducidos = deducirRecintosCad(trazosDeduccion, { fijas: detectarEscaleras(trazosPorCapa).map((e) => ({ poligono: e.poligono, alargar: e.corre })) });
+    poligonos = deducidos.map((r) => r.poligono);
+    for (const r of deducidos) if (r.fija !== undefined) escaleras.add(r.poligono);
+    if (poligonos.length) {
+      const conEscaleras = escaleras.size ? ` (${escaleras.size === 1 ? "1 es escalera" : `${escaleras.size} son escaleras`})` : "";
+      avisos.push(`No había una capa de recintos: se dedujeron ${poligonos.length}${conEscaleras} desde los muros, puertas y ventanas. Revísalos y corrígelos en «Editar plano».`);
+    }
   }
   const ancho = Math.max(dibujo.ancho * k, 1);
   const largo = Math.max(dibujo.largo * k, 1);
@@ -229,7 +241,7 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
       let c = codigo && !usados.has(codigo) ? codigo : `R-${prefijo}${String(i + 1).padStart(2, "0")}`;
       while (usados.has(c)) c += "b";
       usados.add(c);
-      return { id: randomUUID(), codigo: c, nombre: nombre ?? `Recinto ${i + 1}`, nivel, m2: Math.max(r3(areaDe(pol)), 0.01), poligono: pol };
+      return { id: randomUUID(), codigo: c, nombre: nombre ?? (escaleras.has(pol) ? "Escalera" : `Recinto ${i + 1}`), nivel, m2: Math.max(r3(areaDe(pol)), 0.01), poligono: pol };
     });
 
   // Unir con el plano que ya hay: este piso reemplaza al que tenga el mismo número.
