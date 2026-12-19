@@ -20,7 +20,7 @@ import {
 import { disponerPiso, seSolapan, type RecintoUbicado, type Rect } from "./disposicion.ts";
 import { calcularMuros } from "./muros.ts";
 import type { FilaPlanilla } from "./planilla.ts";
-import { redondear } from "./util.ts";
+import { redondear, maximo, minimo } from "./util.ts";
 
 export const ALTURA_PISO_DEFECTO = 2.5;
 
@@ -49,7 +49,7 @@ function calcularNiveles(filas: FilaPlanilla[], alturaDefecto: number, avisos: s
   const numeros = [...new Set(filas.map((f) => f.nivel))].sort((a, b) => a - b);
   const altura = (n: number) => {
     const alturas = filas.filter((f) => f.nivel === n && f.altura).map((f) => f.altura!);
-    return alturas.length ? Math.max(...alturas) : alturaDefecto;
+    return alturas.length ? maximo(alturas) : alturaDefecto;
   };
   for (let i = 1; i < numeros.length; i++) {
     const a = numeros[i - 1]!;
@@ -110,8 +110,8 @@ export function generarPlano(filas: FilaPlanilla[], opciones: OpcionesPlano): Re
 
   // Desplaza todo para que parta en (0, 0): los muros exteriores sobresalen medio espesor.
   const todos = [...ubicados.flatMap((u) => rectAPuntos(u.rect)), ...[...capas.values()].flat().flatMap((e) => e.puntos)];
-  const dx = -Math.min(...todos.map((p) => p.x));
-  const dy = -Math.min(...todos.map((p) => p.y));
+  const dx = -minimo(todos.map((p) => p.x));
+  const dy = -minimo(todos.map((p) => p.y));
   const mover = (p: Punto): Punto => ({ x: r3(p.x + dx), y: r3(p.y + dy) });
 
   const recintos: Recinto[] = ubicados.map((u) => ({
@@ -132,8 +132,8 @@ export function generarPlano(filas: FilaPlanilla[], opciones: OpcionesPlano): Re
     id: opciones.id ?? `pla-${randomUUID()}`,
     empresa_id: opciones.empresa_id,
     obra_id: opciones.obra_id,
-    ancho: r3(Math.max(...puntos.map((p) => p.x))),
-    largo: r3(Math.max(...puntos.map((p) => p.y))),
+    ancho: r3(maximo(puntos.map((p) => p.x))),
+    largo: r3(maximo(puntos.map((p) => p.y))),
     niveles,
     recintos,
     capas: capasPlano,

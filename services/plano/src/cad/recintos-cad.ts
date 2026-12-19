@@ -14,6 +14,7 @@
 import type { Punto } from "@trenoma/contracts";
 import { areaDe } from "../ifc.ts";
 import { contornoRegion } from "../recintos-muros.ts";
+import { maximo, minimo } from "../util.ts";
 
 export interface OpcionesRecintosCad {
   /** Tamaño de la celda, en metros. */
@@ -51,10 +52,10 @@ export function deducirRecintosCad(trazos: Punto[][], opciones: OpcionesRecintos
   if (!lineas.length) return [];
   const todos = lineas.flat();
   const margen = 1.5;
-  const x0 = Math.min(...todos.map((p) => p.x)) - margen;
-  const y0 = Math.min(...todos.map((p) => p.y)) - margen;
-  const x1 = Math.max(...todos.map((p) => p.x)) + margen;
-  const y1 = Math.max(...todos.map((p) => p.y)) + margen;
+  const x0 = minimo(todos.map((p) => p.x)) - margen;
+  const y0 = minimo(todos.map((p) => p.y)) - margen;
+  const x1 = maximo(todos.map((p) => p.x)) + margen;
+  const y1 = maximo(todos.map((p) => p.y)) + margen;
   let c = opciones.celda ?? 0.05;
   const maxCeldas = opciones.maxCeldas ?? 3_000_000;
   while (((x1 - x0) / c) * ((y1 - y0) / c) > maxCeldas) c *= 1.25;
@@ -80,10 +81,10 @@ export function deducirRecintosCad(trazos: Punto[][], opciones: OpcionesRecintos
   // Zonas fijas: sus celdas son de la zona y, para el resto, cuentan como muro.
   const fija = new Int32Array(n).fill(-1);
   (opciones.fijas ?? []).forEach(({ poligono: pol, alargar }, idx) => {
-    const cf0 = Math.max(0, Math.floor((Math.min(...pol.map((p) => p.x)) - x0) / c));
-    const cf1 = Math.min(ancho - 1, Math.floor((Math.max(...pol.map((p) => p.x)) - x0) / c));
-    const ff0 = Math.max(0, Math.floor((Math.min(...pol.map((p) => p.y)) - y0) / c));
-    const ff1 = Math.min(alto - 1, Math.floor((Math.max(...pol.map((p) => p.y)) - y0) / c));
+    const cf0 = Math.max(0, Math.floor((minimo(pol.map((p) => p.x)) - x0) / c));
+    const cf1 = Math.min(ancho - 1, Math.floor((maximo(pol.map((p) => p.x)) - x0) / c));
+    const ff0 = Math.max(0, Math.floor((minimo(pol.map((p) => p.y)) - y0) / c));
+    const ff1 = Math.min(alto - 1, Math.floor((maximo(pol.map((p) => p.y)) - y0) / c));
     const marcar = (f: number, col: number) => {
       fija[f * ancho + col] = idx;
       muro[f * ancho + col] = 1;
@@ -222,7 +223,7 @@ export function deducirRecintosCad(trazos: Punto[][], opciones: OpcionesRecintos
     const xs = poligono.map((p) => p.x);
     const ys = poligono.map((p) => p.y);
     // Una franja angosta (entre las dos líneas de una ventana, por ejemplo) no es una pieza.
-    if (Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) < anchoMinimo) continue;
+    if (Math.min(maximo(xs) - minimo(xs), maximo(ys) - minimo(ys)) < anchoMinimo) continue;
     if (areaDe(poligono) < areaMinima * 0.8) continue;
     salida.push({ poligono, m2: Math.round(m2 * 100) / 100 });
   }

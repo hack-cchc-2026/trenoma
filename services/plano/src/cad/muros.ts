@@ -61,18 +61,39 @@ export function murosDobles(trazos: Punto[][], opciones: OpcionesMuros = {}): Re
     }
 
   // Parejas candidatas: misma dirección (±1,5°), a distancia de grosor de muro, yendo juntas un trecho.
+  // Un tramo más corto que el traslapo mínimo nunca tiene pareja: no entra a la búsqueda (queda suelto).
   const porAngulo = new Map<number, number[]>();
   tramos.forEach((t, i) => {
+    if (t.s1 - t.s0 < tMin) return;
     const k = Math.round((Math.atan2(t.uy, t.ux) * 180) / Math.PI);
-    porAngulo.set(k, [...(porAngulo.get(k) ?? []), i]);
+    const lista = porAngulo.get(k);
+    if (lista) lista.push(i);
+    else porAngulo.set(k, [i]);
   });
+  // Cada lista ordenada por distancia al origen: solo se miran los tramos a menos de gMax (antes era todos
+  // contra todos, y un plano con 200.000 tramos en la misma dirección dejaba el servicio pegado minutos).
+  const porOff = new Map<number, number[]>();
+  for (const [k, lista] of porAngulo) porOff.set(k, [...lista].sort((x, y) => tramos[x]!.off - tramos[y]!.off));
+  const cerca = (orden: number[] | undefined, off: number): number[] => {
+    if (!orden) return [];
+    let lo = 0;
+    let hi = orden.length;
+    while (lo < hi) {
+      const m = (lo + hi) >> 1;
+      if (tramos[orden[m]!]!.off < off - gMax) lo = m + 1;
+      else hi = m;
+    }
+    const out: number[] = [];
+    for (let n = lo; n < orden.length && tramos[orden[n]!]!.off <= off + gMax; n++) out.push(orden[n]!);
+    return out.sort((x, y) => x - y); // mismo orden que antes: por índice
+  };
   const parejas: { i: number; j: number; d: number; o0: number; o1: number }[] = [];
   for (const [k, lista] of porAngulo) {
-    const vecinos = [...lista, ...(porAngulo.get(k + 1) ?? [])];
-    for (const i of lista)
+    for (const i of lista) {
+      const p = tramos[i]!;
+      const mismos = cerca(porOff.get(k), p.off);
+      const vecinos = [...mismos.filter((j) => j > i), ...cerca(porOff.get(k + 1), p.off)];
       for (const j of vecinos) {
-        if (j <= i && lista.includes(j)) continue;
-        const p = tramos[i]!;
         const q = tramos[j]!;
         if (Math.abs(p.ux * q.uy - p.uy * q.ux) > 0.026) continue;
         const d = Math.abs(q.off - p.off);
@@ -82,6 +103,7 @@ export function murosDobles(trazos: Punto[][], opciones: OpcionesMuros = {}): Re
         if (o1 - o0 < tMin) continue;
         parejas.push({ i, j, d, o0, o1 });
       }
+    }
   }
   // Las más cercanas primero: la otra cara de un muro es la línea paralela más próxima.
   parejas.sort((x, y) => x.d - y.d);

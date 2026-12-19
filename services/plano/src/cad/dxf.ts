@@ -28,6 +28,14 @@ export const MAX_TEXTOS = 20_000;
 /** 3.25 · Tope de símbolos (bloques insertados) que se guardan por elemento del dibujo. */
 export const MAX_SIMBOLOS = 20_000;
 const MAX_PROFUNDIDAD = 8;
+/**
+ * Topes mientras se expanden los bloques: un bloque en matriz dentro de otro en matriz multiplica las copias
+ * (40×40 dentro de 40×40 son 2,5 millones), y un DXF de 1 KB llegaba a usar 820 MB antes del corte final.
+ * Se deja de expandir al pasar estos topes y se avisa; el corte fino por MAX_PUNTOS se hace después.
+ */
+export const MAX_PUNTOS_EXPANDIDOS = Math.round(MAX_PUNTOS * 1.5);
+export const MAX_TEXTOS_EXPANDIDOS = Math.round(MAX_TEXTOS * 1.5);
+export const MAX_INSERCIONES = 200_000;
 
 export interface DibujoLeido {
   capas: CapaCad[];
@@ -222,11 +230,19 @@ interface Contexto {
   omitidas: Map<string, number>;
   sinBloque: Set<string>;
   entidades: number;
+  /** Puntos, textos y copias de bloques expandidos hasta ahora, para cortar antes de quedarse sin memoria. */
+  puntos: number;
+  textos: number;
+  inserciones: number;
+  /** Se pasó un tope durante la expansión: lo que falta no se expande. */
+  cortado: boolean;
+  /** Bloques que no se abrieron por estar anidados a más de MAX_PROFUNDIDAD niveles. */
+  profundos: number;
 }
 
 /** Expande una entidad (y sus bloques) a trazos y textos en coordenadas del dibujo. */
 function expandir(e: Entidad, m: Matriz, capaPadre: string | null, prof: number, ctx: Contexto, el: Elemento, pila: string[]) {
-  if (e.visible === false) return;
+  if (e.visible === false || ctx.cortado) return;
   const capa = (capaPadre && (!e.layer || e.layer === "0") ? capaPadre : e.layer) || "0";
   const mm = espejo(e) ? multiplicar(m, escalar(-1, 1)) : m;
   const trazo = (pts: number[], matriz = mm) => {
@@ -238,7 +254,10 @@ function expandir(e: Entidad, m: Matriz, capaPadre: string | null, prof: number,
       out[i] = matriz[0] * x + matriz[2] * y + matriz[4];
       out[i + 1] = matriz[1] * x + matriz[3] * y + matriz[5];
     }
-    if (out.every(Number.isFinite)) el.trazos.push({ capa, puntos: out });
+    if (!out.every(Number.isFinite)) return;
+    el.trazos.push({ capa, puntos: out });
+    ctx.puntos += out.length / 2;
+    if (ctx.puntos > MAX_PUNTOS_EXPANDIDOS) ctx.cortado = true;
   };
   const texto = (x: number, y: number, alto: number, rotGrados: number, crudo: string, multilinea: boolean) => {
     const lineas = multilinea ? limpiarTexto(crudo) : limpiarTexto(crudo.replace(/\\P/gi, " "));
@@ -251,6 +270,8 @@ function expandir(e: Entidad, m: Matriz, capaPadre: string | null, prof: number,
       // Cada línea baja 1,4 altos, perpendicular a la dirección del texto.
       const lx = x + Math.sin(rad) * alto * 1.4 * i;
       const ly = y - Math.cos(rad) * alto * 1.4 * i;
+      ctx.textos++;
+      if (ctx.textos > MAX_TEXTOS_EXPANDIDOS) ctx.cortado = true;
       el.textos.push({
         capa,
         x: mm[0] * lx + mm[2] * ly + mm[4],
@@ -327,7 +348,9 @@ function expandir(e: Entidad, m: Matriz, capaPadre: string | null, prof: number,
     }
     case "MTEXT": {
       if (!e.position || !e.text) break;
-      const rot = e.rotation ?? (e.directionVector ? (Math.atan2(e.directionVector.y, e.directionVector.x) * 180) / Math.PI : 0);
+      // En MTEXT el código 50 va en radianes (en TEXT, en grados); el vector de dirección (11/21) manda si viene.
+      const dir = e.directionVector as IPoint | undefined;
+      const rot = dir && (dir.x || dir.y) ? (Math.atan2(dir.y, dir.x) * 180) / Math.PI : ((e.rotation ?? 0) * 180) / Math.PI;
       // MTEXT se ancla arriba: se baja una altura para que quede como TEXT, con la base en la línea.
       const rad = (rot * Math.PI) / 180;
       const h = e.height ?? 0;
@@ -343,9 +366,18 @@ function expandir(e: Entidad, m: Matriz, capaPadre: string | null, prof: number,
         if (e.type === "DIMENSION" && e.text && e.middleOfText) texto(e.middleOfText.x, e.middleOfText.y, 0.25, 0, String(e.text), false);
         break;
       }
-      if (prof >= MAX_PROFUNDIDAD || pila.includes(nombre)) break;
+      if (pila.includes(nombre)) break;
+      if (prof >= MAX_PROFUNDIDAD) {
+        ctx.profundos++;
+        break;
+      }
       const base = bloque.position ?? { x: 0, y: 0 };
       const unaVez = (dx: number, dy: number) => {
+        if (ctx.cortado) return;
+        if (++ctx.inserciones > MAX_INSERCIONES) {
+          ctx.cortado = true;
+          return;
+        }
         // Las cotas guardan su bloque ya en coordenadas del dibujo.
         const local: Matriz =
           e.type === "DIMENSION"
@@ -374,7 +406,7 @@ function expandir(e: Entidad, m: Matriz, capaPadre: string | null, prof: number,
       };
       const filas = Math.max(1, Math.min(100, e.rowCount ?? 1));
       const columnas = Math.max(1, Math.min(100, e.columnCount ?? 1));
-      for (let f = 0; f < filas; f++) for (let k = 0; k < columnas; k++) unaVez(k * (e.columnSpacing ?? 0), f * (e.rowSpacing ?? 0));
+      for (let f = 0; f < filas && !ctx.cortado; f++) for (let k = 0; k < columnas && !ctx.cortado; k++) unaVez(k * (e.columnSpacing ?? 0), f * (e.rowSpacing ?? 0));
       break;
     }
     case "POINT":
@@ -419,6 +451,18 @@ function redondeador(extension: number): (v: number) => number {
   return (v) => Math.round(v * f) / f;
 }
 
+/**
+ * Entidades que dxf-parser salta sin avisar. Se cuentan en el texto para decirle a la persona qué falta
+ * (en bloques cuenta las definiciones, no cada copia).
+ */
+const NO_LEIDAS = /^[ \t]*0\r?\n[ \t]*(ATTRIB|MLINE|HATCH|LEADER|MLEADER|MULTILEADER|ACAD_TABLE|IMAGE|WIPEOUT|REGION|TRACE)[ \t]*\r?$/gm;
+
+export function contarNoLeidas(texto: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const m of texto.matchAll(NO_LEIDAS)) out.set(m[1]!, (out.get(m[1]!) ?? 0) + 1);
+  return out;
+}
+
 export function leerDxf(texto: string): DibujoLeido {
   let dxf: IDxf | null;
   try {
@@ -433,7 +477,7 @@ export function leerDxf(texto: string): DibujoLeido {
   const unidad = UNIDADES[Number(header.$INSUNITS)];
   const factor = unidad?.metros ?? 1;
 
-  const ctx: Contexto = { bloques: dxf.blocks ?? {}, omitidas: new Map(), sinBloque: new Set(), entidades: 0 };
+  const ctx: Contexto = { bloques: dxf.blocks ?? {}, omitidas: new Map(), sinBloque: new Set(), entidades: 0, puntos: 0, textos: 0, inserciones: 0, cortado: false, profundos: 0 };
   const elementos: Elemento[] = [];
   let papel = 0;
   for (const e of dxf.entities as Entidad[]) {
@@ -441,6 +485,7 @@ export function leerDxf(texto: string): DibujoLeido {
       papel++;
       continue;
     }
+    if (ctx.cortado) break;
     const el: Elemento = { trazos: [], textos: [], simbolos: [] };
     expandir(e, IDENTIDAD, null, 0, ctx, el, []);
     if (el.trazos.length || el.textos.length) elementos.push(el);
@@ -545,11 +590,18 @@ export function leerDxf(texto: string): DibujoLeido {
     }
     if (cortado) break;
   }
+  if (ctx.inserciones > MAX_INSERCIONES)
+    avisos.push(`El plano repite demasiados bloques (matrices dentro de matrices): se dejó de copiarlos después de ${MAX_INSERCIONES.toLocaleString("es-CL")} copias y falta parte del dibujo.`);
+  else if (ctx.cortado && !cortado) avisos.push("El plano es muy grande: se dejó de leer antes del final y falta parte del dibujo.");
+  if (ctx.profundos) avisos.push(`${ctx.profundos} bloque${ctx.profundos === 1 ? "" : "s"} anidado${ctx.profundos === 1 ? "" : "s"} a más de ${MAX_PROFUNDIDAD} niveles no se dibuj${ctx.profundos === 1 ? "ó" : "aron"}.`);
   if (cortado) avisos.push(`El plano es muy grande: se muestran los primeros ${puntos.toLocaleString("es-CL")} puntos y ${textos.toLocaleString("es-CL")} textos.`);
   if (ctx.sinBloque.size) avisos.push(`Faltan ${ctx.sinBloque.size} bloque${ctx.sinBloque.size === 1 ? "" : "s"} en el archivo (por ejemplo, referencias externas): ${[...ctx.sinBloque].slice(0, 5).join(", ")}.`);
+  const noLeidas = contarNoLeidas(texto);
+  for (const [t, n] of noLeidas) ctx.omitidas.set(t, (ctx.omitidas.get(t) ?? 0) + n);
   if (ctx.omitidas.size) {
     const lista = [...ctx.omitidas].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t} (${n})`);
-    avisos.push(`No se dibujan: ${lista.slice(0, 8).join(", ")}.`);
+    const explotar = noLeidas.has("ATTRIB") || noLeidas.has("MLINE") ? " Para verlos, explota esos bloques y multilíneas (EXPLODE) en AutoCAD antes de exportar." : "";
+    avisos.push(`No se dibujan: ${lista.slice(0, 8).join(", ")}.${explotar}`);
   }
   if (papel) avisos.push(`Se saltaron ${papel} elementos de las presentaciones (paper space): se muestra solo el espacio modelo.`);
   if (!unidad) avisos.push("El archivo no dice sus unidades: las medidas van en unidades del dibujo, sin escala en metros.");

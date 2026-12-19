@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 import { CapaPlanoId, Plano, ubicarInstalaciones, type CapaPlano, type ElementoPlano, type FilaRecinto, type Nivel, type Punto, type Recinto } from "@trenoma/contracts";
 import { nombreNivel, type OpcionesPlano } from "./generador.ts";
 import { areaDe, type ModeloIfc } from "./ifc.ts";
-import { redondear } from "./util.ts";
+import { redondear, minimo } from "./util.ts";
 
 export interface ResultadoModelo {
   plano: Plano;
@@ -58,8 +58,8 @@ export function planoDesdeModelo(modelo: ModeloIfc, opciones: OpcionesPlano): Re
   const espacios = modelo.espacios.filter((e) => numero.has(e.piso));
   const elementos = modelo.elementos.filter((e) => numero.has(e.piso));
   const todos = [...espacios.flatMap((e) => e.poligono), ...elementos.flatMap((e) => e.puntos)];
-  const x0 = Math.min(...todos.map((p) => p.x));
-  const y0 = Math.min(...todos.map((p) => p.y));
+  const x0 = minimo(todos.map((p) => p.x));
+  const y0 = minimo(todos.map((p) => p.y));
   const mover = (p: Punto): Punto => ({ x: r3(p.x - x0), y: r3(p.y - y0) });
 
   // Códigos únicos: el Name del modelo si sirve como código; si no, P1-01, P1-02… por piso.

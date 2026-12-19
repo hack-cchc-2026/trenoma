@@ -9,6 +9,7 @@
  */
 import type { Punto } from "@trenoma/contracts";
 import { areaDe } from "../ifc.ts";
+import { maximo, minimo } from "../util.ts";
 
 export interface OpcionesEscaleras {
   /** Peldaños seguidos mínimos para que sea escalera. */
@@ -35,10 +36,10 @@ export interface Escalera {
 }
 
 const cajaDe = (ps: Punto[]): Caja => ({
-  x0: Math.min(...ps.map((p) => p.x)),
-  y0: Math.min(...ps.map((p) => p.y)),
-  x1: Math.max(...ps.map((p) => p.x)),
-  y1: Math.max(...ps.map((p) => p.y)),
+  x0: minimo(ps.map((p) => p.x)),
+  y0: minimo(ps.map((p) => p.y)),
+  x1: maximo(ps.map((p) => p.x)),
+  y1: maximo(ps.map((p) => p.y)),
 });
 const tocan = (a: Caja, b: Caja, m: number) => a.x0 - m <= b.x1 && b.x0 - m <= a.x1 && a.y0 - m <= b.y1 && b.y0 - m <= a.y1;
 const unir = (a: Caja, b: Caja): Caja => ({ corre: a.corre ?? b.corre, x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) });

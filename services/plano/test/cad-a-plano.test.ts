@@ -108,8 +108,15 @@ describe("CAD a plano", () => {
     expect(plano.niveles.map((n) => n.numero)).toEqual([1, 2]);
     expect(plano.niveles[1]!.cota).toBeCloseTo(2.4);
     expect(plano.recintos).toHaveLength(4);
-    const reemplazo = planoDesdeCad(dibujo, { obra_id: "obra-1", nivel: 2, reemplazar: true }, { existente: plano }).plano;
-    expect(reemplazo.niveles.map((n) => n.numero)).toEqual([2]);
+    const reemplazo = planoDesdeCad(dibujo, { obra_id: "obra-1", nivel: 2, reemplazar: true }, { existente: plano });
+    expect(reemplazo.plano.niveles.map((n) => n.numero)).toEqual([2]);
+    // Los códigos del piso 1 dejan de existir: se avisa que esos hallazgos quedarán sin ubicar.
+    const perdidos = piso1.recintos.map((r) => r.codigo);
+    const aviso = reemplazo.avisos.find((a) => a.includes("del plano anterior"));
+    expect(aviso).toContain(perdidos[0]);
+    expect(aviso).toContain("sin ubicar");
+    // Pasar el mismo piso otra vez conserva los códigos: no hay aviso.
+    expect(planoDesdeCad(dibujo, { obra_id: "obra-1" }, { existente: piso1 }).avisos.some((a) => a.includes("del plano anterior"))).toBe(false);
   });
 });
 

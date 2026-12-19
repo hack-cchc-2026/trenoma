@@ -8,6 +8,7 @@
  * Es una propuesta: el plano ya dice "validar con profesional".
  */
 import type { P2 } from "./ifc.ts";
+import { maximo, minimo } from "./util.ts";
 
 export interface OpcionesDeduccion {
   /** Tamaño de la celda en metros. */
@@ -43,8 +44,8 @@ function rellenarPoligono(grilla: Uint8Array, ancho: number, alto: number, pol: 
     }
   }
   const ys = pol.map((p) => p.y);
-  const fila0 = Math.max(0, Math.floor((Math.min(...ys) - y0) / c));
-  const fila1 = Math.min(alto - 1, Math.ceil((Math.max(...ys) - y0) / c));
+  const fila0 = Math.max(0, Math.floor((minimo(ys) - y0) / c));
+  const fila1 = Math.min(alto - 1, Math.ceil((maximo(ys) - y0) / c));
   for (let f = fila0; f <= fila1; f++) {
     const y = y0 + (f + 0.5) * c;
     const cortes: number[] = [];
@@ -181,10 +182,10 @@ function deducirAlineado(muros: P2[][], puertas: P2[][], opciones: OpcionesDeduc
   if (!solidos.length) return [];
   const todos = solidos.flat();
   const margen = 1;
-  const minX = Math.min(...todos.map((p) => p.x)) - margen;
-  const minY = Math.min(...todos.map((p) => p.y)) - margen;
-  const maxX = Math.max(...todos.map((p) => p.x)) + margen;
-  const maxY = Math.max(...todos.map((p) => p.y)) + margen;
+  const minX = minimo(todos.map((p) => p.x)) - margen;
+  const minY = minimo(todos.map((p) => p.y)) - margen;
+  const maxX = maximo(todos.map((p) => p.x)) + margen;
+  const maxY = maximo(todos.map((p) => p.y)) + margen;
   let c = opciones.celda ?? 0.1;
   const maxCeldas = opciones.maxCeldas ?? 4_000_000;
   while (((maxX - minX) / c) * ((maxY - minY) / c) > maxCeldas) c *= 1.5;
