@@ -45,7 +45,7 @@ Fuera del canvas: el sistema de diseño `@trenoma/ui` está listo en `packages/u
 | 1.4 | AGENTE | L | Armar el harness sobre el tool calling del AI SDK de Vercel (mismo SDK que el chat) | sáb 10:30 | 0.2 | Miguel | Por probar | Junto con 1.3. `POST /api/chat` responde el stream de `useChat`. Variables en `services/agente/README.md` |
 | 1.5 | WEB | L | Chat en la app con AI SDK y subida de foto desde el celular | sáb 11:00 | 0.9 | Basti | Por probar | En `/reportar`: `useChat`, foto con la cámara o la galería, vista previa y se achica a 1600 px. Rutas `POST /reportar/foto` (`FotoSubida`) y `POST /reportar/chat` (`EntradaChat`). Sin `AGENTE_URL` responde una propuesta de ejemplo sin llaves; con `AGENTE_URL` reenvía al agente y cambia la foto por `data:`. Probado con el agente de `main` (base PGlite y modelo de prueba): el modelo recibe la foto y se propone el hallazgo. `next build` y 20 pruebas OK. Falta: probar en un celular real, Supabase real (token, bucket `fotos`) y modelo real. Ver `apps/web/README.md` |
 | 1.6 | AGENTE | P | Clasificar la foto: tipo, zona y partida | sáb 12:00 | 1.3 | Miguel | En curso | |
-| 1.7 | WEB | P | Vista 3D del plano (extruir muros con three.js) | sáb 12:30 | 0.9 | — | Libre | |
+| 1.7 | WEB | P | Vista 3D del plano (extruir muros con three.js) | sáb 12:30 | 0.9 | Basti | En curso | |
 | 1.8 | ENTREGA | L | Probar foto → agente → hallazgo en el plano con los datos ficticios | sáb 12:45 | 1.2, 1.5, 1.6 | — | Libre | |
 | 1.9 | ENTREGA | — | **Integración 1:** foto al plano funcionando | sáb 13:00 | 1.8 | — | Libre | |
 
