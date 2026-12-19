@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { API, ConfigIA, EntradaConfigIA, EntradaDecision, Hallazgo, Plano, Token } from "./index.ts";
+import { API, ConfigIA, EntradaConfigIA, EntradaConstruccion, EntradaDecision, EntradaProyecto, gestionanProyectos, Hallazgo, Plano, Token } from "./index.ts";
 
 const jefa = { id: "u-1", nombre: "Carla Muñoz" };
 const asignacion = { cuadrilla: { id: "c-1", nombre: "Cuadrilla Sanitaria 1" }, trabajador: null };
@@ -99,4 +99,17 @@ test("configuración de IA: la URL es obligatoria fuera de gateway y no se acept
   // La salida no tiene dónde llevar la llave.
   const config = ConfigIA.parse({ proveedor: "openai", url: "https://api.groq.com/openai/v1", modelo: "m", tiene_llave: true, origen: "pantalla", actualizado_por: null, actualizado_en: null, llave: "sk-secreta" });
   assert.equal("llave" in config, false);
+});
+
+test("proyecto y construcción: nombre obligatorio, opcionales vacíos quedan en null", () => {
+  assert.deepEqual(EntradaProyecto.parse({ nombre: "  Plaza Maipú ", ubicacion: " ", descripcion: "Dos torres" }), {
+    nombre: "Plaza Maipú",
+    ubicacion: null,
+    descripcion: "Dos torres",
+  });
+  assert.ok(!EntradaProyecto.safeParse({ nombre: "   " }).success);
+  assert.ok(!EntradaProyecto.safeParse({ nombre: "X", empresa_id: "otra" }).success);
+  assert.ok(EntradaConstruccion.safeParse({ proyecto_id: "pro-1", nombre: "Torre A" }).success);
+  assert.ok(!EntradaConstruccion.safeParse({ proyecto_id: "pro-1", nombre: "" }).success);
+  assert.deepEqual([...gestionanProyectos].sort(), ["administrador_contrato", "jefa_obra"]);
 });

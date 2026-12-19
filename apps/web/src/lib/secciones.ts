@@ -1,7 +1,11 @@
-import { API, type Rol } from "@trenoma/contracts";
+import { API, Rol } from "@trenoma/contracts";
 
-/** Pantallas de la app y quién entra a cada una. Los roles salen del contrato de la API. */
+/**
+ * Pantallas de la app y quién entra a cada una. Los roles salen del contrato de la API.
+ * `escritorio`: en el celular no va en la barra de abajo (se abre desde el encabezado).
+ */
 export const SECCIONES = [
+  { ruta: "/proyectos", etiqueta: "Proyectos", roles: Rol.options, escritorio: true },
   { ruta: "/reportar", etiqueta: "Reportar", roles: API.chat.roles },
   { ruta: "/aprobar", etiqueta: "Aprobar", roles: API.decidir.roles },
   { ruta: "/plano", etiqueta: "Plano", roles: API.verPlano.roles },
@@ -10,6 +14,12 @@ export const SECCIONES = [
 ] as const;
 
 export type RutaSeccion = (typeof SECCIONES)[number]["ruta"];
+export interface Seccion {
+  ruta: RutaSeccion;
+  etiqueta: string;
+  roles: readonly Rol[];
+  escritorio?: boolean;
+}
 
 /** Primera pantalla de cada rol al entrar. */
 export const INICIO: Record<Rol, RutaSeccion> = {
@@ -21,4 +31,4 @@ export const INICIO: Record<Rol, RutaSeccion> = {
   bodeguero: "/plano",
 };
 
-export const seccionesDe = (rol: Rol) => SECCIONES.filter((s) => s.roles.includes(rol));
+export const seccionesDe = (rol: Rol): readonly Seccion[] => SECCIONES.filter((s) => s.roles.includes(rol));
