@@ -16,7 +16,7 @@ const supabase = createClient(variable("SUPABASE_URL"), variable("SUPABASE_SECRE
 });
 const password = variable("CLAVE_USUARIO");
 
-const { data, error } = await supabase.from("usuario").select("id, email, nombre, empresa_id, rol").order("id");
+const { data, error } = await supabase.from("usuario").select("id, email, nombre, empresa_id, rol").eq("activo", true).order("id");
 if (error) salir(`No se pudo leer la tabla usuario: ${error.message}`);
 if (!data?.length) salir("La tabla usuario está vacía. Carga antes datos/seed.sql");
 

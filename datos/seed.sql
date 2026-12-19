@@ -174,4 +174,9 @@ where p.nombre = 'Proyecto principal'
   and p.empresa_id in ('aaaaaaaa-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000001')
   and not exists (select 1 from public.obra o where o.proyecto_id = p.id);
 
+-- ─── Quién administra las cuentas (0008) ───────────────────────────────────
+
+update public.usuario set administra = true
+where id in ('aaaaaaaa-0000-4000-8000-000000000101', 'bbbbbbbb-0000-4000-8000-000000000101');
+
 commit;
