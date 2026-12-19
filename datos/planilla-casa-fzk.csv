@@ -1,0 +1,8 @@
+Código,Recinto,Piso,Superficie (m²),Ancho,Largo,X,Y,Altura
+C1-COC,Cocina,1,16.3,4.4,3.71,0.3,0.3,2.5
+C1-EST,Estar,1,25.2,7,3.71,4.7,0.3,2.5
+C1-PAS,Pasillo,1,12.4,7.11,1.74,0.3,4.01,2.5
+C1-OFI,Oficina,1,12.6,3.5,3.71,0.3,5.99,2.5
+C1-BAN,Baño,1,12.1,3.37,3.71,4.04,5.99,2.5
+C1-DOR,Dormitorio,1,21.4,4.05,5.45,7.65,4.25,2.5
+C2-GAL,Galería,2,107.2,11.4,9.4,0.3,0.3,3.39

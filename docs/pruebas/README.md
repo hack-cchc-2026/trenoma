@@ -1,5 +1,29 @@
 # Pruebas de punta a punta
 
+## Casa real de 2 pisos (tarea 3.14)
+
+`casa-dos-pisos.ts` prueba el agente completo con una casa de verdad: el modelo IFC "AC20-FZK-Haus" del KIT (Instituto de Tecnología de Karlsruhe), una casa abierta de referencia con planta baja y galería en el segundo piso. Sus 7 recintos (`IfcSpace`) se pasaron a `datos/planilla-casa-fzk.csv` con `ifc-a-planilla.py`. Los códigos y nombres se tradujeron a mano: Küche → C1-COC Cocina, Wohnen → C1-EST Estar, Flur → C1-PAS Pasillo, Buero → C1-OFI Oficina, Bad → C1-BAN Baño, Schlafzimmer → C1-DOR Dormitorio y Galerie → C2-GAL Galería.
+
+1. **DATOS:** base PGlite con migraciones, seed y `datos/casa-fzk.sql` (obra Casa FZK de Andes Sur). Biobío Norte no ve sus recintos.
+2. **PLANO:** la jefa sube la planilla y el plano sale con los pisos 1 y 2, con los mismos recintos que la base.
+3. **AGENTE:** el capataz manda dos reportes por el chat:
+   - con foto: «sale agua bajo el lavamanos del baño del primer piso» → Filtración en C1-BAN, partida sanitaria y un trabajador de la cuadrilla sanitaria;
+   - solo texto: «cable pelado en la galería del segundo piso» → Cable expuesto en C2-GAL, eléctrica, rojo.
+4. **Decisión:** el capataz no puede aprobar (403). La jefa aprueba el cable y sube la filtración a rojo (queda `modificado`).
+5. **WEB:** cada hallazgo cae dentro de su recinto en su piso y no en el otro, con su semáforo en 2D y 3D.
+
+```sh
+node docs/pruebas/casa-dos-pisos.ts
+```
+
+Para regenerar la planilla desde el IFC (el archivo `.ifc` no se sube al repo; se descarga de la página de modelos IFC del KIT):
+
+```sh
+uvx --with ifcopenshell python -I docs/pruebas/ifc-a-planilla.py AC20-FZK-Haus.ifc planilla.csv
+```
+
+Para usar la casa en el Supabase o el docker compose: `psql "$DATABASE_URL" -f datos/casa-fzk.sql` y subir `datos/planilla-casa-fzk.csv` en el plano de la obra Casa FZK. El agente real (con llaves) se puede probar ahí con las mismas frases.
+
 ## Foto → agente → hallazgo en el plano (tarea 1.8)
 
 `foto-al-plano.ts` hace el recorrido completo con los datos ficticios y el código real de cada bloque:
