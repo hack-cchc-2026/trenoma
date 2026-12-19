@@ -4,6 +4,7 @@
  *   GET  /salud                     → { ok: true }
  *   POST /api/plano                 → API.generarPlano: { obra_id, recintos: FilaRecinto[] } → Plano
  *   GET  /api/plano?obra_id=...     → API.verPlano: el último plano generado de esa obra
+ *   PUT  /api/plano                 → API.guardarPlano (3.23): el plano editado en la app
  *   POST /api/plano/planilla        → (extra) multipart con `planilla` (xlsx/xls/ods/csv) y `obra_id`,
  *                                      opcionales `hoja` y `altura_piso` → { plano, recintos, avisos }.
  *                                      Si el archivo es un modelo IFC, lo lee como en /modelo.
@@ -102,7 +103,15 @@ export function crearApp({ autorizar, almacen = almacenEnMemoria(), dibujos = di
 
   const limitePlanilla = bodyLimit({ maxSize: LIMITE_BYTES, onError: (c) => fallar(c, "entrada_invalida", "El archivo supera los 5 MB.", 413) });
   // El modelo IFC y el plano CAD tienen su propio tope.
-  app.use("/api/*", (c, next) => (c.req.path === RUTA_MODELO || (c.req.path === RUTA_CAD && c.req.method === "POST") ? next() : limitePlanilla(c, next)));
+  // El plano editado (3.23) puede traer miles de trazos de un CAD: mismo tope que Nginx.
+  const limitePlano = bodyLimit({ maxSize: 15 * 1024 * 1024, onError: (c) => fallar(c, "entrada_invalida", "El plano supera los 15 MB.", 413) });
+  app.use("/api/*", (c, next) =>
+    c.req.path === RUTA_MODELO || (c.req.path === RUTA_CAD && c.req.method === "POST")
+      ? next()
+      : c.req.path === "/api/plano" && c.req.method === "PUT"
+        ? limitePlano(c, next)
+        : limitePlanilla(c, next),
+  );
   app.use(
     RUTA_MODELO,
     bodyLimit({ maxSize: LIMITE_MODELO_BYTES, onError: (c) => fallar(c, "entrada_invalida", "El modelo supera los 100 MB. Sube un .ifczip o exporta solo arquitectura.", 413) }),
@@ -127,6 +136,28 @@ export function crearApp({ autorizar, almacen = almacenEnMemoria(), dibujos = di
     if (!entrada.success) return fallar(c, "entrada_invalida", mensajeZod(entrada.error));
     const plano = await almacen.buscar(token.empresa_id, entrada.data.obra_id);
     if (!plano) return fallar(c, "no_existe", "Esta obra todavía no tiene plano. Sube la planilla de recintos.");
+    return c.json(plano);
+  });
+
+  app.put("/api/plano", async (c) => {
+    const token = await autorizar(c.req.header("authorization"), API.guardarPlano.roles);
+    const entrada = API.guardarPlano.entrada.safeParse(await c.req.json().catch(() => null));
+    if (!entrada.success) return fallar(c, "entrada_invalida", mensajeZod(entrada.error));
+    const p = entrada.data;
+    // Solo se edita un plano que ya existe en la obra, siempre de la empresa del token.
+    const previo = await almacen.buscar(token.empresa_id, p.obra_id);
+    if (!previo) return fallar(c, "no_existe", "Esta obra todavía no tiene plano. Sube la planilla, un IFC o un plano CAD primero.");
+    const niveles = new Set(p.niveles.map((n) => n.numero));
+    const fuera = [...p.recintos.map((r) => r.nivel), ...p.capas.flatMap((k) => k.elementos.map((e) => e.nivel))].find((n) => !niveles.has(n));
+    if (fuera !== undefined) return fallar(c, "entrada_invalida", `Hay piezas en el nivel ${fuera}, que no está en la lista de pisos.`);
+    const codigos = new Set<string>();
+    for (const r of p.recintos) {
+      const k = `${r.nivel}|${r.codigo}`;
+      if (codigos.has(k)) return fallar(c, "entrada_invalida", `El código ${r.codigo} está repetido en el mismo piso.`);
+      codigos.add(k);
+    }
+    const plano: Plano = { ...p, id: crypto.randomUUID(), empresa_id: token.empresa_id, validado: false, creado_en: new Date().toISOString() };
+    await almacen.guardar(plano);
     return c.json(plano);
   });
 
@@ -178,7 +209,7 @@ export function crearApp({ autorizar, almacen = almacenEnMemoria(), dibujos = di
     return c.json(resultado);
   });
 
-  rutasCad(app, { autorizar, dibujos });
+  rutasCad(app, { autorizar, dibujos, planos: almacen });
 
   app.onError((e, c) => {
     if (e instanceof ErrorSesion) return c.json(e.cuerpo, e.status);

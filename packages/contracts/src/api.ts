@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DibujoCad, ResumenDibujoCad } from "./cad.ts";
+import { DestinoCapaCad, DibujoCad, EntradaPlanoDesdeCad, ResumenDibujoCad } from "./cad.ts";
 import { Id, Prioridad, Rol } from "./comun.ts";
 import { Hallazgo } from "./hallazgo.ts";
 import { ConfigIA, EntradaConfigIA, PruebaIA } from "./ia.ts";
@@ -51,6 +51,14 @@ export type EstadoAgente = z.infer<typeof EstadoAgente>;
 
 export const EntradaAgente = z.strictObject({ obra_id: Id, activo: z.boolean(), motivo: Motivo.optional() });
 export type EntradaAgente = z.infer<typeof EntradaAgente>;
+
+/** Lo que responde `planoDesdeCad`: el plano guardado y qué pasó con cada capa del dibujo. */
+export const ResultadoPlanoCad = z.object({
+  plano: Plano,
+  capas: z.array(z.object({ nombre: z.string(), destino: DestinoCapaCad, elementos: z.int().min(0) })),
+  avisos: z.array(z.string()),
+});
+export type ResultadoPlanoCad = z.infer<typeof ResultadoPlanoCad>;
 
 export const EntradaGenerarPlano = z.strictObject({ obra_id: Id, recintos: z.array(FilaRecinto).min(1) });
 export type EntradaGenerarPlano = z.infer<typeof EntradaGenerarPlano>;
@@ -115,6 +123,19 @@ export const API = {
     roles: ["jefa_obra", "oficina_tecnica"] as Rol[],
     entrada: EntradaGenerarPlano,
     salida: Plano,
+  },
+  /**
+   * 3.23 · Guarda el plano editado a mano en la app (recintos, muros, instalaciones). `empresa_id` sale del token;
+   * `id` y `creado_en` los pone el servicio. El plano queda como no validado.
+   */
+  guardarPlano: { metodo: "PUT", ruta: "/api/plano", roles: ["jefa_obra", "oficina_tecnica"] as Rol[], entrada: Plano, salida: Plano },
+  /** 3.23 · Convierte un plano CAD ya subido en el plano de la obra (o en uno de sus pisos). */
+  planoDesdeCad: {
+    metodo: "POST",
+    ruta: "/api/plano/cad/:id/plano",
+    roles: ["jefa_obra", "oficina_tecnica"] as Rol[],
+    entrada: EntradaPlanoDesdeCad,
+    salida: ResultadoPlanoCad,
   },
   /** Planos CAD de la obra (.dwg o .dxf), de la empresa del token. */
   listarDibujosCad: { metodo: "GET", ruta: "/api/plano/cad", roles: todos, entrada: PorObra, salida: z.array(ResumenDibujoCad) },

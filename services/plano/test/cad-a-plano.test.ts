@@ -1,0 +1,141 @@
+import { readFileSync } from "node:fs";
+import { destinoCapaCad, ErrorApi, Plano, ResultadoPlanoCad, type Rol, type Token } from "@trenoma/contracts";
+import { ErrorSesion } from "@trenoma/login";
+import { describe, expect, it } from "vitest";
+import { crearApp, type Autorizar } from "../src/app.ts";
+import { planoDesdeCad } from "../src/cad/a-plano.ts";
+import { leerArchivoCad } from "../src/cad/leer.ts";
+import { Dxf } from "./dxf-sintetico.ts";
+
+const autorizar: Autorizar = async (authorization, roles) => {
+  const m = /^Bearer ([^:]+):(\S+)$/.exec(authorization ?? "");
+  if (!m) throw new ErrorSesion("sin_sesion", "Inicia sesión para continuar");
+  const token: Token = { sub: "u1", nombre: "Carla (ficticia)", empresa_id: m[1]!, rol: m[2] as Rol, exp: 9999999999 };
+  if (!roles.includes(token.rol)) throw new ErrorSesion("sin_permiso", "Tu rol no puede hacer esto");
+  return token;
+};
+const auth = (empresa = "emp-andes", rol = "jefa_obra") => ({ authorization: `Bearer ${empresa}:${rol}` });
+const datos = { empresa_id: "emp-andes", obra_id: "obra-1", nombre: "p.dxf", subido_por: { id: "u", nombre: "U" } };
+const ejemplo = () => new Uint8Array(readFileSync(new URL("../ejemplos/departamento-ejemplo.dxf", import.meta.url)));
+
+/** Casa de 6 × 4 m con dos piezas dibujadas en una capa de recintos, cañería y canal eléctrico. */
+function casa(insunits?: number, k = 1) {
+  const d = new Dxf(insunits ? { insunits } : {}).capa("A-MUROS").capa("RECINTOS").capa("AGUA POTABLE").capa("ELECTRICIDAD").capa("COTAS").capa("TEXTOS");
+  d.rectangulo("A-MUROS", 0, 0, 6 * k, 4 * k).linea("A-MUROS", 3 * k, 0, 3 * k, 4 * k);
+  d.polilinea("RECINTOS", [[0, 0], [3 * k, 0], [3 * k, 4 * k], [0, 4 * k]], true);
+  d.polilinea("RECINTOS", [[3 * k, 0], [6 * k, 0], [6 * k, 4 * k], [3 * k, 4 * k]], true);
+  d.linea("AGUA POTABLE", 0.5 * k, 0.5 * k, 2.5 * k, 0.5 * k);
+  d.polilinea("ELECTRICIDAD", [[3.5 * k, 3.5 * k], [5.5 * k, 3.5 * k], [5.5 * k, 1 * k]]);
+  d.linea("COTAS", 0, -1, 6 * k, -1);
+  d.texto("TEXTOS", 1.5 * k, 2 * k, 0.25 * k, "Baño").texto("TEXTOS", 4.5 * k, 2 * k, 0.25 * k, "Cocina").texto("TEXTOS", 4.5 * k, 1.5 * k, 0.15 * k, "9,0 m2");
+  return new TextEncoder().encode(d.toString());
+}
+
+describe("destino de capas por nombre", () => {
+  it("reconoce instalaciones, muros, recintos y lo que se omite", () => {
+    expect(destinoCapaCad("ELECTRICO")).toBe("electrica");
+    expect(destinoCapaCad("E-ILUMINACION")).toBe("electrica");
+    expect(destinoCapaCad("Agua Potable")).toBe("sanitaria");
+    expect(destinoCapaCad("ALCANTARILLADO")).toBe("sanitaria");
+    expect(destinoCapaCad("M-DUCTOS")).toBe("clima");
+    expect(destinoCapaCad("S-PILARES")).toBe("estructura");
+    expect(destinoCapaCad("MUROS")).toBe("arquitectura");
+    expect(destinoCapaCad("RECINTOS")).toBe("recintos");
+    expect(destinoCapaCad("COTAS")).toBe("omitir");
+    expect(destinoCapaCad("MOBILIARIO")).toBe("omitir");
+  });
+});
+
+describe("CAD a plano", () => {
+  it("arma recintos con nombre, muros e instalaciones a su altura", async () => {
+    const dibujo = await leerArchivoCad(casa(6), datos);
+    const { plano, capas, avisos } = planoDesdeCad(dibujo, { obra_id: "obra-1" });
+    expect(Plano.parse(plano)).toBeTruthy();
+    expect(plano.recintos.map((r) => r.nombre).sort()).toEqual(["Baño", "Cocina"]);
+    expect(plano.recintos.every((r) => Math.abs(r.m2 - 12) < 0.01)).toBe(true);
+    const capa = (id: string) => plano.capas.find((c) => c.id === id);
+    expect(capa("sanitaria")!.elementos[0]).toMatchObject({ forma: "linea", base: 0.3 });
+    expect(capa("electrica")!.elementos[0]).toMatchObject({ forma: "linea", base: 2.3 });
+    expect(capa("arquitectura")!.elementos.every((e) => e.forma === "poligono")).toBe(true);
+    expect(capas.find((c) => c.nombre === "COTAS")!.destino).toBe("omitir");
+    expect(plano.validado).toBe(false);
+    expect(avisos).toEqual([]);
+  });
+
+  it("deduce los recintos del departamento de ejemplo desde los muros", async () => {
+    const { plano, avisos } = planoDesdeCad(await leerArchivoCad(ejemplo(), datos), { obra_id: "obra-1" });
+    expect(plano.recintos.length).toBeGreaterThanOrEqual(3);
+    expect(avisos.some((a) => a.includes("se dedujeron"))).toBe(true);
+    expect(plano.capas.find((c) => c.id === "electrica")!.elementos.length).toBeGreaterThan(0);
+  });
+
+  it("adivina milímetros si el archivo no dice unidades, y respeta el destino elegido", async () => {
+    const dibujo = await leerArchivoCad(casa(undefined, 1000), datos);
+    const { plano, avisos } = planoDesdeCad(dibujo, { obra_id: "obra-1", capas: { "AGUA POTABLE": "clima" } });
+    expect(plano.ancho).toBeCloseTo(6, 1);
+    expect(avisos[0]).toContain("milímetros");
+    expect(plano.capas.find((c) => c.id === "clima")!.elementos).toHaveLength(1);
+    expect(plano.capas.find((c) => c.id === "sanitaria")).toBeUndefined();
+  });
+
+  it("agrega un segundo piso al plano que ya hay", async () => {
+    const dibujo = await leerArchivoCad(casa(6), datos);
+    const piso1 = planoDesdeCad(dibujo, { obra_id: "obra-1" }).plano;
+    const { plano } = planoDesdeCad(dibujo, { obra_id: "obra-1", nivel: 2 }, { existente: piso1 });
+    expect(plano.niveles.map((n) => n.numero)).toEqual([1, 2]);
+    expect(plano.niveles[1]!.cota).toBeCloseTo(2.4);
+    expect(plano.recintos).toHaveLength(4);
+    const reemplazo = planoDesdeCad(dibujo, { obra_id: "obra-1", nivel: 2, reemplazar: true }, { existente: plano }).plano;
+    expect(reemplazo.niveles.map((n) => n.numero)).toEqual([2]);
+  });
+});
+
+describe("rutas", () => {
+  const subir = async (app: ReturnType<typeof crearApp>, empresa = "emp-andes") => {
+    const f = new FormData();
+    f.set("archivo", new File([casa(6)], "casa.dxf"));
+    f.set("obra_id", "obra-1");
+    const r = await app.request("/api/plano/cad", { method: "POST", headers: auth(empresa), body: f });
+    return ((await r.json()) as { id: string }).id;
+  };
+  const pasar = (app: ReturnType<typeof crearApp>, id: string, cuerpo: object, headers = auth()) =>
+    app.request(`/api/plano/cad/${id}/plano`, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(cuerpo) });
+
+  it("pasa el CAD al plano de la obra, que luego se ve con GET /api/plano", async () => {
+    const app = crearApp({ autorizar });
+    const id = await subir(app);
+    const r = await pasar(app, id, { obra_id: "obra-1" });
+    expect(r.status).toBe(200);
+    const res = ResultadoPlanoCad.parse(await r.json());
+    const visto = Plano.parse(await (await app.request("/api/plano?obra_id=obra-1", { headers: auth() })).json());
+    expect(visto.id).toBe(res.plano.id);
+  });
+
+  it("no deja pasar el CAD de otra empresa ni a quien no edita planos", async () => {
+    const app = crearApp({ autorizar });
+    const id = await subir(app);
+    expect((await pasar(app, id, { obra_id: "obra-1" }, auth("emp-biobio"))).status).toBe(404);
+    expect((await pasar(app, id, { obra_id: "obra-1" }, auth("emp-andes", "capataz"))).status).toBe(403);
+  });
+
+  it("guarda el plano editado con la empresa del token y revisa niveles y códigos", async () => {
+    const app = crearApp({ autorizar });
+    const put = (p: object, headers = auth()) =>
+      app.request("/api/plano", { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(p) });
+    const id = await subir(app);
+    const { plano } = ResultadoPlanoCad.parse(await (await pasar(app, id, { obra_id: "obra-1" })).json());
+    const editado = { ...plano, empresa_id: "emp-biobio", recintos: plano.recintos.map((r, i) => (i === 0 ? { ...r, nombre: "Baño principal" } : r)) };
+    const r = await put(editado);
+    expect(r.status).toBe(200);
+    const guardado = Plano.parse(await r.json());
+    expect(guardado.empresa_id).toBe("emp-andes");
+    expect(guardado.recintos[0]!.nombre).toBe("Baño principal");
+    // Otra empresa no tiene plano en esa obra: no puede escribirle uno.
+    expect((await put(editado, auth("emp-biobio"))).status).toBe(404);
+    const repetido = { ...plano, recintos: plano.recintos.map((r) => ({ ...r, codigo: "X-1" })) };
+    expect(ErrorApi.parse(await (await put(repetido)).json()).error.mensaje).toContain("repetido");
+    const fuera = { ...plano, recintos: plano.recintos.map((r) => ({ ...r, nivel: 7 })) };
+    expect((await put(fuera)).status).toBe(400);
+    expect((await put(plano, auth("emp-andes", "capataz"))).status).toBe(403);
+  });
+});

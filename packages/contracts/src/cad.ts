@@ -69,3 +69,43 @@ export type ResumenDibujoCad = z.infer<typeof ResumenDibujoCad>;
 
 export const DibujoCad = ResumenDibujoCad.extend({ capas: z.array(CapaCad) });
 export type DibujoCad = z.infer<typeof DibujoCad>;
+
+/**
+ * 3.23 · Pasar un plano CAD a `Plano`: a qué capa de MODUAR va cada capa del dibujo.
+ * - `recintos`: polilíneas cerradas que son piezas (baño, cocina…); el texto que cae dentro les da nombre.
+ * - `omitir`: no se usa (cotas, textos, ejes, mobiliario, achurados).
+ * - una capa del plano: sus trazos pasan como muros, cañerías, canales o ductos.
+ */
+export const DestinoCapaCad = z.enum(["recintos", "arquitectura", "estructura", "electrica", "sanitaria", "clima", "omitir"]);
+export type DestinoCapaCad = z.infer<typeof DestinoCapaCad>;
+
+/**
+ * Destino que se propone por el nombre de la capa (nombres comunes en Chile y en inglés, y prefijos
+ * de la norma AIA: A- arquitectura, S- estructura, E- eléctrica, P- sanitaria, M- clima). La persona lo cambia.
+ */
+export function destinoCapaCad(nombre: string): DestinoCapaCad {
+  const n = nombre.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  if (/cota|dim|text|rotulo|eje|grid|achur|hatch|mueble|mobil|furn|defpoints|viewport|marco|norte|simbol|logo/.test(n)) return "omitir";
+  if (/recint|room|espacio|space|area|zona|habit|local/.test(n)) return "recintos";
+  if (/elec|ilumin|alumbr|enchuf|fuerza|corrient|tablero|canaliz|luminar|^e[-_ ]/.test(n)) return "electrica";
+  if (/sanit|agua|alcant|desag|plum|hidra|cañer|caner|tuber|gas|pvc|^p[-_ ]|^ap[-_ ]|^ac[-_ ]|^ll[-_ ]/.test(n)) return "sanitaria";
+  if (/clima|hvac|ventil|ducto|aire|calef|extrac|^m[-_ ]/.test(n)) return "clima";
+  if (/estruc|struct|pilar|column|viga|losa|fundac|hormig|^s[-_ ]/.test(n)) return "estructura";
+  if (/muro|wall|tabiq|arq|puerta|door|ventan|window|^a[-_ ]|^0$/.test(n)) return "arquitectura";
+  return "arquitectura";
+}
+
+export const EntradaPlanoDesdeCad = z.strictObject({
+  obra_id: Id,
+  /** Número del piso que dibuja el CAD (1 = planta baja, negativos = subterráneos). */
+  nivel: z.int().min(-9).max(99).default(1),
+  /** Altura de piso a cielo, en metros. */
+  altura: z.number().positive().max(10).default(2.4),
+  /** true: el plano de la obra queda solo con este piso. false: se agrega (o reemplaza) este piso al plano que ya hay. */
+  reemplazar: z.boolean().default(false),
+  /** Destino de cada capa por nombre. Las que no vengan usan `destinoCapaCad`. */
+  capas: z.record(z.string(), DestinoCapaCad).default({}),
+  /** Metros por unidad del dibujo, si el archivo no dice sus unidades (0.001 = mm). */
+  escala: z.number().positive().max(10).optional(),
+});
+export type EntradaPlanoDesdeCad = z.input<typeof EntradaPlanoDesdeCad>;
