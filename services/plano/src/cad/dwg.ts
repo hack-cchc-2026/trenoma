@@ -36,6 +36,9 @@ export function nombreVersion(codigo: string | null): string | null {
   return nombre ? `${nombre} (${codigo})` : codigo;
 }
 
+/** Tope del DXF que sale de convertir un DWG (el DWG mismo ya viene topado en 15 MB). */
+export const MAX_DXF_CONVERTIDO = 80 * 1024 * 1024;
+
 type LibreDwg = { dwg_write_dxf(contenido: ArrayBuffer): Uint8Array | null };
 let modulo: Promise<LibreDwg> | null = null;
 
@@ -76,6 +79,10 @@ export async function dwgADxf(bytes: Uint8Array): Promise<{ dxf: Uint8Array; ver
   }
   if (!dxf || dxf.length < 20) {
     throw new ErrorCad("No se pudo convertir el DWG: el archivo parece dañado. Prueba exportarlo a DXF desde tu programa de CAD.");
+  }
+  // El DWG viene comprimido: su DXF puede pesar varias veces más y leerlo pasaría la memoria del servicio.
+  if (dxf.length > MAX_DXF_CONVERTIDO) {
+    throw new ErrorCad("El plano es demasiado pesado para leerlo aquí. Expórtalo a DXF solo con las capas de planta (sin cortes ni elevaciones).");
   }
   return { dxf, version };
 }
