@@ -1,5 +1,6 @@
 import { usuarios } from "@trenoma/contracts/ejemplos";
 import { Button, Marca, ROL } from "@trenoma/ui";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { configSupabase, modoEjemplo } from "@/lib/entorno";
 import { obtenerSesion } from "@/lib/sesion";
@@ -30,6 +31,12 @@ export default async function Login() {
         <>
           <h1 className="text-3xl">Entra a tu obra</h1>
           <FormularioLogin />
+          <p className="text-sm text-muted-foreground">
+            ¿Primera vez aquí?{" "}
+            <Link href="/crear-cuenta" className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4">
+              Crea una cuenta
+            </Link>
+          </p>
         </>
       ) : (
         <div>

@@ -16,6 +16,7 @@ export async function entrar(_previo: string | null, datos: FormData): Promise<s
     password: String(datos.get("clave") ?? ""),
   });
   if (error) {
+    if (error.code === "email_not_confirmed") return "Falta confirmar tu correo. Abre el enlace que te enviamos y vuelve a entrar.";
     return error.code === "invalid_credentials" || error.code === "validation_failed"
       ? "El correo o la clave no coinciden. Revísalos y vuelve a intentar."
       : "No se pudo entrar. Revisa la señal y vuelve a intentar.";
@@ -24,8 +25,10 @@ export async function entrar(_previo: string | null, datos: FormData): Promise<s
     await verificar(data.session.access_token);
   } catch (e) {
     if (!(e instanceof ErrorSesion)) throw e;
+    // Cuenta sin empresa: falta terminar el registro (por ejemplo, tras confirmar el correo).
+    if (e.status === 403) redirect("/crear-cuenta");
     await supabase.auth.signOut({ scope: "local" });
-    return `${e.message}. Pídele a la jefa de obra que lo revise.`;
+    return "No se pudo entrar. Vuelve a intentar.";
   }
   redirect("/");
 }
