@@ -1,0 +1,17 @@
+{
+  "name": "@trenoma/plano",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Generador del plano multicapa desde la planilla de recintos.",
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@trenoma/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@trenoma/agente",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agente de MODUAR: harness con herramientas y filtro por empresa.",
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@trenoma/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  }
+}

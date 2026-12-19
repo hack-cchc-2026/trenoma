@@ -3,6 +3,7 @@
   "private": true,
   "packageManager": "pnpm@10.28.0",
   "scripts": {
+    "check": "pnpm -r check",
     "ui": "pnpm --filter @trenoma/ui dev",
     "ui:check": "pnpm --filter @trenoma/ui check"
   }

@@ -1,0 +1,10 @@
+{
+  "name": "@trenoma/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "App de MODUAR: chat de terreno, visor del plano 2D y 3D, aprobación y paneles por rol.",
+  "dependencies": {
+    "@trenoma/contracts": "workspace:*",
+    "@trenoma/ui": "workspace:*"
+  }
+}
