@@ -25,6 +25,23 @@ const HERRAMIENTAS: Record<string, string> = {
   proponer_hallazgo: "proponer el hallazgo",
 };
 
+/** Lo que se ve mientras la herramienta trabaja: en gerundio, que «Usando ubicar…» no suena a español. */
+const TRABAJANDO: Record<string, string> = {
+  buscar_recintos: "Ubicando en el plano",
+  buscar_partidas: "Buscando la partida",
+  ver_cuadrillas: "Revisando las cuadrillas",
+  ver_hallazgos: "Revisando hallazgos anteriores",
+  ver_soluciones: "Viendo cómo se resuelve",
+  ver_hallazgo: "Leyendo el hallazgo",
+  contar_hallazgos: "Contando hallazgos",
+  ver_registro: "Revisando el registro",
+  ver_obra: "Revisando la obra",
+  buscar_archivos: "Buscando en los archivos",
+  ver_trabajos: "Viendo qué tiene cada persona",
+  avisar_trabajos: "Repartiendo y avisando el trabajo",
+  proponer_hallazgo: "Proponiendo el hallazgo",
+};
+
 /** Nombre legible de una herramienta: el de la tabla, o "clasificar_foto" → "clasificar foto". */
 const nombreHerramienta = (tipo: string) => {
   const id = tipo.replace(/^tool-/, "");
@@ -141,7 +158,7 @@ export function Mensaje({ mensaje, nombre, fotoPrevia, puedeDecidir = false, obr
           }
           return (
             <div key={clave} className="pl-10">
-              <AgentePensando texto={`Usando ${herramienta}…`} />
+              <AgentePensando texto={`${TRABAJANDO[(p.toolName ?? p.type).replace(/^tool-/, "")] ?? `Trabajando: ${herramienta}`}…`} />
             </div>
           );
         }

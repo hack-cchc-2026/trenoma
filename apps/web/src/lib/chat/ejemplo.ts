@@ -74,7 +74,8 @@ const sinTildes = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "
  * Si solo viene el depto, elige el recinto que nombra la frase ("baño", "estar") o el primero del depto.
  */
 function zonaDe(texto: string): Hallazgo["zona"] {
-  const t = sinTildes(texto);
+  // «depto 204», «dpto. 204» o «departamento 204» se leen como D-204.
+  const t = sinTildes(texto).replace(/\b(?:DEPTO|DPTO|DEPARTAMENTO)\.?\s*(\d{3})\b/g, "D-$1");
   const completo = plano.recintos.find((r) => t.includes(r.codigo));
   const delDepto = plano.recintos.filter((r) => {
     const base = r.codigo.match(/^(D-\d{3}|P-\d{3}|ESC-\d)/)?.[1];

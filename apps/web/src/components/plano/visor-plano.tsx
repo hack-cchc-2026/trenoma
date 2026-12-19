@@ -363,7 +363,7 @@ export function VisorPlano({
             <EstadoBadge estado={elegido.estado} />
           </div>
           {servicio && (
-            <p className={cn("mt-2 flex items-center gap-1.5 text-sm", servicio.vencido ? "font-semibold text-destructive" : servicio.porVencer ? "font-semibold text-foreground" : "text-muted-foreground")}>
+            <p className={cn("mt-2 flex items-center gap-1.5 text-sm", servicio.vencido ? "font-semibold text-foreground" : servicio.porVencer ? "font-semibold text-foreground" : "text-muted-foreground")}>
               <AlarmClock className="size-4 shrink-0" aria-hidden />
               {etiquetaServicio(servicio)}
             </p>

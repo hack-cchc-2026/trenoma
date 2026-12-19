@@ -174,3 +174,8 @@ test("la tarjeta del chat usa la foto que el capataz acaba de mandar", () => {
   assert.equal(fotoAntesDe(mensajes, 3), undefined);
   assert.equal(fotoAntesDe(mensajes, 0), undefined);
 });
+
+test("modo de ejemplo: «depto 204» se ubica como el D-204", () => {
+  assert.equal(respuestaEjemplo({ ...base, texto: "se pasa el agua en el baño del depto 204" }).hallazgo.zona?.codigo, "D-204-B");
+  assert.equal(respuestaEjemplo({ ...base, texto: "fisura en el dpto. 204" }).hallazgo.zona?.codigo, "D-204-E");
+});
