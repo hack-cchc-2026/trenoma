@@ -1,5 +1,7 @@
 # Pruebas de punta a punta
 
+> Para la lista completa de pruebas antes de la demo (automáticas, modelo de IA, sitio real, WhatsApp, planos, empresas y ensayo), ver [`guia-general.md`](guia-general.md).
+
 Para probar a mano, con frases y resultados esperados: [`guia-pruebas.md`](guia-pruebas.md).
 
 ## Casa real de 2 pisos (tarea 3.14)
