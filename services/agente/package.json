@@ -11,6 +11,7 @@
     "check": "tsc --noEmit && node --test test/*.test.ts",
     "dev": "node --watch --env-file-if-exists=../../.env src/servidor.ts",
     "evaluar": "node --env-file-if-exists=../../.env evaluacion/evaluar.ts",
+    "inyeccion": "node --env-file-if-exists=../../.env evaluacion/inyeccion.ts",
     "start": "node src/servidor.ts"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@ai-sdk/openai-compatible": "^3.0.109",
     "@electric-sql/pglite": "^0.6.3",
     "@types/node": "^22.20.8",
     "typescript": "^5.9.3"
