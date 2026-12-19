@@ -57,7 +57,7 @@ Fuera del canvas: el sistema de diseño `@trenoma/ui` está listo en `packages/u
 | 2.2 | AGENTE | L | Prioridad con semáforo y nivel de servicio (rojo hoy, amarillo esta semana, verde leve) | sáb 16:00 | 1.6 | — | Libre | |
 | 2.3 | WEB | L | Semáforo en el plano y lista priorizada del día | sáb 17:00 | 1.2 | — | Libre | |
 | 2.4 | WEB | L | Pantalla de aprobación de la jefa de obra: aprobar, cambiar o rechazar | sáb 17:30 | 0.9 | — | Libre | |
-| 2.5 | DATOS | L | Registro de acciones (quién, qué, cuándo, por qué) y botón para pausar el agente | sáb 17:30 | 0.6 | — | Libre | |
+| 2.5 | DATOS | L | Registro de acciones (quién, qué, cuándo, por qué) y botón para pausar el agente | sáb 17:30 | 0.6 | Eliezer | En curso | La base ya registra sola y pausa (0.6). Ahora: vistas con la forma exacta de los contratos `Hallazgo`, `Registro` y `EstadoAgente` |
 | 2.6 | AGENTE | L | Pruebas de aislamiento entre empresas y de prompt injection | sáb 18:30 | 0.8, 1.3 | — | Libre | |
 | 2.7 | ENTREGA | L | Guion de la demo de 3 minutos | sáb 18:30 | — | — | Libre | |
 | 2.8 | ENTREGA | — | **Integración 2:** núcleo congelado | sáb 19:00 | 2.1 a 2.6 | — | Libre | |
