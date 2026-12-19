@@ -3,7 +3,7 @@ import type { Hallazgo, Prioridad } from "@trenoma/contracts";
 import { hablarConAgente, type MensajeChat, type Pedir, type RespuestaAgente } from "./agente.ts";
 import type { Contacto } from "./contactos.ts";
 import type { Interno } from "./interno.ts";
-import type { Foto, Supabase } from "./supabase.ts";
+import { SinCuenta, type Foto, type Supabase } from "./supabase.ts";
 
 /** Un mensaje que llegó por WhatsApp, ya sin nada propio de Baileys. */
 export interface Entrante {
@@ -13,6 +13,8 @@ export interface Entrante {
   foto: Foto | null;
   /** Algo que el agente no entiende todavía (audio, video, documento, sticker…). */
   otro: string | null;
+  /** Mandó una foto pero no se pudo bajar: se le pide de nuevo, sin perder la frase. */
+  fotoFallida?: boolean;
 }
 
 export interface OpcionesPuente {
@@ -50,8 +52,11 @@ const MAX_RESPUESTA = 3500;
 const ESPERA_FOTO_MS = 35_000;
 
 export const TEXTOS = {
-  noRegistrado: "Este número no está registrado en MODUAR. Agrégalo en Ajustes de la app, o pídele a la jefa de obra que lo agregue.",
-  soloTextoYFotos: "Por ahora entiendo texto y fotos. Escríbeme qué pasó y dónde, o manda una foto.",
+  noRegistrado: "Este número no está en MODUAR para esta empresa. Pídele a tu jefa de obra que agregue tu celular.",
+  soloTextoYFotos:
+    'Todavía no puedo escuchar audios ni abrir otros archivos. Escríbeme en una frase qué pasó y dónde, por ejemplo: "filtración en el baño del 204", y si puedes, manda una foto.',
+  fotoNoLlego: "No me llegó bien la foto. Mándala de nuevo, por favor.",
+  noAnotado: "No pude anotar tu mensaje ahora. Mándalo de nuevo en un rato.",
   fotoPesada: "La foto es muy pesada. Mándala de nuevo como foto normal, no como documento.",
   nuevo: "Listo, empezamos un reporte nuevo. Mándame una foto y cuéntame qué pasó y dónde.",
   ayuda:
@@ -64,6 +69,7 @@ export const TEXTOS = {
   tiempo: "Me demoré más de la cuenta y no alcancé a responderte. Escríbeme de nuevo y retomo lo que me contaste.",
   pausa: "El agente está en pausa en esta obra. Avísale directo a la jefa de obra.",
   sinPermiso: "Tu usuario no puede reportar con el agente. Habla con la jefa de obra.",
+  sesionVencida: "No pude validar tu sesión en MODUAR. Escríbeme de nuevo en un rato; si sigue pasando, avísale a la jefa de obra.",
   falla: "El agente no pudo responder ahora. Intenta de nuevo en un rato.",
   revisando: "Lo estoy revisando. Te respondo en un rato, no hace falta que lo mandes de nuevo.",
 } as const;
@@ -93,9 +99,13 @@ export function resumirHallazgo(h: Hallazgo, obra?: string | null): string {
 /** El agente escribe Markdown; WhatsApp usa *negrita* y _cursiva_. */
 export function aWhatsApp(texto: string): string {
   return texto
+    .replace(/^(\s*)[*-]\s+/gm, "$1• ")
     .replace(/\*\*(.+?)\*\*/g, "*$1*")
     .replace(/__(.+?)__/g, "_$1_")
     .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, "$1: $2")
+    .replace(/```[a-z]*\n?([\s\S]*?)```/g, "$1")
+    .replace(/`([^`\n]+)`/g, "$1")
     .trim();
 }
 
@@ -114,6 +124,7 @@ function textoDeError(r: Extract<RespuestaAgente, { ok: false }>): string {
     case "agente_en_pausa":
       return TEXTOS.pausa;
     case "sin_sesion":
+      return TEXTOS.sesionVencida;
     case "sin_permiso":
       return TEXTOS.sinPermiso;
     case "estado_invalido":
@@ -186,6 +197,8 @@ export function crearPuente(opciones: OpcionesPuente) {
   }
 
   const colas = new Map<string, Promise<void>>();
+  /** Trabajadores que el agente de fondo ya reconoció: si después falla, a ellos sí se les avisa. */
+  const conocidos = new Set<string>();
   /** Sin cuenta: si es trabajador de la empresa, contesta el agente de fondo. De a un mensaje por persona. */
   async function sinCuenta({ telefono, texto, foto }: Entrante) {
     if (!opciones.interno) return avisarNoRegistrado(telefono);
@@ -194,11 +207,30 @@ export function crearPuente(opciones: OpcionesPuente) {
     try {
       respuesta = await opciones.interno.deTrabajador(opciones.empresa_id, telefono, texto, foto);
     } catch (e) {
-      // No se sabe si es trabajador: no se le contesta a un desconocido por una falla nuestra.
       console.error("[whatsapp] el agente de fondo no respondió:", (e as Error).message);
+      // A un desconocido no se le contesta por una falla nuestra; a un trabajador ya reconocido, sí.
+      if (conocidos.has(telefono)) return responder(telefono, TEXTOS.noAnotado);
       return;
     }
-    return respuesta === null ? avisarNoRegistrado(telefono) : responder(telefono, respuesta);
+    if (respuesta === null) return avisarNoRegistrado(telefono);
+    conocidos.add(telefono);
+    return responder(telefono, respuesta);
+  }
+
+  /** Lo que mandó no llegó al agente: queda para su próximo mensaje, como en las fallas pasajeras. */
+  function guardarArrastre(estado: Estado, fotos: Foto[], textos: string[]) {
+    const antes = estado.arrastre;
+    estado.arrastre = {
+      id: randomUUID(),
+      role: "user",
+      parts: [
+        ...(antes?.parts ?? []),
+        ...fotos.map((f) => ({ type: "file" as const, mediaType: f.mediaType, url: `data:${f.mediaType};base64,${f.datos.toString("base64")}` })),
+        ...(textos.length ? [{ type: "text" as const, text: textos.join("\n") }] : []),
+      ],
+      ...(antes?.metadata ? { metadata: antes.metadata } : {}),
+    };
+    estado.ultima = ahora();
   }
 
   async function turno(contacto: Contacto, estado: Estado) {
@@ -218,7 +250,10 @@ export function crearPuente(opciones: OpcionesPuente) {
       sesion = await supabase.sesion(contacto.correo);
     } catch (e) {
       console.error(`[whatsapp] sin sesión para ${contacto.correo}:`, (e as Error).message);
-      return responder(telefono, TEXTOS.sinSesion);
+      if (e instanceof SinCuenta) return responder(telefono, TEXTOS.sinSesion);
+      // Supabase caído o lento: no es culpa de la cuenta, y lo que contó se retoma en el próximo mensaje.
+      guardarArrastre(estado, validas, textos);
+      return responder(telefono, TEXTOS.falla);
     }
     // La empresa la dice la sesión, no la lista de números: alguien pudo cambiar de empresa.
     if (sesion.token.empresa_id !== opciones.empresa_id) return avisarNoRegistrado(telefono);
@@ -235,6 +270,7 @@ export function crearPuente(opciones: OpcionesPuente) {
 
     // La primera foto queda en Storage, como en la app, para que el hallazgo la muestre.
     const foto_id = validas[0] ? await supabase.subirFoto(sesion, obra_id, validas[0]).catch(() => null) : null;
+    if (validas[0] && !foto_id) console.warn(`[whatsapp] no se pudo subir la foto de ${telefono.slice(0, -4)}···· a Storage: el hallazgo queda sin foto`);
 
     if (ahora() - estado.ultima > CONVERSACION_VENCE_MS) {
       estado.mensajes = [];
@@ -282,7 +318,12 @@ export function crearPuente(opciones: OpcionesPuente) {
       return responder(telefono, textoDeError(r));
     }
     const obra = r.hallazgos.length > 0 ? await supabase.nombreObra?.(sesion, obra_id).catch(() => null) : null;
-    const respuesta = [aWhatsApp(r.texto), ...r.hallazgos.map((h) => resumirHallazgo(h, obra))].filter(Boolean).join("\n\n");
+    // Si es muy larga se corta el texto del agente, nunca el resumen (código, lugar, prioridad, cuadrilla).
+    const resumenes = r.hallazgos.map((h) => resumirHallazgo(h, obra)).join("\n\n");
+    const espacio = MAX_RESPUESTA - resumenes.length - 3;
+    let cuerpo = aWhatsApp(r.texto);
+    if (cuerpo.length > espacio) cuerpo = espacio > 20 ? `${cuerpo.slice(0, espacio - 1).trimEnd()}…` : "";
+    const respuesta = [cuerpo, resumenes].filter(Boolean).join("\n\n");
     estado.mensajes = podar([...historial, { id: randomUUID(), role: "assistant", parts: [{ type: "text", text: respuesta }] }]);
     estado.ultima = ahora();
     await responder(telefono, respuesta);
@@ -326,6 +367,10 @@ export function crearPuente(opciones: OpcionesPuente) {
       }
       if (!entrante.foto && (comando === "ayuda" || comando === "hola")) {
         return responder(contacto.telefono, TEXTOS.ayuda);
+      }
+      if (entrante.fotoFallida) {
+        await responder(contacto.telefono, TEXTOS.fotoNoLlego);
+        if (!entrante.texto.trim()) return;
       }
       if (!entrante.foto && !entrante.texto.trim()) {
         if (entrante.otro) return responder(contacto.telefono, TEXTOS.soloTextoYFotos);

@@ -296,6 +296,8 @@ export function crearKapso(opciones: OpcionesKapso) {
           log(`[kapso] ${(e as Error).message}`);
         }
       }
+      // Que no crea que la mandó: se le pide de nuevo y la frase igual pasa.
+      if (!entrante.foto) entrante.fotoFallida = true;
       if (!entrante.foto && !entrante.texto) entrante.otro = "imagen";
     } else {
       entrante.otro = m.type ?? "desconocido";

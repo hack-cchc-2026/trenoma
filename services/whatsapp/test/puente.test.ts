@@ -7,8 +7,8 @@ import { crearApp } from "../../agente/src/app.ts";
 import { andes, crearBase, modeloCon } from "../../agente/test/apoyo.ts";
 import type { MensajeChat } from "../src/agente.ts";
 import { leerContactos, normalizarTelefono } from "../src/contactos.ts";
-import { crearPuente, podar, TEXTOS, type Entrante } from "../src/puente.ts";
-import type { Foto, Sesion, Supabase } from "../src/supabase.ts";
+import { aWhatsApp, crearPuente, podar, TEXTOS, type Entrante } from "../src/puente.ts";
+import { SinCuenta, type Foto, type Sesion, type Supabase } from "../src/supabase.ts";
 import { leerMensaje } from "../src/whatsapp.ts";
 
 const { pg, base } = await crearBase();
@@ -55,7 +55,7 @@ function supabaseFalso(opciones: { falla?: boolean } = {}) {
       return [];
     },
     async sesion(correo) {
-      if (opciones.falla || correo !== "pedro@andes-sur.example") throw new Error("sin cuenta");
+      if (opciones.falla || correo !== "pedro@andes-sur.example") throw new SinCuenta("sin cuenta");
       return sesion;
     },
     async obraPorDefecto() {
@@ -362,4 +362,62 @@ test("si el agente demora, repite escribiendo y avisa una sola vez que lo está 
   await puente.terminar();
   assert.ok(escribiendo.filter(Boolean).length >= 3, `escribiendo se repite (${escribiendo.length})`);
   assert.deepEqual(enviados, [TEXTOS.revisando, "Listo"]);
+});
+
+test("aWhatsApp deja listas, enlaces y código legibles en WhatsApp", () => {
+  assert.equal(
+    aWhatsApp("## Plan\n* **Hoy**: sellar\n- Mañana: `revisar`\nVer [plano](https://ejemplo.cl/p)"),
+    "Plan\n• *Hoy*: sellar\n• Mañana: revisar\nVer plano: https://ejemplo.cl/p",
+  );
+});
+
+test("una respuesta muy larga corta el texto del agente, no el resumen del hallazgo", async () => {
+  const largo = modeloCon(
+    [{ herramienta: "buscar_recintos", entrada: { texto: "204 bano", nivel: null } }],
+    [{ herramienta: "proponer_hallazgo", entrada: PROPUESTA }],
+    "a".repeat(5000),
+  );
+  const { puente, recibir, enviados } = armar(largo);
+  await recibir({ texto: "Filtración en el baño del 204", foto: foto() });
+  await puente.terminar();
+  const [r] = enviados;
+  assert.ok(r!.texto.length <= 3500, `largo ${r!.texto.length}`);
+  assert.match(r!.texto, /Prioridad: Amarillo/);
+  assert.match(r!.texto, /jefa de obra la apruebe/);
+});
+
+test("si Supabase falla al abrir la sesión, no culpa a la cuenta y retoma lo dicho después", async () => {
+  let cae = true;
+  const pedidos: { messages: MensajeChat[] }[] = [];
+  const enviados: string[] = [];
+  const base = supabaseFalso().supabase;
+  const puente = crearPuente({
+    empresa_id: andes.token.empresa_id,
+    buscar,
+    supabase: { ...base, sesion: async (c) => (cae ? Promise.reject(new Error("fetch failed")) : base.sesion(c)) },
+    agenteUrl: "http://agente",
+    esperaMs: 5,
+    enviar: async (_t, texto) => void enviados.push(texto),
+    pedir: async (_u, init) => {
+      pedidos.push(JSON.parse(String(init.body)));
+      return new Response(`data: ${JSON.stringify({ type: "text-delta", id: "1", delta: "Ok" })}\n\ndata: ${JSON.stringify({ type: "text-end", id: "1" })}\n\ndata: [DONE]\n\n`, {
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    },
+  });
+  await puente.recibir({ telefono: PEDRO, texto: "Pasillo principal", foto: null, otro: null });
+  await puente.terminar();
+  assert.deepEqual(enviados, [TEXTOS.falla]);
+  cae = false;
+  await puente.recibir({ telefono: PEDRO, texto: "¿lo anotaste?", foto: null, otro: null });
+  await puente.terminar();
+  assert.deepEqual(textos(pedidos[0]!.messages.at(-1)!), ["Pasillo principal", "¿lo anotaste?"]);
+});
+
+test("una foto que no se pudo bajar se pide de nuevo y la frase igual pasa", async () => {
+  const { puente, recibir, enviados, pedidos } = armar(modeloCon("¿En qué piso?"));
+  await recibir({ texto: "Filtración en el baño", fotoFallida: true });
+  await puente.terminar();
+  assert.equal(enviados[0]!.texto, TEXTOS.fotoNoLlego);
+  assert.equal(pedidos.length, 1);
 });

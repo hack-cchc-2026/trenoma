@@ -25,7 +25,7 @@ export interface UsuarioEmpresa {
 export interface Supabase {
   /** Las personas de la empresa de ese token, leídas como esa persona. */
   usuarios(jwt: string): Promise<UsuarioEmpresa[]>;
-  /** Sesión de la persona con ese correo. Lanza un error si no tiene cuenta, empresa o rol. */
+  /** Sesión de la persona con ese correo. Lanza `SinCuenta` si no tiene cuenta, empresa o rol; otro error si falla la red. */
   sesion(correo: string): Promise<Sesion>;
   /** La obra más antigua que la persona puede ver (las reglas RLS filtran por su empresa), como la primera de la web. */
   obraPorDefecto(sesion: Sesion): Promise<string | null>;
@@ -39,6 +39,9 @@ const EXTENSION = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp
 const MARGEN_S = 120;
 const opcionesAuth = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
 
+/** La persona no tiene cuenta, empresa o rol: no es una falla de red, hay que arreglar la cuenta. */
+export class SinCuenta extends Error {}
+
 interface Guardada extends Sesion {
   refresh: string;
 }
@@ -48,7 +51,7 @@ function tokenDe(jwt: string): Token {
   const payload = JSON.parse(Buffer.from(jwt.split(".")[1] ?? "", "base64url").toString("utf8")) as Record<string, unknown>;
   const datos = payload.app_metadata as Record<string, unknown> | undefined;
   const token = Token.safeParse({ sub: payload.sub, exp: payload.exp, nombre: datos?.nombre, empresa_id: datos?.empresa_id, rol: datos?.rol });
-  if (!token.success) throw new Error("La cuenta no tiene empresa o rol asignado (app_metadata)");
+  if (!token.success) throw new SinCuenta("La cuenta no tiene empresa o rol asignado (app_metadata)");
   return token.data;
 }
 
@@ -77,6 +80,10 @@ export function crearSupabase(opciones: {
   async function nueva(correo: string): Promise<Guardada> {
     const enlace = await admin.auth.admin.generateLink({ type: "magiclink", email: correo });
     const hash = enlace.data?.properties?.hashed_token;
+    // Un 4xx de Auth es que la cuenta no existe o no sirve; lo demás (red, 5xx) es pasajero.
+    const status = (enlace.error as { status?: number } | null)?.status ?? 0;
+    if (!enlace.error && !hash) throw new SinCuenta(`No hay cuenta de Supabase Auth para ${correo}: sin enlace`);
+    if (enlace.error && status >= 400 && status < 500) throw new SinCuenta(`No hay cuenta de Supabase Auth para ${correo}: ${enlace.error.message}`);
     if (enlace.error || !hash) throw new Error(`No hay cuenta de Supabase Auth para ${correo}: ${enlace.error?.message ?? "sin enlace"}`);
     const canje = createClient(opciones.url, opciones.llavePublica || opciones.llaveSecreta, base);
     const { data, error } = await canje.auth.verifyOtp({ token_hash: hash, type: "email" });
