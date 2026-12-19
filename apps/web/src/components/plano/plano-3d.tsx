@@ -26,13 +26,13 @@ import {
   type Solido,
   type Techo,
 } from "../../lib/plano/escena3d.ts";
-import { cajaDe, centroide, hallazgosDelNivel, semaforoPorRecinto } from "../../lib/plano/geometria.ts";
+import { areaDibujo, cajaDe, centroide, hallazgosDelNivel, semaforoPorRecinto } from "../../lib/plano/geometria.ts";
 import type { EstadoVisor } from "./visor-plano.tsx";
 
 /** Un toque que mueve el dedo más que esto es un giro de cámara, no una selección. */
 const ARRASTRE_PX = 6;
 
-export function Plano3D({ plano, nivel, capas, conAbajo, conTecho, hallazgos, seleccionado, onSeleccionar }: EstadoVisor) {
+export function Plano3D({ plano, nivel, capas, conAbajo, conTecho, marco, hallazgos, seleccionado, onSeleccionar }: EstadoVisor) {
   const { marcadores } = useMemo(() => hallazgosDelNivel(plano, hallazgos, nivel), [plano, hallazgos, nivel]);
   const semaforoZonas = useMemo(() => semaforoPorRecinto(marcadores), [marcadores]);
   const escena = useMemo(
@@ -47,7 +47,9 @@ export function Plano3D({ plano, nivel, capas, conAbajo, conTecho, hallazgos, se
   const [camara] = useState(() => {
     const ultimo = ultimoNivel(plano);
     const techo = conTecho && ultimo !== null ? techoDelNivel(plano, ultimo) : null;
-    return encuadre(plano, escena.alturaNivel, techo ? techo.base + techo.alto : escena.alturaNivel);
+    // Con `marco`, la cámara encuadra lo mismo en todos los planos: misma escala que el 2D al cambiar de plano.
+    const area = areaDibujo(plano, marco);
+    return encuadre({ ...plano, ancho: area.ancho, largo: area.largo }, escena.alturaNivel, techo ? techo.base + techo.alto : escena.alturaNivel);
   });
   const escala = escalaMarcador(plano);
   const nombreNivel = plano.niveles.find((n) => n.numero === nivel)?.nombre ?? `Nivel ${nivel}`;

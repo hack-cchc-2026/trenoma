@@ -5,6 +5,7 @@ import { PRIORIDAD } from "@trenoma/ui";
 import { capa as color, neutro, plano as azul, semaforo } from "@trenoma/ui/tokens";
 import { useState, type KeyboardEvent } from "react";
 import {
+  areaDibujo,
   cajaDe,
   centroide,
   elementosDelNivel,
@@ -13,6 +14,7 @@ import {
   ORDEN_CAPAS,
   puntosSvg,
   recintosDelNivel,
+  type Marco,
   type MarcadorHallazgo,
 } from "../../lib/plano/geometria.ts";
 
@@ -47,17 +49,21 @@ export interface PlanoSvgProps {
   onSeleccionar: (id: string | null) => void;
   /** Largo de la barra de escala, en metros. */
   escala: number;
+  /** Área en metros que se dibuja (el plano va al centro). Con el mismo marco, todos los planos tienen la misma escala. */
+  marco?: Marco;
   className?: string;
 }
 
 /** Lienzo 2D de un nivel. No guarda estado de capas ni de piso: lo recibe del visor. */
-/** "D-304 · Baño" → "Baño": el código ya va en su propia línea. */
+/** "D-204 · Baño" → "Baño": el código ya va en su propia línea. */
 const nombreCorto = (nombre: string) => nombre.split(" · ").at(-1) ?? nombre;
 
-export function PlanoSvg({ plano, nivel, capas, conAbajo = true, marcadores, semaforoZonas, seleccionado, onSeleccionar, escala, className }: PlanoSvgProps) {
+export function PlanoSvg({ plano, nivel, capas, conAbajo = true, marcadores, semaforoZonas, seleccionado, onSeleccionar, escala, marco, className }: PlanoSvgProps) {
   const [enfocado, setEnfocado] = useState<string | null>(null);
   const ancho = plano.ancho * ESCALA;
   const largo = plano.largo * ESCALA;
+  // Mismos metros por pixel en todos los pisos (el plano es uno solo) y, con `marco`, en todos los planos.
+  const area = areaDibujo(plano, marco);
   const recintos = recintosDelNivel(plano, nivel);
   const conSemaforo = capas.hallazgos ? semaforoZonas : new Map<string, Prioridad>();
   const zonas = recintos.map((r) => {
@@ -87,7 +93,7 @@ export function PlanoSvg({ plano, nivel, capas, conAbajo = true, marcadores, sem
 
   return (
     <svg
-      viewBox={`${-MARGEN} ${-MARGEN} ${ancho + 2 * MARGEN} ${largo + 2 * MARGEN + PIE}`}
+      viewBox={`${-MARGEN - area.dx * ESCALA} ${-MARGEN - area.dy * ESCALA} ${area.ancho * ESCALA + 2 * MARGEN} ${area.largo * ESCALA + 2 * MARGEN + PIE}`}
       className={className}
       role="img"
       aria-label={`Plano de ${nombreNivel}: ${recintos.length} recintos, ${marcadores.length} hallazgos abiertos`}

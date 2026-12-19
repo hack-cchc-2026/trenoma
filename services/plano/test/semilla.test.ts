@@ -9,7 +9,7 @@ describe("semilla", () => {
     const almacen = almacenEnMemoria();
     expect(await cargarSemilla(almacen, raiz)).toBe(OBRAS_SEMILLA.length);
     const aromos = await almacen.buscar(OBRAS_SEMILLA[0]!.empresa_id, OBRAS_SEMILLA[0]!.obra_id);
-    expect(aromos?.recintos.map((r) => r.codigo)).toContain("D-304-B");
+    expect(aromos?.recintos.map((r) => r.codigo)).toContain("D-204-B");
     // Otra empresa no ve la obra de Andes Sur.
     expect(await almacen.buscar(OBRAS_SEMILLA[1]!.empresa_id, OBRAS_SEMILLA[0]!.obra_id)).toBeFalsy();
   });

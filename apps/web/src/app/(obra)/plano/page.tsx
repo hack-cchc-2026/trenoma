@@ -4,7 +4,7 @@ import Link from "next/link";
 import { PlanoConLista } from "@/components/plano";
 import { Refrescar } from "@/components/refrescar";
 import { SinObra } from "@/components/sin-obra";
-import { planosEjemplo } from "@/ejemplos/planos";
+import { marcoEjemplos, planosEjemplo } from "@/ejemplos/planos";
 import { faltaObra } from "@/lib/obra";
 import { exigirSeccion } from "@/lib/sesion";
 import { planoDePantalla } from "@/lib/plano/servidor";
@@ -46,6 +46,7 @@ export default async function PlanoObra({ searchParams }: { searchParams: Promis
         plano={plano}
         hallazgos={hallazgos}
         aviso={aviso}
+        marco={elegido ? marcoEjemplos : undefined}
         obraId={obraId}
         puedeDecidir={conDecisiones && API.decidir.roles.includes(token.rol)}
       />

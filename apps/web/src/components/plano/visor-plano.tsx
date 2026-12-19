@@ -27,6 +27,7 @@ import {
   nivelesOrdenados,
   nivelInicial,
   semaforoPorRecinto,
+  type Marco,
 } from "../../lib/plano/geometria.ts";
 import {
   contarPorPrioridad,
@@ -54,6 +55,8 @@ export interface EstadoVisor {
   conAbajo: boolean;
   /** Dibujar el techo sobre el último piso (solo en 3D). */
   conTecho: boolean;
+  /** Área en metros que se encuadra, igual para todos los planos que se pueden elegir (ver `VisorPlanoProps.marco`). */
+  marco?: Marco;
   hallazgos: Hallazgo[];
   seleccionado: string | null;
   onSeleccionar: (id: string | null) => void;
@@ -80,6 +83,12 @@ export interface VisorPlanoProps {
   detalle?: (hallazgo: Hallazgo) => ReactNode;
   /** Aviso arriba del lienzo, por ejemplo "Mostrando plano de ejemplo". */
   aviso?: ReactNode;
+  /**
+   * Área en metros que se dibuja, la misma para todos los planos que se pueden elegir (por ejemplo, los de
+   * ejemplo). Así un plano de 10 m se ve más chico que uno de 17 m: la escala no cambia al cambiar de plano.
+   * Dentro de un plano todos los pisos ya comparten escala.
+   */
+  marco?: Marco;
   className?: string;
 }
 
@@ -96,6 +105,7 @@ export function VisorPlano({
   seleccionado: pedido,
   detalle,
   aviso,
+  marco,
   className,
 }: VisorPlanoProps) {
   const [nivel, setNivel] = useState(() => nivelInicial(plano, hallazgos));
@@ -142,7 +152,7 @@ export function VisorPlano({
     [plano, hallazgos, nivel],
   );
   const cuenta = useMemo(() => contarElementos(plano, nivel), [plano, nivel]);
-  const escala = largoEscala(plano.ancho);
+  const escala = largoEscala(Math.max(plano.ancho, marco?.ancho ?? 0));
   const nivelActual = niveles.find((n) => n.numero === nivel);
   const abajo = useMemo(() => nivelesDeAbajo(plano, nivel), [plano, nivel]);
   // El techo solo existe en 3D y sobre el último piso con recintos.
@@ -158,7 +168,7 @@ export function VisorPlano({
     setFiltro({ ...filtro, [p]: prendido });
     if (!prendido && elegido?.prioridad === p) seleccionar(null);
   };
-  const estado: EstadoVisor = { plano, nivel, capas, conAbajo, conTecho, hallazgos: visibles, seleccionado, onSeleccionar: seleccionar };
+  const estado: EstadoVisor = { plano, nivel, capas, conAbajo, conTecho, marco, hallazgos: visibles, seleccionado, onSeleccionar: seleccionar };
   const servicio = elegido && elegido.estado !== "cerrado" && elegido.estado !== "rechazado" ? nivelDeServicio(elegido) : null;
 
   return (
@@ -176,6 +186,7 @@ export function VisorPlano({
           seleccionado={seleccionado}
           onSeleccionar={seleccionar}
           escala={escala}
+          marco={marco}
           className="absolute inset-0 m-auto h-full w-full px-3 pt-36 pb-28 sm:pt-6 sm:pr-6 sm:pb-28 sm:pl-72"
         />
       )}

@@ -14,6 +14,7 @@ import conMedidas from "./plano-con-medidas.json" with { type: "json" };
 import casaFzk from "./plano-casa-fzk.json" with { type: "json" };
 import casaDosPisos from "./plano-casa-dos-pisos.json" with { type: "json" };
 import soloM2 from "./plano-solo-m2.json" with { type: "json" };
+import { marcoDe } from "../lib/plano/geometria.ts";
 
 const planoCasa = Plano.parse(casaFzk);
 const deCasa = { empresa_id: planoCasa.empresa_id, obra_id: planoCasa.obra_id };
@@ -180,3 +181,6 @@ export const planosEjemplo: PlanoEjemplo[] = [
   { id: "dos-pisos", nombre: "Casa de 2 pisos · piezas en ambos pisos, con techo", corto: "Casa 2 pisos", plano: planoDosPisos, hallazgos: hallazgosDosPisos },
   { id: "solo-m2", nombre: "Planilla solo con m² · subterráneo", corto: "Solo m²", plano: Plano.parse(soloM2), hallazgos: [] },
 ];
+
+/** Área común para dibujar los planos de ejemplo: así se comparan a simple vista, a la misma escala. */
+export const marcoEjemplos = marcoDe(planosEjemplo.map((p) => p.plano));

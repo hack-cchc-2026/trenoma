@@ -151,6 +151,27 @@ export function abiertosPorNivel(plano: Plano, hallazgos: Hallazgo[]): Map<numbe
   return cuenta;
 }
 
+/** Tamaño en metros del área que se dibuja. Con el mismo marco, todos los planos se ven a la misma escala. */
+export interface Marco {
+  ancho: number;
+  largo: number;
+}
+
+/** El marco que cabe a todos estos planos: el ancho y el largo más grandes. */
+export function marcoDe(planos: Plano[]): Marco {
+  return { ancho: Math.max(0, ...planos.map((p) => p.ancho)), largo: Math.max(0, ...planos.map((p) => p.largo)) };
+}
+
+/**
+ * Área que se dibuja para un plano: la del marco si es más grande, con el plano al centro.
+ * `dx` y `dy` son los metros de holgura a cada lado. Sin marco, es el plano justo.
+ */
+export function areaDibujo(plano: Plano, marco?: Marco): Marco & { dx: number; dy: number } {
+  const ancho = Math.max(plano.ancho, marco?.ancho ?? 0);
+  const largo = Math.max(plano.largo, marco?.largo ?? 0);
+  return { ancho, largo, dx: (ancho - plano.ancho) / 2, dy: (largo - plano.largo) / 2 };
+}
+
 /** Largo "redondo" de la barra de escala (1, 2 o 5 × 10ⁿ m) cerca de un quinto del ancho. */
 export function largoEscala(anchoPlano: number): number {
   const objetivo = anchoPlano / 5;

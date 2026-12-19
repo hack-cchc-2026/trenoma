@@ -48,7 +48,7 @@ describe("generarPlano", () => {
     const r = generarPlano(filasDesdeContrato(filasRecintos), ids);
     expect(Plano.safeParse(r.plano).success).toBe(true);
     expect(r.plano.recintos).toHaveLength(filasRecintos.length);
-    expect(r.plano.niveles.map((n) => n.numero)).toEqual([2, 3]);
+    expect(r.plano.niveles.map((n) => n.numero)).toEqual([1, 2]);
   });
 
   it("con solo m² conserva la superficie y no superpone recintos", () => {
@@ -64,6 +64,27 @@ describe("generarPlano", () => {
       for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) expect(seSolapan(rs[i]!, rs[j]!, 0.002)).toBe(false);
     }
     expect(p.niveles.find((n) => n.numero === -1)!.cota).toBe(-2.5);
+  });
+
+  it("con solo m², cada piso queda con su propio tamaño, a la misma escala y desde la misma esquina", () => {
+    const { filas } = leerPlanilla(ej("planilla-solo-m2.csv"));
+    const p = generarPlano(filas, ids).plano;
+    const caja = (nivel: number) => {
+      const pts = p.recintos.filter((r) => r.nivel === nivel).flatMap((r) => r.poligono);
+      const xs = pts.map((q) => q.x);
+      const ys = pts.map((q) => q.y);
+      return { x: Math.min(...xs), y: Math.min(...ys), ancho: Math.max(...xs) - Math.min(...xs), largo: Math.max(...ys) - Math.min(...ys) };
+    };
+    const sub = caja(-1);
+    const piso1 = caja(1);
+    // Subterráneo 175 m² y Piso 1 106 m²: cada uno ocupa sus metros, sin estirarse al tamaño del otro.
+    expect(sub.ancho * sub.largo).toBeCloseTo(175, 0);
+    expect(piso1.ancho * piso1.largo).toBeCloseTo(106, 0);
+    expect(piso1.ancho).toBeLessThan(sub.ancho);
+    // Misma esquina: el piso de abajo, de referencia, calza con el de arriba.
+    expect([piso1.x, piso1.y]).toEqual([sub.x, sub.y]);
+    // El plano mide lo que mide el piso más grande.
+    expect(p.ancho).toBeCloseTo(sub.ancho + 0.2, 2);
   });
 
   it("mezcla recintos con coordenadas, con medidas y con solo m²", () => {
