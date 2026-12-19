@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { armarPlantilla, EntradaCuadrilla, EntradaTrabajador, explicarErrorPlantilla, filtrarPlantilla, formatearRut, formatearTelefono } from "../src/lib/plantilla/reglas.ts";
+import { armarPlantilla, EntradaCuadrilla, EntradaTrabajador, explicarErrorPlantilla, filtrarEquipo, filtrarPlantilla, formatearRut, formatearTelefono } from "../src/lib/plantilla/reglas.ts";
 
 const cuadrillas = [
   { id: "c2", nombre: "Cuadrilla Sanitaria 1", especialidad: "sanitaria" as const },
@@ -42,6 +42,27 @@ test("solo disponibles esconde a quien no está y a las cuadrillas que quedan si
   const p = armarPlantilla(cuadrillas, trabajadores);
   assert.deepEqual(filtrarPlantilla(p, "", true).map((c) => [c.id, c.trabajadores.map((t) => t.id)]), [["c1", ["t2"]], ["c2", ["t1"]]]);
   assert.deepEqual(filtrarPlantilla(p, "núñez", true), []);
+});
+
+test("el equipo se busca por nombre o rol, y no sale al filtrar por disponibles", () => {
+  const rol = {
+    jefa_obra: "Jefa de obra",
+    capataz: "Capataz",
+    prevencionista: "Prevencionista",
+    oficina_tecnica: "Oficina técnica",
+    administrador_contrato: "Administrador de contrato",
+    bodeguero: "Bodeguero",
+  };
+  const personas = [
+    { id: "u2", nombre: "Tomás Leiva", rol: "oficina_tecnica" as const },
+    { id: "u1", nombre: "Carla Muñoz", rol: "jefa_obra" as const },
+  ];
+  const ids = (texto: string, solo = false) => filtrarEquipo(personas, texto, solo, rol).map((p) => p.id);
+  assert.deepEqual(ids(""), ["u1", "u2"]);
+  assert.deepEqual(ids("munoz"), ["u1"]);
+  assert.deepEqual(ids("TECNICA"), ["u2"]);
+  assert.deepEqual(ids("gasfiter"), []);
+  assert.deepEqual(ids("", true), []);
 });
 
 test("las entradas piden nombre y no aceptan campos de más (como empresa_id)", () => {

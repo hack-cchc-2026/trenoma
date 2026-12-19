@@ -1,12 +1,21 @@
 "use client";
 
 import { Especialidad } from "@trenoma/contracts";
-import { Badge, Button, buttonVariants, Card, cn, Field, Input } from "@trenoma/ui";
-import { FileText, Pencil, Plus, Search, UserPlus } from "lucide-react";
+import { Badge, Button, buttonVariants, Card, cn, Field, Input, ROL } from "@trenoma/ui";
+import { FileText, Pencil, Plus, Search, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import type { ObraSesion } from "@/lib/obra";
-import { ESPECIALIDAD, filtrarPlantilla, type CuadrillaVista, type Plantilla, type TrabajadorFila } from "@/lib/plantilla/reglas";
+import {
+  ESPECIALIDAD,
+  filtrarEquipo,
+  filtrarPlantilla,
+  type CuadrillaVista,
+  type EquipoPlantilla,
+  type PersonaEquipo,
+  type Plantilla,
+  type TrabajadorFila,
+} from "@/lib/plantilla/reglas";
 import {
   guardarCuadrilla,
   guardarTrabajador,
@@ -47,15 +56,20 @@ const cuenta = (n: number, uno: string, varios: string) => (n === 1 ? `1 ${uno}`
 
 interface Props {
   plantilla: Plantilla;
+  /** Quienes tienen cuenta en la empresa. */
+  equipo: EquipoPlantilla;
+  /** Puede abrir /equipo, donde se invita y se cambian los roles. */
+  administra: boolean;
   obra: ObraSesion;
   puedeEditar: boolean;
   ejemplo: boolean;
 }
 
-export function PantallaPlantilla({ plantilla, obra, puedeEditar, ejemplo }: Props) {
+export function PantallaPlantilla({ plantilla, equipo, administra, obra, puedeEditar, ejemplo }: Props) {
   const [texto, setTexto] = useState("");
   const [soloDisponibles, setSoloDisponibles] = useState(false);
   const visibles = useMemo(() => filtrarPlantilla(plantilla, texto, soloDisponibles), [plantilla, texto, soloDisponibles]);
+  const delEquipo = useMemo(() => filtrarEquipo(equipo.personas, texto, soloDisponibles, ROL), [equipo, texto, soloDisponibles]);
   const { cuadrillas, total, disponibles, error } = plantilla;
   const filtrando = texto.trim() !== "" || soloDisponibles;
 
@@ -65,15 +79,16 @@ export function PantallaPlantilla({ plantilla, obra, puedeEditar, ejemplo }: Pro
         <h2 className="text-2xl">Plantilla de {obra.nombre}</h2>
         <p>
           {cuenta(total, "trabajador", "trabajadores")} · {cuenta(disponibles, "disponible", "disponibles")} ·{" "}
-          {cuenta(cuadrillas.length, "cuadrilla", "cuadrillas")}. El agente propone solo a quienes están disponibles.
+          {cuenta(cuadrillas.length, "cuadrilla", "cuadrillas")} · {cuenta(equipo.personas.length, "persona en el equipo", "personas en el equipo")}. El agente
+          propone solo a trabajadores disponibles.
         </p>
         {!puedeEditar && <p className="text-sm text-muted-foreground">La plantilla la cambian la jefa de obra u oficina técnica.</p>}
         {ejemplo && <p className="text-sm text-muted-foreground">Datos de ejemplo. Lo que cambies se borra al reiniciar el servidor.</p>}
-        {error && (
-          <p role="alert" className="text-destructive">
-            {error}
+        {[error, equipo.error].filter(Boolean).map((e) => (
+          <p key={e} role="alert" className="text-destructive">
+            {e}
           </p>
-        )}
+        ))}
       </div>
 
       {puedeEditar && (
@@ -83,13 +98,13 @@ export function PantallaPlantilla({ plantilla, obra, puedeEditar, ejemplo }: Pro
         </div>
       )}
 
-      {total > 0 && (
+      {total + equipo.personas.length > 0 && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <Field label="Buscar" className="flex-1">
             {(p) => (
               <div className="relative">
                 <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                <Input {...p} type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Nombre, cuadrilla o especialidad" className="pl-10" />
+                <Input {...p} type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Nombre, cuadrilla o rol" className="pl-10" />
               </div>
             )}
           </Field>
@@ -100,13 +115,15 @@ export function PantallaPlantilla({ plantilla, obra, puedeEditar, ejemplo }: Pro
         </div>
       )}
 
+      {delEquipo.length > 0 && <TarjetaEquipo personas={delEquipo} administra={administra} />}
+
       {cuadrillas.length === 0 && !error ? (
         <p className="rounded-lg border border-dashed border-border-strong p-8 text-center text-muted-foreground">
           {puedeEditar
             ? "Esta construcción todavía no tiene cuadrillas. Crea la primera arriba y después agrega a su gente."
             : "Esta construcción todavía no tiene cuadrillas."}
         </p>
-      ) : visibles.length === 0 && filtrando ? (
+      ) : visibles.length === 0 && delEquipo.length === 0 && filtrando ? (
         <p className="rounded-lg border border-dashed border-border-strong p-8 text-center text-muted-foreground">Nadie calza con la búsqueda.</p>
       ) : (
         <div className="flex flex-col gap-4">
@@ -116,6 +133,38 @@ export function PantallaPlantilla({ plantilla, obra, puedeEditar, ejemplo }: Pro
         </div>
       )}
     </div>
+  );
+}
+
+/** Quienes tienen cuenta en la empresa, con su rol. Se invitan y se cambian en /equipo. */
+function TarjetaEquipo({ personas, administra }: { personas: PersonaEquipo[]; administra: boolean }) {
+  return (
+    <section aria-labelledby="equipo-empresa">
+      <Card className="divide-y divide-border">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4">
+          <h3 id="equipo-empresa" className="text-lg">
+            Equipo de la empresa
+          </h3>
+          <span className="text-sm text-muted-foreground">
+            {cuenta(personas.length, "persona con cuenta", "personas con cuenta")}. No están en una cuadrilla: el agente no les asigna trabajo.
+          </span>
+          {administra && (
+            <Link href="/equipo" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "ml-auto")}>
+              <Users aria-hidden />
+              Administrar equipo
+            </Link>
+          )}
+        </div>
+        <ul className="divide-y divide-border">
+          {personas.map((p) => (
+            <li key={p.id} className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
+              <span className="text-base font-semibold">{p.nombre}</span>
+              <Badge variant="contorno">{ROL[p.rol]}</Badge>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </section>
   );
 }
 

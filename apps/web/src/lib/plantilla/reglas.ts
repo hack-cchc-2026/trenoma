@@ -138,6 +138,28 @@ export function filtrarPlantilla(plantilla: Plantilla, texto: string, soloDispon
     .map(({ calzaCuadrilla: _, ...c }) => c);
 }
 
+/** Persona con cuenta en la empresa (tabla `usuario`). No está en una cuadrilla: el agente no le asigna trabajo. */
+export interface PersonaEquipo {
+  id: string;
+  nombre: string;
+  rol: Rol;
+}
+
+export interface EquipoPlantilla {
+  personas: PersonaEquipo[];
+  error?: string;
+}
+
+/**
+ * Busca en el equipo por nombre o por rol, con las mismas reglas que la plantilla. Con `soloDisponibles` no sale
+ * nadie: la disponibilidad es de los trabajadores de cuadrilla.
+ */
+export function filtrarEquipo(personas: PersonaEquipo[], texto: string, soloDisponibles: boolean, etiqueta: Record<Rol, string>): PersonaEquipo[] {
+  if (soloDisponibles) return [];
+  const buscado = sinTildes(texto.trim());
+  return [...personas].sort(porNombre).filter((p) => sinTildes(`${p.nombre} ${etiqueta[p.rol]}`).includes(buscado));
+}
+
 /** Mensaje para la persona según el código de error de Postgres que devuelve Supabase. */
 export function explicarErrorPlantilla(codigo: string | undefined, que: "trabajador" | "cuadrilla"): string | null {
   if (codigo === "42501") return "Tu rol no puede cambiar la plantilla. Lo hacen la jefa de obra u oficina técnica.";

@@ -2,6 +2,7 @@ import "server-only";
 import type { Rol, Token } from "@trenoma/contracts";
 import { modoEjemplo } from "@/lib/entorno";
 import { crearSupabase } from "@/lib/supabase";
+import type { EquipoPlantilla } from "@/lib/plantilla/reglas";
 import { equipoEjemplo } from "./memoria";
 import { explicarBase, type EntradaAcceso, type EntradaInvitacion, type Pendiente, type Persona } from "./reglas";
 
@@ -60,6 +61,17 @@ export async function equipoDePantalla(): Promise<Equipo> {
     return { personas: [], pendientes: [], error: "No se pudo cargar tu equipo. Revisa la señal y vuelve a intentar." };
   }
   return { personas: personas.data as Persona[], pendientes: pendientes.data as Pendiente[] };
+}
+
+/** Quiénes tienen cuenta activa en la empresa, con su rol. Lo ve toda la empresa, así que va sin correos. */
+export async function equipoActivo(): Promise<EquipoPlantilla> {
+  if (modoEjemplo()) return { personas: equipoEjemplo().personas.filter((p) => p.activo).map(({ id, nombre, rol }) => ({ id, nombre, rol })) };
+  const { data, error } = await (await crearSupabase()).from("usuario").select("id,nombre,rol").eq("activo", true);
+  if (error) {
+    console.error("[cuentas] no se pudo leer el equipo activo:", error.message);
+    return { personas: [], error: "No se pudo cargar el equipo. Revisa la señal y vuelve a intentar." };
+  }
+  return { personas: data as EquipoPlantilla["personas"] };
 }
 
 /** Devuelve el código del enlace. Es la única vez que se puede ver. */
