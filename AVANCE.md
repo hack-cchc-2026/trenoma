@@ -55,7 +55,7 @@ Fuera del canvas: el sistema de diseño `@trenoma/ui` está listo en `packages/u
 | # | Bloque | Peso | Tarea | Vence | Espera a | Quién | Estado | Notas |
 |---|---|---|---|---|---|---|---|---|
 | 2.1 | AGENTE | P | Proponer solución y trabajador cruzando partidas y cuadrillas | sáb 15:30 | 1.6 | Miguel | Por probar | En `services/agente`: la cuadrilla es de la especialidad de la partida y el trabajador está disponible; lo revisa el código, no el modelo. Primero va quien tiene menos hallazgos abiertos. Falta ver las soluciones que escribe un modelo real (0.2) |
-| 2.2 | AGENTE | L | Prioridad con semáforo y nivel de servicio (rojo hoy, amarillo esta semana, verde leve) | sáb 16:00 | 1.6 | — | Libre | |
+| 2.2 | AGENTE | L | Prioridad con semáforo y nivel de servicio (rojo hoy, amarillo esta semana, verde leve) | sáb 16:00 | 1.6 | Eliezer | En curso | |
 | 2.3 | WEB | L | Semáforo en el plano y lista priorizada del día | sáb 17:00 | 1.2 | — | Libre | |
 | 2.4 | WEB | L | Pantalla de aprobación de la jefa de obra: aprobar, cambiar o rechazar | sáb 17:30 | 0.9 | — | Libre | |
 | 2.5 | DATOS | L | Registro de acciones (quién, qué, cuándo, por qué) y botón para pausar el agente | sáb 17:30 | 0.6 | Eliezer | Por probar | `db/migrations/0003`: vistas `hallazgo_contrato` (con `orden` para la lista del día), `registro_contrato` y `estado_agente`; su columna `dato` pasa por el zod del contrato. Registro y pausa los escribe la base sola (0.6). `0004`: código `H-001…` automático. Pruebas `db/pruebas/*.sql`: TODO OK en Postgres 17 y muestras validadas con zod. Todo de una vez: `sh db/aplicar.sh`. Ya aplicado y probado en el Supabase real. Falta el botón en WEB |
