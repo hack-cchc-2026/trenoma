@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { crearAutorizador } from "@trenoma/login";
 import { crearApp } from "./app.ts";
+import { leerPlanosDe } from "./archivos.ts";
 import { conectar } from "./base.ts";
 import { configDelEnv, crearServicioIA } from "./ia.ts";
 import { crearEnviar } from "./vivo/enviar.ts";
@@ -31,6 +32,7 @@ const app = crearApp({
   base,
   ia,
   motor,
+  planos: process.env.PLANO_URL ? leerPlanosDe(process.env.PLANO_URL) : undefined,
   secreto,
 });
 

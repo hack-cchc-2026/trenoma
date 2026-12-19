@@ -162,7 +162,7 @@ test("las herramientas de consulta corren en una transacción de solo lectura y 
   };
   const lecturas: [string, object][] = [
     ["buscar_recintos", {}], ["buscar_partidas", {}], ["ver_cuadrillas", {}], ["ver_hallazgos", {}],
-    ["ver_hallazgo", { codigo: "H-001" }], ["contar_hallazgos", {}], ["ver_registro", {}], ["ver_obra", {}],
+    ["ver_hallazgo", { codigo: "H-001" }], ["contar_hallazgos", {}], ["ver_registro", {}], ["ver_obra", {}], ["buscar_archivos", {}],
   ];
   for (const [nombre, entrada] of lecturas) {
     sentencias.length = 0;

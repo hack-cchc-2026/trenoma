@@ -1,6 +1,7 @@
-import { AccionRegistro, EstadoHallazgo, Especialidad, Prioridad, type Hallazgo } from "@trenoma/contracts";
+import { AccionRegistro, CARPETAS, CarpetaArchivo, EstadoHallazgo, Especialidad, Prioridad, rutaLegible, type Hallazgo } from "@trenoma/contracts";
 import { tool, type ModelMessage } from "ai";
 import { z } from "zod";
+import { buscarArchivos, type MisPlanos } from "./archivos.ts";
 import type { Alcance, Base, Consultar } from "./base.ts";
 import { ErrorHerramienta } from "./errores.ts";
 import { leerAsignacion } from "./hallazgos.ts";
@@ -15,6 +16,8 @@ import type { Motor } from "./vivo/motor.ts";
 const MAX_FILAS = 50;
 /** El registro es largo: basta lo último para responder. */
 const MAX_REGISTRO = 20;
+/** Archivos que se devuelven por búsqueda: basta para elegir, y más llenan la conversación. */
+const MAX_ARCHIVOS = 15;
 /** Textos de terreno recortados, para no llenar la conversación de un modelo chico. */
 const MAX_TEXTO = 160;
 /** Tope de hallazgos por mensaje: un texto malicioso no puede llenar el tablero. */
@@ -94,6 +97,7 @@ const opcional = <T extends z.ZodType>(esquema: T) =>
  *
  * @param alProponer recibe cada hallazgo guardado, para mostrarlo en el chat
  * @param motor el agente de fondo (3.28). Sin él no hay a quién pedirle que avise
+ * @param planos los planos CAD de la obra (3.30), con la sesión de la persona
  */
 export function crearHerramientas(
   base: Base,
@@ -101,6 +105,7 @@ export function crearHerramientas(
   { frases, fotos }: Pick<Conversacion, "frases" | "fotos">,
   alProponer: (hallazgo: Hallazgo) => void = () => {},
   motor?: Motor,
+  planos: MisPlanos = null,
 ) {
   const ids = [alcance.token.empresa_id, alcance.obra_id];
   let propuestas = 0;
@@ -422,6 +427,40 @@ export function crearHerramientas(
             partidas: Object.fromEntries(partidas.map((p) => [p.especialidad, p.n])),
             equipo,
             hallazgos,
+          };
+        }),
+    }),
+
+    buscar_archivos: tool({
+      description:
+        "Busca en los archivos de la obra y de la empresa que esta persona puede abrir: contratos y papeles de cada trabajador, documentos de la empresa, propuestas, informes y reportes diarios que escribe el agente, planos y fotos. Devuelve nombre, carpeta, fecha y quién lo subió. No lee lo que dice adentro.",
+      inputSchema: z.strictObject({
+        texto: z.string().max(200).default("").describe('Palabras del nombre, el tipo, la carpeta o un código, como "contrato" o "H-003". Vacío trae lo más nuevo.'),
+        carpeta: opcional(CarpetaArchivo).describe("trabajadores, documentos, planos o fotos. null para todas"),
+        trabajador: z.string().max(100).default("").describe("Nombre de la persona si piden los papeles o informes de alguien. Vacío para todos"),
+      }),
+      execute: ({ texto, carpeta, trabajador }) =>
+        leer(async (consultar) => {
+          const { archivos, aviso } = await buscarArchivos(consultar, alcance, { texto, trabajador, ...(carpeta && { carpeta }) }, planos);
+          const avisos = [
+            aviso && `${aviso}. Dile que puede haber otros`,
+            archivos.length > MAX_ARCHIVOS && "Hay más archivos. Afina con otras palabras, la carpeta o la persona",
+            archivos.length === 0 && "No hay ninguno que esta persona pueda abrir. Puede existir y no estar compartido con ella: no digas que no existe",
+          ].filter(Boolean);
+          return {
+            total: archivos.length,
+            por_carpeta: Object.fromEntries(CARPETAS.map((c) => [c.nombre, archivos.filter((a) => a.ruta[0]!.id === c.id).length])),
+            archivos: archivos.slice(0, MAX_ARCHIVOS).map((a) => ({
+              nombre: a.nombre,
+              tipo: a.tipo,
+              carpeta: rutaLegible(a.ruta),
+              fecha: a.creado_en,
+              subido_por: a.subido_por?.nombre ?? "agente",
+              trabajador: a.trabajador?.nombre ?? null,
+              de_toda_la_empresa: a.obra_id === null,
+              enlace: a.enlace,
+            })),
+            ...(avisos.length > 0 && { aviso: `${avisos.join(". ")}.` }),
           };
         }),
     }),

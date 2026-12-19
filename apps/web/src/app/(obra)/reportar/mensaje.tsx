@@ -1,7 +1,9 @@
 "use client";
 
-import { AgentePensando, HallazgoCard, MensajeChat } from "@trenoma/ui";
-import { Check, Sparkles } from "lucide-react";
+import { AgentePensando, buttonVariants, HallazgoCard, MensajeChat } from "@trenoma/ui";
+import { Check, FileText, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { archivosHallados } from "@/lib/chat/archivos";
 import { fotoDe, textoDe, type MensajeObra } from "@/lib/chat/mensajes";
 import { vistaDeHallazgo } from "@/lib/chat/vista";
 
@@ -16,6 +18,7 @@ const HERRAMIENTAS: Record<string, string> = {
   contar_hallazgos: "contar hallazgos",
   ver_registro: "revisar el registro",
   ver_obra: "revisar la obra",
+  buscar_archivos: "buscar en los archivos",
   ver_trabajos: "ver qué tiene cada persona",
   avisar_trabajos: "repartir y avisar el trabajo",
   proponer_hallazgo: "proponer el hallazgo",
@@ -26,6 +29,35 @@ const nombreHerramienta = (tipo: string) => {
   const id = tipo.replace(/^tool-/, "");
   return HERRAMIENTAS[id] ?? id.replaceAll("_", " ");
 };
+
+interface ParteHerramienta {
+  type: string;
+  toolName?: string;
+  state: string;
+  output?: unknown;
+}
+
+/** Los archivos de la última búsqueda del agente, debajo de su respuesta. */
+function Archivos({ mensaje }: { mensaje: MensajeObra }) {
+  const ultima = [...(mensaje.parts as ParteHerramienta[])].reverse().find((p) => (p.toolName ?? p.type).endsWith("buscar_archivos") && p.state === "output-available");
+  const lista = archivosHallados(ultima?.output);
+  if (lista.length === 0) return null;
+  return (
+    <ul aria-label="Archivos encontrados" className="flex flex-col gap-2 pl-10">
+      {lista.map((a) => (
+        <li key={a.enlace}>
+          <Link href={a.enlace} className={buttonVariants({ variant: "secondary", className: "h-auto min-h-11 w-full justify-start py-2 text-left whitespace-normal" })}>
+            <FileText aria-hidden />
+            <span className="flex min-w-0 flex-col">
+              <span className="break-words">{a.nombre}</span>
+              <span className="text-sm font-normal text-muted-foreground">{a.carpeta}</span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** Un mensaje del chat: burbuja del capataz o respuesta del agente con sus herramientas y propuestas. */
 export function Mensaje({ mensaje, nombre }: { mensaje: MensajeObra; nombre: string }) {
@@ -62,7 +94,7 @@ export function Mensaje({ mensaje, nombre }: { mensaje: MensajeObra; nombre: str
           return <HallazgoCard key={clave} hallazgo={vistaDeHallazgo(parte.data)} className="ml-10" />;
         }
         if (parte.type === "dynamic-tool" || parte.type.startsWith("tool-")) {
-          const p = parte as { type: string; toolName?: string; state: string };
+          const p = parte as ParteHerramienta;
           const herramienta = nombreHerramienta(p.toolName ?? p.type);
           if (p.state === "output-available" && (p.toolName ?? p.type).endsWith("proponer_hallazgo")) {
             return (
@@ -93,6 +125,7 @@ export function Mensaje({ mensaje, nombre }: { mensaje: MensajeObra; nombre: str
         }
         return null;
       })}
+      <Archivos mensaje={mensaje} />
     </div>
   );
 }

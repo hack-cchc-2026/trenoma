@@ -1,7 +1,9 @@
 import { z } from "zod";
+import { EntradaArchivos, ListaArchivos } from "./archivo.ts";
 import { DestinoCapaCad, DibujoCad, EntradaPlanoDesdeCad, ResumenDibujoCad } from "./cad.ts";
 import { Id, Prioridad, Rol } from "./comun.ts";
 import { Credencial, CredencialActivada, CredencialNueva, EntradaActivar, EntradaCredencial, EntradaEscaneo, ResultadoEscaneo } from "./credencial.ts";
+import { Documento } from "./documento.ts";
 import { Hallazgo } from "./hallazgo.ts";
 import { ConfigIA, EntradaConfigIA, PruebaIA } from "./ia.ts";
 import { FilaRecinto } from "./obra.ts";
@@ -105,6 +107,13 @@ export const API = {
   listarHallazgos: { metodo: "GET", ruta: "/api/hallazgos", roles: todos, entrada: PorObra, salida: z.array(Hallazgo) },
   decidir: { metodo: "POST", ruta: "/api/hallazgos/:id/decision", roles: jefa, entrada: EntradaDecision, salida: Hallazgo },
   listarRegistro: { metodo: "GET", ruta: "/api/registro", roles: todos, entrada: PorObra, salida: z.array(Registro) },
+  /**
+   * 3.30 · Archivos de la obra y de toda la empresa, en carpetas y con buscador. Solo vienen los que la persona
+   * puede abrir.
+   */
+  listarArchivos: { metodo: "GET", ruta: "/api/archivos", roles: todos, entrada: EntradaArchivos, salida: ListaArchivos },
+  /** 3.30 · Un documento del agente: "hallazgo-<id>" o "dia-2026-12-19". */
+  verDocumento: { metodo: "GET", ruta: "/api/documentos/:id", roles: todos, entrada: PorObra, salida: Documento },
   verAgente: { metodo: "GET", ruta: "/api/agente", roles: todos, entrada: PorObra, salida: EstadoAgente },
   pausarAgente: { metodo: "PUT", ruta: "/api/agente", roles: jefa, entrada: EntradaAgente, salida: EstadoAgente },
   /** 3.28 · Qué está haciendo el agente, quién está en la obra y los encargos. Bodega no lo ve. */

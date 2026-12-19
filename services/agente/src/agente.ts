@@ -1,5 +1,6 @@
 import type { Hallazgo } from "@trenoma/contracts";
 import { isStepCount, ToolLoopAgent, type LanguageModel } from "ai";
+import type { MisPlanos } from "./archivos.ts";
 import type { Alcance, Base } from "./base.ts";
 import { ErrorAgente } from "./errores.ts";
 import { exigirObra } from "./hallazgos.ts";
@@ -21,13 +22,15 @@ export interface OpcionesAgente {
   alProponer?: (hallazgo: Hallazgo) => void;
   /** El agente de fondo, para avisarle a la gente cuando lo piden en el chat. */
   motor?: Motor;
+  /** Los planos CAD de la obra, para encontrarlos en el chat. */
+  planos?: MisPlanos;
 }
 
 /**
  * Arma el agente para un mensaje de un usuario en una obra. Se crea uno por petición, porque sus
  * herramientas quedan atadas a esa empresa y esa obra.
  */
-export async function prepararAgente({ modelo, base, alcance, mensajes, alProponer, motor }: OpcionesAgente) {
+export async function prepararAgente({ modelo, base, alcance, mensajes, alProponer, motor, planos }: OpcionesAgente) {
   const conversacion = leerMensajes(mensajes);
 
   const obra = await base.comoUsuario(alcance.token, (consultar) => exigirObra(consultar, alcance));
@@ -36,7 +39,7 @@ export async function prepararAgente({ modelo, base, alcance, mensajes, alPropon
   const agente = new ToolLoopAgent({
     model: modelo,
     instructions: INSTRUCCIONES,
-    tools: crearHerramientas(base, alcance, conversacion, alProponer, motor),
+    tools: crearHerramientas(base, alcance, conversacion, alProponer, motor, planos),
     stopWhen: isStepCount(MAX_PASOS),
   });
   return { agente, mensajes: conversacion.mensajes };

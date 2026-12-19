@@ -16,6 +16,8 @@ const entrada = API.decidir.entrada.parse(cuerpo);
 | `src/plano.ts` | Plano por capas, en metros, con altura para 3D |
 | `src/hallazgo.ts` | Hallazgo, zona, asignación y estados |
 | `src/registro.ts` | Quién, qué, cuándo y por qué |
+| `src/archivo.ts` | Archivos en carpetas: dónde va cada uno (`ubicarArchivo`) y el buscador |
+| `src/documento.ts` | Documentos del agente: propuesta, informe y reporte diario |
 | `src/token.ts` | Datos del JWT: usuario, `empresa_id` y rol |
 | `src/api.ts` | Rutas, roles permitidos, entradas, salidas y errores |
 

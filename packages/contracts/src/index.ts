@@ -10,4 +10,6 @@ export * from "./ia.ts";
 export * from "./whatsapp.ts";
 export * from "./vivo.ts";
 export * from "./credencial.ts";
+export * from "./archivo.ts";
+export * from "./documento.ts";
 export * from "./api.ts";

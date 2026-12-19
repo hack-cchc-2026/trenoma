@@ -445,7 +445,7 @@ function FilaTrabajador({ trabajador, cuadrillas, obraId, puedeEditar }: FilaPro
         <Badge variant={trabajador.disponible ? "marca" : "contorno"}>{trabajador.disponible ? "Disponible" : "No disponible"}</Badge>
         <span className="ml-auto flex flex-wrap gap-1">
           <Link
-            href={`/db?trabajador=${encodeURIComponent(trabajador.id)}`}
+            href={`/db?carpeta=trabajadores/${encodeURIComponent(trabajador.id)}`}
             className={buttonVariants({ variant: "ghost", size: "sm" })}
             aria-label={`Documentos de ${trabajador.nombre}`}
           >

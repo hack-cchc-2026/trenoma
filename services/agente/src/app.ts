@@ -5,6 +5,7 @@ import { createUIMessageStream, createUIMessageStreamResponse, InvalidToolInputE
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { prepararAgente } from "./agente.ts";
+import { listarArchivos, verDocumento, type LeerPlanos } from "./archivos.ts";
 import type { Base } from "./base.ts";
 import { textoDeCierre } from "./cierre.ts";
 import { activarCredencial, anularCredencial, crearCredencial, escanearCredencial, verCredencial } from "./credencial.ts";
@@ -48,6 +49,8 @@ export interface OpcionesApp {
   ia?: ServicioIA;
   /** El agente de fondo (3.28). Sin él, el agente solo propone cuando le escriben. */
   motor?: Motor;
+  /** Lee los planos CAD de PLANO (3.30). Sin él, la lista de archivos viene sin ellos. */
+  planos?: LeerPlanos;
   /** Lo comparten el agente y el puente de WhatsApp. Sin él, las rutas internas no existen. */
   secreto?: string;
 }
@@ -57,7 +60,7 @@ const mismo = (a: string, b: string) => {
   return x.length === y.length && timingSafeEqual(x, y);
 };
 
-export function crearApp({ autorizar, base, modelo, ia, motor, secreto }: OpcionesApp) {
+export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto }: OpcionesApp) {
   const app = new Hono();
 
   app.get("/salud", (c) => c.json({ ok: true, servicio: "agente" }));
@@ -65,6 +68,12 @@ export function crearApp({ autorizar, base, modelo, ia, motor, secreto }: Opcion
   const limite = bodyLimit({ maxSize: LIMITE_BYTES, onError: (c) => fallar(c, "entrada_invalida", "La foto es muy pesada. Usa una de hasta 7 MB") });
   app.use("/api/*", limite);
   app.use("/interno/*", limite);
+
+  /** Los planos CAD se piden con la misma sesión que trae la petición. */
+  const misPlanos = (c: Context, obra_id: string) => {
+    const sesion = c.req.header("authorization");
+    return planos && sesion ? () => planos(sesion, obra_id) : null;
+  };
 
   app.post(API.chat.ruta, async (c) => {
     const token = await autorizar(c.req.header("authorization"), API.chat.roles);
@@ -82,6 +91,7 @@ export function crearApp({ autorizar, base, modelo, ia, motor, secreto }: Opcion
       mensajes: entrada.data.messages,
       alProponer: (h) => mostrar(h),
       motor,
+      planos: misPlanos(c, entrada.data.obra_id),
     });
     const onError = (e: unknown) => {
       if (e instanceof ErrorHerramienta) return e.message;
@@ -138,6 +148,20 @@ export function crearApp({ autorizar, base, modelo, ia, motor, secreto }: Opcion
       return c.json(await responder(base, { token, obra_id: data.obra_id }));
     });
   }
+
+  app.get(API.listarArchivos.ruta, async (c) => {
+    const token = await sesion(c, API.listarArchivos.roles);
+    const { data } = API.listarArchivos.entrada.safeParse(c.req.query());
+    if (!data) return fallar(c, "entrada_invalida", "Revisa la obra y los filtros");
+    return c.json(await listarArchivos(base, data, token, misPlanos(c, data.obra_id)));
+  });
+
+  app.get(API.verDocumento.ruta, async (c) => {
+    const token = await sesion(c, API.verDocumento.roles);
+    const { data } = API.verDocumento.entrada.safeParse(c.req.query());
+    if (!data) return fallar(c, "entrada_invalida", "Falta la obra");
+    return c.json(await verDocumento(base, { token, obra_id: data.obra_id }, c.req.param("id")!));
+  });
 
   app.post(API.decidir.ruta, async (c) => {
     const token = await sesion(c, API.decidir.roles);

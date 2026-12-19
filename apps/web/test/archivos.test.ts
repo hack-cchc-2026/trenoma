@@ -1,17 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { ubicarArchivo } from "@trenoma/contracts";
+import { archivosHallados } from "../src/lib/chat/archivos.ts";
 import {
+  archivosEn,
+  buscarArchivos,
+  buscarCarpetas,
+  claveDeRuta,
+  datosDeCarpeta,
+  deObra,
   EntradaArchivo,
-  filtrarArchivos,
   nombreSeguro,
   pesoLegible,
-  SIN_FILTRO,
+  rutaDeClave,
+  subcarpetas,
   tipoLegible,
   veTodo,
   type ArchivoVista,
 } from "../src/lib/archivos/reglas.ts";
 
 const archivo = (id: string, parte: Partial<ArchivoVista>): ArchivoVista => ({
+  ruta: ubicarArchivo({ origen: "subido", nombre: `${id}.pdf`, ...parte }),
+  hallazgo: null,
   id,
   origen: "subido",
   nombre: `${id}.pdf`,
@@ -66,18 +76,68 @@ test("la entrada corta en 25 MB y no acepta campos de más", () => {
   assert.equal(EntradaArchivo.safeParse({ ...base, subido_por: "otro" }).success, false);
 });
 
-test("los filtros combinan búsqueda, origen, carpeta, construcción y trabajador; lo más nuevo primero", () => {
-  const lista = [
-    archivo("a", { carpeta: "Contratos", trabajador: { id: "tra-reyes", nombre: "J. Reyes" }, creado_en: "2026-12-02T10:00:00Z" }),
-    archivo("b", { origen: "foto", tipo: "Imagen", carpeta: "Fotos de hallazgos", obra: { id: "o1", nombre: "Los Aromos" } }),
-    archivo("c", { nombre: "Charla de seguridad.pdf", carpeta: "Seguridad", creado_en: "2026-12-03T10:00:00Z" }),
-  ];
-  assert.deepEqual(filtrarArchivos(lista, SIN_FILTRO).map((a) => a.id), ["c", "a", "b"]);
-  assert.deepEqual(filtrarArchivos(lista, { ...SIN_FILTRO, texto: "reyes" }).map((a) => a.id), ["a"]);
-  assert.deepEqual(filtrarArchivos(lista, { ...SIN_FILTRO, texto: "CHARLA" }).map((a) => a.id), ["c"]);
-  assert.deepEqual(filtrarArchivos(lista, { ...SIN_FILTRO, origen: "foto" }).map((a) => a.id), ["b"]);
-  assert.deepEqual(filtrarArchivos(lista, { ...SIN_FILTRO, obra: "empresa" }).map((a) => a.id), ["c", "a"]);
-  assert.deepEqual(filtrarArchivos(lista, { ...SIN_FILTRO, obra: "o1" }).map((a) => a.id), ["b"]);
-  assert.deepEqual(filtrarArchivos(lista, { ...SIN_FILTRO, carpeta: "Contratos" }).map((a) => a.id), ["a"]);
-  assert.deepEqual(filtrarArchivos(lista, { ...SIN_FILTRO, trabajador: "tra-reyes" }).map((a) => a.id), ["a"]);
+const REYES = { id: "tra-reyes", nombre: "J. Reyes" };
+const VEGA = { id: "tra vega/1", nombre: "L. Vega" };
+const lista = [
+  archivo("a", { carpeta: "Contratos", trabajador: REYES, creado_en: "2026-12-02T10:00:00Z" }),
+  archivo("b", { origen: "foto", tipo: "Imagen", obra: { id: "o1", nombre: "Los Aromos" } }),
+  archivo("c", { nombre: "Charla.pdf", carpeta: "Seguridad", creado_en: "2026-12-03T10:00:00Z" }),
+  archivo("d", { carpeta: "Planos" }),
+  archivo("e", {}),
+];
+const ids = (l: ArchivoVista[]) => l.map((a) => a.id);
+const nombres = (l: ReturnType<typeof subcarpetas>) => l.map((c) => `${c.ruta.at(-1)!.nombre} ${c.total}`);
+
+test("la entrada muestra siempre las mismas carpetas, con cuántos archivos tienen", () => {
+  assert.deepEqual(nombres(subcarpetas(lista, [], [])), ["Trabajadores 1", "Documentos 2", "Planos 1", "Fotos de hallazgos 1"]);
+  assert.deepEqual(ids(archivosEn(lista, [])), []);
+});
+
+test("cada trabajador tiene su carpeta aunque esté vacía, y cada archivo aparece en un solo lugar", () => {
+  const gente = [VEGA, REYES];
+  const [trabajadores, documentos] = subcarpetas(lista, [], gente);
+  assert.deepEqual(nombres(subcarpetas(lista, trabajadores!.ruta, gente)), ["J. Reyes 1", "L. Vega 0"]);
+  const empresa = subcarpetas(lista, documentos!.ruta, gente)[0]!;
+  assert.deepEqual(nombres(subcarpetas(lista, empresa.ruta, gente)), ["Seguridad 1"]);
+  assert.deepEqual(ids(archivosEn(lista, empresa.ruta)), ["e"]);
+  const vistos: string[] = [];
+  const recorrer = (ruta: ArchivoVista["ruta"]) => {
+    vistos.push(...ids(archivosEn(lista, ruta)));
+    for (const c of subcarpetas(lista, ruta, gente)) recorrer(c.ruta);
+  };
+  recorrer([]);
+  assert.deepEqual(vistos.sort(), ["a", "b", "c", "d", "e"]);
+});
+
+test("la dirección guarda la carpeta, y si ya no existe abre la anterior", () => {
+  const gente = [VEGA];
+  const ruta = [{ id: "trabajadores", nombre: "Trabajadores" }, VEGA];
+  assert.deepEqual(rutaDeClave(claveDeRuta(ruta), lista, gente), ruta);
+  assert.deepEqual(rutaDeClave("trabajadores/otro", lista, gente), [ruta[0]]);
+  assert.deepEqual(rutaDeClave("%E0%A4%A", lista, gente), []);
+  assert.deepEqual(rutaDeClave(null, lista, gente), []);
+});
+
+test("el buscador mira en todas las carpetas y encuentra también las carpetas", () => {
+  assert.deepEqual(ids(buscarArchivos(lista, "reyes")), ["a"]);
+  assert.deepEqual(ids(buscarArchivos(lista, "CHARLAS de seguridad")), ["c"]);
+  assert.deepEqual(ids(buscarArchivos(lista, "aromos")), ["b"]);
+  assert.deepEqual(nombres(buscarCarpetas(lista, "vega", [VEGA])), ["L. Vega 0"]);
+  assert.deepEqual(ids(deObra(lista, "o1")), ["b"]);
+  assert.deepEqual(ids(deObra(lista, "empresa")), ["a", "c", "d", "e"]);
+});
+
+test("subir parte con la carpeta abierta", () => {
+  const de = (clave: string) => datosDeCarpeta(rutaDeClave(clave, lista, [REYES]));
+  assert.deepEqual(de("trabajadores/tra-reyes"), { carpeta: "General", trabajador_id: "tra-reyes" });
+  assert.deepEqual(de("planos/cad"), { carpeta: "Planos", trabajador_id: null });
+  assert.deepEqual(de("documentos/empresa/Seguridad"), { carpeta: "Seguridad", trabajador_id: null });
+  assert.deepEqual(de("documentos/ia/informe"), { carpeta: "General", trabajador_id: null });
+});
+
+test("el chat solo enlaza archivos de la app", () => {
+  const con = (enlace: string) => archivosHallados({ archivos: [{ nombre: "x", carpeta: "y", enlace }] }).length;
+  for (const bueno of ["/db?archivo=1", "/plano/cad?obra=1&id=2", "/db/documento/hallazgo-1?obra=2"]) assert.equal(con(bueno), 1, bueno);
+  for (const malo of ["https://otro.example/db?x", "//otro.example?x", "javascript:alert(1)", "/ajustes?x", "/db/documento/../../x?y"]) assert.equal(con(malo), 0, malo);
+  assert.deepEqual(archivosHallados({ error: "x" }), []);
 });

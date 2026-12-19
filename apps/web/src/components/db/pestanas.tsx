@@ -16,7 +16,7 @@ export function PestanasDb() {
   return (
     <nav aria-label="Partes de la DB" className="flex gap-1 border-b border-border">
       {PESTANAS.map(({ ruta, etiqueta, Icono }) => {
-        const activa = actual === ruta;
+        const activa = actual === ruta || (ruta === "/db" && actual.startsWith("/db/documento/"));
         return (
           <Link
             key={ruta}

@@ -140,7 +140,7 @@ test("no hay herramienta para aprobar, cambiar, rechazar, cerrar ni pausar; pedi
   const nombres = Object.keys(crearHerramientas(base, andes, { frases: [FRASE], fotos: [] })).sort();
   // Todas leen menos proponer_hallazgo y avisar_trabajos, que hace correr al agente de fondo con sus propios límites (0010).
   assert.deepEqual(nombres, [
-    "avisar_trabajos", "buscar_partidas", "buscar_recintos", "contar_hallazgos", "proponer_hallazgo", "ver_cuadrillas",
+    "avisar_trabajos", "buscar_archivos", "buscar_partidas", "buscar_recintos", "contar_hallazgos", "proponer_hallazgo", "ver_cuadrillas",
     "ver_hallazgo", "ver_hallazgos", "ver_obra", "ver_registro", "ver_soluciones", "ver_trabajos",
   ]);
 

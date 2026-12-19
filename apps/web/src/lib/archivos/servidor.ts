@@ -1,10 +1,10 @@
 import "server-only";
-import type { Token } from "@trenoma/contracts";
-import * as ejemplos from "@trenoma/contracts/ejemplos";
+import { documentosDe, ubicarArchivo, type Hallazgo, type Token } from "@trenoma/contracts";
 import { randomUUID } from "node:crypto";
 import { listarDibujosCad } from "@/lib/cad/api";
 import { jwtSesion } from "@/lib/chat/sesion-api";
 import { equipoEjemplo } from "@/lib/cuentas/memoria";
+import { memoriaEjemplo } from "@/lib/ejemplo/memoria";
 import { configSupabase, modoEjemplo } from "@/lib/entorno";
 import { obrasDeSesion } from "@/lib/obra";
 import { memoriaPlantilla } from "@/lib/plantilla/memoria";
@@ -12,7 +12,6 @@ import { crearSupabase } from "@/lib/supabase";
 import { editaArchivo, memoriaArchivos, veArchivo } from "./memoria";
 import {
   explicarErrorArchivo,
-  extension,
   nombreSeguro,
   tipoLegible,
   veTodo,
@@ -62,7 +61,7 @@ async function administra(token: Token): Promise<boolean> {
   return data?.administra === true && data.activo === true;
 }
 
-/** Todo lo que ve la persona en la pestaña Archivos: lo subido, las fotos de hallazgos y los planos CAD. */
+/** Todo lo que ve la persona en Archivos: lo subido, las fotos, los documentos del agente y los planos CAD. */
 export async function archivosDePantalla(token: Token): Promise<PantallaArchivos> {
   const todo = veTodo(token.rol, await administra(token));
   const { obras: obrasSesion } = await obrasDeSesion();
@@ -84,34 +83,21 @@ export async function archivosDePantalla(token: Token): Promise<PantallaArchivos
         tipo: tipoLegible(a.nombre, a.tipo),
         peso: a.peso,
         carpeta: a.carpeta,
+        ruta: ubicarArchivo({ origen: "subido", nombre: a.nombre, carpeta: a.carpeta, trabajador: ref(mt, a.trabajador_id) }),
         obra: ref(mapaObras, a.obra_id),
         subido_por: ref(mp, a.subido_por),
         creado_en: a.creado_en,
         trabajador: ref(mt, a.trabajador_id),
+        hallazgo: null,
         compartido_con: a.compartido_con.map((id) => ref(mp, id)!),
         puede_editar: editaArchivo(a, token.sub, token.empresa_id, todo),
         enlace: null,
       }));
-    const fotos: ArchivoVista[] = ejemplos.hallazgos
-      .filter((h) => h.empresa_id === token.empresa_id && h.foto_url && (todo || h.reportado_por.id === token.sub))
-      .map((h) => ({
-        id: `foto:${h.id}`,
-        origen: "foto",
-        nombre: `${h.codigo} · foto.svg`,
-        tipo: "Imagen",
-        peso: h.foto_url!.length,
-        carpeta: "Fotos de hallazgos",
-        obra: ref(mapaObras, h.obra_id),
-        subido_por: { id: h.reportado_por.id, nombre: h.reportado_por.nombre },
-        creado_en: h.creado_en,
-        trabajador: null,
-        compartido_con: [],
-        puede_editar: false,
-        enlace: null,
-      }));
+    const hallazgos = [...memoriaEjemplo().hallazgos.values()].filter((h) => h.empresa_id === token.empresa_id);
+    const fotos = hallazgos.filter((h) => h.foto_url && (todo || h.reportado_por.id === token.sub)).map((h) => vistaDeFoto(h, null, mapaObras));
     return {
       ...base,
-      archivos: [...subidos, ...fotos],
+      archivos: [...subidos, ...fotos, ...documentosDelAgente(hallazgos, mapaObras)],
       personas,
       trabajadores,
       storage: null,
@@ -126,15 +112,13 @@ export async function archivosDePantalla(token: Token): Promise<PantallaArchivos
       supabase.from("archivo_compartido").select("archivo_id,usuario_id"),
       supabase.from("usuario").select("id,nombre,activo").order("nombre"),
       supabase.from("trabajador").select("id,nombre").order("nombre"),
-      (() => {
-        const q = supabase.from("hallazgo").select("id,codigo,obra_id,foto_url,reportado_por,creado_en").not("foto_url", "is", null);
-        return todo ? q : q.eq("reportado_por", token.sub);
-      })(),
+      // La vista del contrato: trae el hallazgo completo, con las reglas de la base para esta persona.
+      supabase.from("hallazgo_contrato").select("dato"),
     ]);
     const fallo = filas.error ?? compartidos.error ?? usuarios.error;
     if (fallo) throw new Error(fallo.message);
     if (trabajadores.error) console.error("[archivos] no se pudieron leer los trabajadores:", trabajadores.error.message);
-    if (hallazgos.error) console.error("[archivos] no se pudieron leer las fotos:", hallazgos.error.message);
+    if (hallazgos.error) console.error("[archivos] no se pudieron leer los hallazgos:", hallazgos.error.message);
 
     const gente = (usuarios.data ?? []) as { id: string; nombre: string; activo: boolean }[];
     const mp = porId(gente);
@@ -162,30 +146,31 @@ export async function archivosDePantalla(token: Token): Promise<PantallaArchivos
       tipo: tipoLegible(a.nombre, a.tipo),
       peso: Number(a.peso),
       carpeta: a.carpeta,
+      ruta: ubicarArchivo({ origen: "subido", nombre: a.nombre, carpeta: a.carpeta, trabajador: ref(mt, a.trabajador_id) }),
       obra: ref(mapaObras, a.obra_id),
       subido_por: ref(mp, a.subido_por),
       creado_en: a.creado_en,
       trabajador: ref(mt, a.trabajador_id),
+      hallazgo: null,
       compartido_con: porArchivo.get(a.id) ?? [],
       puede_editar: todo || a.subido_por === token.sub,
       enlace: null,
     }));
 
-    const fotos = await fotosDeHallazgos(
-      (hallazgos.data ?? []) as { id: string; codigo: string; obra_id: string; foto_url: string; reportado_por: string; creado_en: string }[],
-      token,
-      mapaObras,
-      mp,
-    );
-    const { cad, aviso } = await planosCad(token, obras, todo);
+    const lista = ((hallazgos.data ?? []) as { dato: Hallazgo }[]).map((h) => h.dato);
+    const [fotos, { cad, aviso }] = await Promise.all([
+      fotosDeHallazgos(lista.filter((h) => todo || h.reportado_por.id === token.sub), token, mapaObras),
+      planosCad(token, obras),
+    ]);
+    const avisos = [aviso, hallazgos.error && "No se pudieron traer las fotos ni los documentos del agente."].filter(Boolean);
 
     return {
       ...base,
-      archivos: [...subidos, ...fotos, ...cad],
+      archivos: [...subidos, ...fotos, ...documentosDelAgente(lista, mapaObras), ...cad],
       personas: gente.filter((p) => p.activo).map(({ id, nombre }) => ({ id, nombre })),
       trabajadores: listaTrabajadores,
       storage: configSupabase(),
-      aviso,
+      aviso: avisos.join(" ") || null,
     };
   } catch (e) {
     console.error("[archivos] no se pudieron leer:", e);
@@ -200,16 +185,33 @@ export async function archivosDePantalla(token: Token): Promise<PantallaArchivos
   }
 }
 
+const vistaDeFoto = (h: Hallazgo, peso: number | null, obras: Map<string, Ref>): ArchivoVista => ({
+  id: `foto:${h.id}`,
+  origen: "foto",
+  nombre: `${h.codigo} · ${h.tipo}`,
+  tipo: "Imagen",
+  peso,
+  carpeta: "Fotos de hallazgos",
+  ruta: ubicarArchivo({ origen: "foto", nombre: "" }),
+  obra: ref(obras, h.obra_id),
+  subido_por: h.reportado_por,
+  creado_en: h.creado_en,
+  trabajador: null,
+  hallazgo: h.codigo,
+  compartido_con: [],
+  puede_editar: false,
+  enlace: null,
+});
+
+/** Propuestas, informes y reportes diarios. No se guardan: se arman al abrirlos (`lib/archivos/documento.ts`). */
+const documentosDelAgente = (hallazgos: Hallazgo[], obras: Map<string, Ref>): ArchivoVista[] =>
+  documentosDe(hallazgos).map(({ obra_id, ...d }) => ({ ...d, carpeta: d.ruta.at(-1)!.nombre, obra: ref(obras, obra_id), compartido_con: [], puede_editar: false }));
+
 /** Fotos de hallazgos de la carpeta de la empresa, con su peso leído de Storage. */
-async function fotosDeHallazgos(
-  hallazgos: { id: string; codigo: string; obra_id: string; foto_url: string; reportado_por: string; creado_en: string }[],
-  token: Token,
-  obras: Map<string, Ref>,
-  personas: Map<string, Ref>,
-): Promise<ArchivoVista[]> {
-  const propias = hallazgos.filter((h) => h.foto_url.startsWith(`${token.empresa_id}/`));
+async function fotosDeHallazgos(hallazgos: Hallazgo[], token: Token, obras: Map<string, Ref>): Promise<ArchivoVista[]> {
+  const propias = hallazgos.flatMap((h) => (h.foto_url?.startsWith(`${token.empresa_id}/`) ? [{ h, foto: h.foto_url }] : []));
   const pesos = new Map<string, number>();
-  const carpetas = [...new Set(propias.map((h) => h.foto_url.slice(0, h.foto_url.lastIndexOf("/"))))];
+  const carpetas = [...new Set(propias.map(({ foto }) => foto.slice(0, foto.lastIndexOf("/"))))];
   if (carpetas.length) {
     const supabase = await crearSupabase();
     await Promise.all(
@@ -223,25 +225,11 @@ async function fotosDeHallazgos(
       }),
     );
   }
-  return propias.map((h) => ({
-    id: `foto:${h.id}`,
-    origen: "foto",
-    nombre: `${h.codigo} · foto.${extension(h.foto_url) || "jpg"}`,
-    tipo: "Imagen",
-    peso: pesos.get(h.foto_url) ?? null,
-    carpeta: "Fotos de hallazgos",
-    obra: ref(obras, h.obra_id),
-    subido_por: ref(personas, h.reportado_por),
-    creado_en: h.creado_en,
-    trabajador: null,
-    compartido_con: [],
-    puede_editar: false,
-    enlace: null,
-  }));
+  return propias.map(({ h, foto }) => vistaDeFoto(h, pesos.get(foto) ?? null, obras));
 }
 
-/** Planos CAD que guarda el servicio de planos. Se ven con la misma regla: quien ve todo, o quien lo subió. */
-async function planosCad(token: Token, obras: Ref[], todo: boolean): Promise<{ cad: ArchivoVista[]; aviso: string | null }> {
+/** Planos CAD que guarda el servicio de planos. Los ve todo el que ve el plano de la obra, igual que en `/plano/cad`. */
+async function planosCad(token: Token, obras: Ref[]): Promise<{ cad: ArchivoVista[]; aviso: string | null }> {
   const base = process.env.PLANO_URL;
   if (!base || obras.length === 0) return { cad: [], aviso: null };
   const jwt = await jwtSesion();
@@ -251,7 +239,7 @@ async function planosCad(token: Token, obras: Ref[], todo: boolean): Promise<{ c
   for (const r of resultados) {
     if (r.status !== "fulfilled") continue;
     for (const d of r.value.lista) {
-      if (d.empresa_id !== token.empresa_id || !(todo || d.subido_por.id === token.sub)) continue;
+      if (d.empresa_id !== token.empresa_id) continue;
       cad.push({
         id: `cad:${d.obra_id}:${d.id}`,
         origen: "cad",
@@ -259,10 +247,12 @@ async function planosCad(token: Token, obras: Ref[], todo: boolean): Promise<{ c
         tipo: "Plano CAD",
         peso: null,
         carpeta: "Planos CAD",
+        ruta: ubicarArchivo({ origen: "cad", nombre: d.nombre }),
         obra: r.value.obra,
         subido_por: d.subido_por,
         creado_en: d.subido_en,
         trabajador: null,
+        hallazgo: null,
         compartido_con: [],
         puede_editar: false,
         enlace: `/plano/cad?obra=${encodeURIComponent(d.obra_id)}&id=${encodeURIComponent(d.id)}`,
@@ -358,7 +348,7 @@ export async function enlaceDescarga(token: Token, id: string): Promise<string> 
 async function enlaceFoto(token: Token, hallazgoId: string): Promise<string> {
   const todo = await veTodoToken(token);
   if (modoEjemplo()) {
-    const h = ejemplos.hallazgos.find((x) => x.id === hallazgoId && x.empresa_id === token.empresa_id);
+    const h = [...memoriaEjemplo().hallazgos.values()].find((x) => x.id === hallazgoId && x.empresa_id === token.empresa_id);
     if (!h?.foto_url || !(todo || h.reportado_por.id === token.sub)) throw NO_ESTA();
     return h.foto_url;
   }

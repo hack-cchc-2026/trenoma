@@ -72,6 +72,8 @@ Siguen `API` de `@trenoma/contracts`, con `Authorization: Bearer <token>`:
 | `GET /api/hallazgos?obra_id=` | Hallazgos en el orden del día. `foto_url` es la ruta en Storage: hay que firmarla |
 | `POST /api/hallazgos/:id/decision` | Aprobar, cambiar, rechazar o cerrar. Solo la jefa de obra |
 | `GET /api/registro?obra_id=` | Quién hizo qué, lo más nuevo primero |
+| `GET /api/archivos?obra_id=` | 3.30 · Archivos de la obra y de la empresa que la persona puede abrir, con su carpeta. Filtros opcionales: `texto`, `carpeta` (trabajadores, documentos, planos, fotos) y `trabajador_id`. Los planos CAD los pide a PLANO (`PLANO_URL`) con la misma sesión; si no responde, lo dice en `aviso` |
+| `GET /api/documentos/:id?obra_id=` | 3.30 · Documento del agente: `hallazgo-<id>` o `dia-2026-12-19`. Se arma con la base, sin llamar al modelo |
 | `GET` y `PUT /api/agente` | Ver, pausar o reanudar el agente. Solo la jefa de obra lo cambia |
 
 Se puede aprobar, cambiar o rechazar solo un hallazgo propuesto, y cerrar solo uno aprobado o modificado. Si no, responde `estado_invalido`. La jefa puede asignar una cuadrilla de otra especialidad; el agente no. El registro queda a nombre de la persona.
@@ -206,6 +208,12 @@ Todas leen, menos `proponer_hallazgo` y `avisar_trabajos`. Las que leen corren e
 | `avisar_trabajos` | "Avísales a todos", "ordena las prioridades", "insístele al del H-014": hace correr al agente de fondo ahora y devuelve lo que hizo. Con un código le insiste a quien lo tiene, como máximo cada 10 minutos |
 
 `avisar_trabajos` no tiene permisos propios: asigna y escribe lo mismo que haría el agente de fondo solo, con los límites de la autonomía y de la base. No aprueba lo rojo, no elige a una persona a pedido, no cambia la prioridad y no manda textos libres.
+
+**Para encontrar archivos (3.30, `src/archivos.ts`):**
+
+| Herramienta | Qué hace |
+|---|---|
+| `buscar_archivos` | "¿Está el contrato de Reyes?", "pásame el informe del H-003", "¿qué planos hay?": nombre, carpeta, fecha y enlace de lo que esa persona puede abrir. No lee el contenido de los archivos ni los sube, mueve, comparte o borra |
 
 **Para responder preguntas de la obra (3.13):**
 

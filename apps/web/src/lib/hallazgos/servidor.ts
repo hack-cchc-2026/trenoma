@@ -83,7 +83,7 @@ async function hallazgosDePantalla(token: Token, obraPedida?: string | string[])
 }
 
 /** El agente guarda la ruta de la foto en Storage. Se firma solo si es de la carpeta de la empresa del token. */
-export async function conFotosFirmadas(hallazgos: Hallazgo[], token: Token): Promise<Hallazgo[]> {
+export async function conFotosFirmadas<T extends Pick<Hallazgo, "foto_url">>(hallazgos: T[], token: Token): Promise<T[]> {
   if (modoEjemplo()) return hallazgos;
   const rutas = hallazgos.flatMap((h) => (h.foto_url?.startsWith(`${token.empresa_id}/`) ? [h.foto_url] : []));
   const enlaces = new Map<string, string>();

@@ -19,10 +19,11 @@ export default async function LayoutObra({ children }: { children: ReactNode }) 
   const conChat = API.chat.roles.includes(token.rol);
   const obra = conChat ? await obraActual().catch(() => null) : null;
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex h-dvh flex-col print:block print:h-auto">
       <Encabezado
         {...await nombresDe(token)}
         rol={token.rol}
+        className="print:hidden"
         acciones={
           <>
           {secciones.some((s) => s.ruta === "/indicadores") && (
@@ -57,8 +58,8 @@ export default async function LayoutObra({ children }: { children: ReactNode }) 
         }
       />
       <Navegacion secciones={secciones.map(({ ruta, etiqueta, escritorio }) => ({ ruta, etiqueta, escritorio }))} />
-      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</main>
-      {conChat && <BurbujaChat nombre={token.nombre.split(" ")[0]!} obraId={obra?.id ?? null} persona={token.sub} />}
+      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto print:block print:overflow-visible">{children}</main>
+      {conChat && <div className="print:hidden"><BurbujaChat nombre={token.nombre.split(" ")[0]!} obraId={obra?.id ?? null} persona={token.sub} /></div>}
     </div>
   );
 }

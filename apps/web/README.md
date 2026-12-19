@@ -90,7 +90,7 @@ La sección tiene un submenú (`components/aprobar/marco.tsx`), con cuánto espe
 | `/aprobar` | Propuestas | Lo que propone el agente. `?ver=<id>` abre una en particular |
 | `/aprobar/cerrar` | Por cerrar | Trabajos que la persona dice que terminó, con su foto: cerrar o devolver |
 | `/aprobar/reportes` | Reportes | Todos los hallazgos de la obra, en cualquier estado, con quién los tiene y en qué van. Solo se mira |
-| `/aprobar/archivos` | Archivos | Los de la obra y los de toda la empresa. Solo se miran: se suben y editan en `/db` |
+| `/aprobar/archivos` | Archivos | Las mismas carpetas de `/db`, con lo de la obra y lo de toda la empresa. Solo se miran: se suben y editan en `/db` |
 
 Propuestas muestra a la persona que el agente eligió al final, según quién está en la obra y su carga (`lib/hallazgos/propuestas.ts`). Aprobar es aprobar ese encargo.
 
@@ -115,6 +115,32 @@ La lista se actualiza sola cada 20 segundos, pero la propuesta que se está mira
 | `src/lib/hallazgos/api.ts` | Manda la decisión al agente |
 | `src/lib/hallazgos/servidor.ts` | De dónde sale la lista según el modo |
 | `test/hallazgos.test.ts` | Pruebas de las reglas, el formulario y la llamada |
+
+## Archivos en carpetas (tareas 3.27 y 3.30)
+
+`/db` ordena los archivos en cuatro carpetas fijas, con un buscador que mira en todas:
+
+| Carpeta | Qué hay |
+|---|---|
+| Trabajadores | Una por persona de la plantilla, aunque esté vacía |
+| Documentos › De la empresa | Lo subido, con las subcarpetas que escribió la gente |
+| Documentos › Del agente | Propuestas por decidir, informes de hallazgos y reportes diarios |
+| Planos | CAD, láminas y PDF, y modelos BIM |
+| Fotos de hallazgos | Las que llegaron con cada reporte |
+
+- **Dónde va cada archivo** lo dice `ubicarArchivo` de contracts, igual en la app y en el agente. No se guarda ni hay migración: manda el trabajador, después la extensión o la carpeta «Planos…», y después la carpeta escrita.
+- **La carpeta abierta va en la dirección** (`?carpeta=trabajadores/<id>`), y `?archivo=<id>` abre la de ese archivo y lo marca.
+- **Los documentos del agente no se guardan.** `/db/documento/<id>?obra=` los pide a `GET /api/documentos/:id`, que los arma con lo que hay en la base, sin llamar al modelo. Se imprimen o guardan en PDF desde el navegador.
+- **Quién ve qué:** lo subido y las fotos, según la base (0009). Los planos CAD y los documentos del agente los ve quien ya ve el plano y los hallazgos de la obra.
+
+| Archivo | Qué hace |
+|---|---|
+| `src/components/archivos/explorador.tsx` | Carpetas y buscador, para `/db` y `/aprobar/archivos` |
+| `src/components/archivos/fila.tsx`, `subir.tsx` | Cada archivo con su edición, y el formulario |
+| `src/lib/archivos/reglas.ts` | Carpetas, búsqueda y reglas, sin React |
+| `src/lib/archivos/documento.ts` | Pide el documento al agente |
+| `src/lib/chat/archivos.ts` | Botones del chat con los archivos que encontró el agente |
+| `test/archivos.test.ts` | Pruebas |
 
 ## Plano 2D (tarea 1.2)
 

@@ -23,7 +23,7 @@ export function Navegacion({ secciones }: { secciones: { ruta: RutaSeccion; etiq
   return (
     <nav
       aria-label="Secciones"
-      className="order-last flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:order-none md:gap-2 md:border-t-0 md:border-b md:px-4 md:pb-0"
+      className="order-last flex print:hidden border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:order-none md:gap-2 md:border-t-0 md:border-b md:px-4 md:pb-0"
     >
       {secciones.map(({ ruta, etiqueta, escritorio }) => {
         const Icono = ICONO[ruta];
