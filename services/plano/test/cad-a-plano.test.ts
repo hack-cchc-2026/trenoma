@@ -255,3 +255,61 @@ describe("escaleras en un CAD", () => {
     expect(detectarEscaleras([peldaños(10, 0.8)])).toHaveLength(0); // muy separados
   });
 });
+
+describe("plantas lado a lado y nombres por muebles", () => {
+  /** Una planta de 8 × 6 con dos piezas y una escalera de 11 peldaños en la de la derecha. */
+  const planta = (d: Dxf, x: number, y: number) => {
+    d.rectangulo("MUROS", x, y, 8, 6);
+    d.linea("MUROS", x + 4, y, x + 4, y + 6);
+    for (let i = 0; i <= 10; i++) d.linea("STAIR", x + 6, y + 1 + i * 0.25, x + 7.2, y + 1 + i * 0.25);
+  };
+
+  it("dos plantas lado a lado quedan como piso 1 y piso 2, alineadas por la escalera", async () => {
+    const d = new Dxf({ insunits: 6 }).capa("MUROS").capa("STAIR");
+    planta(d, 0, 0);
+    planta(d, 12, 0.5); // la segunda, corrida medio metro
+    const leido = await leerArchivoCad(new TextEncoder().encode(d.toString()), datos);
+    const res = planoDesdeCad(leido, { obra_id: "obra-1" });
+    expect(res.pisos).toEqual([1, 2]);
+    expect(res.plano.niveles.map((n) => n.numero)).toEqual([1, 2]);
+    expect(res.plano.ancho).toBeCloseTo(8, 0);
+    expect(res.avisos.some((a) => a.includes("2 plantas lado a lado") && a.includes("por la escalera"))).toBe(true);
+    const escaleras = res.plano.recintos.filter((r) => r.nombre === "Escalera");
+    expect(escaleras.map((r) => r.nivel).sort()).toEqual([1, 2]);
+    const caja = (r: (typeof escaleras)[number]) => [Math.min(...r.poligono.map((p) => p.x)), Math.min(...r.poligono.map((p) => p.y))];
+    const [a, b] = escaleras.map(caja);
+    expect(Math.abs(a![0]! - b![0]!)).toBeLessThan(0.1);
+    expect(Math.abs(a![1]! - b![1]!)).toBeLessThan(0.1);
+    // Los muros de cada piso quedan en su nivel y uno sobre otro.
+    for (const n of [1, 2]) {
+      const xs = res.plano.capas.find((c) => c.id === "arquitectura")!.elementos.filter((e) => e.nivel === n).flatMap((e) => e.puntos.map((p) => p.x));
+      expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(8, 0);
+    }
+    // Sin separar: todo en un piso.
+    const junto = planoDesdeCad(leido, { obra_id: "obra-1", separar_plantas: false });
+    expect(junto.pisos).toEqual([1]);
+    expect(junto.plano.ancho).toBeGreaterThan(19);
+  });
+
+  it("una sola planta no se separa", async () => {
+    const d = new Dxf({ insunits: 6 }).capa("MUROS").capa("STAIR");
+    planta(d, 0, 0);
+    const res = planoDesdeCad(await leerArchivoCad(new TextEncoder().encode(d.toString()), datos), { obra_id: "obra-1" });
+    expect(res.pisos).toEqual([1]);
+    expect(res.avisos.some((a) => a.includes("plantas"))).toBe(false);
+  });
+
+  it("sin textos, los recintos se nombran por sus muebles", async () => {
+    const d = new Dxf({ insunits: 6 }).capa("MUROS").capa("MUEBLES").capa("ARTEFACTOS");
+    d.rectangulo("MUROS", 0, 0, 7, 4);
+    d.linea("MUROS", 4, 0, 4, 4).linea("MUROS", 4, 2, 7, 2);
+    d.rectangulo("MUEBLES", 1, 1, 1.5, 2); // cama
+    // WC: taza (dos círculos) y estanque tocándola.
+    d.circulo("ARTEFACTOS", 5, 0.8, 0.2).circulo("ARTEFACTOS", 5, 0.8, 0.15).rectangulo("ARTEFACTOS", 4.8, 1, 0.4, 0.2);
+    const res = planoDesdeCad(await leerArchivoCad(new TextEncoder().encode(d.toString()), datos), { obra_id: "obra-1" });
+    const nombres = res.plano.recintos.map((r) => r.nombre).sort();
+    expect(nombres.slice(0, 2)).toEqual(["Baño", "Dormitorio"]);
+    expect(nombres[2]).toMatch(/^Recinto \d$/); // la pieza vacía queda sin nombre
+    expect(res.avisos.some((a) => a.includes("2 recintos quedaron con el nombre que sugieren sus muebles"))).toBe(true);
+  });
+});

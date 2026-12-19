@@ -116,7 +116,7 @@ export const METROS_POR_UNIDAD: Record<string, number> = { m: 1, dm: 0.1, cm: 0.
 
 export const EntradaPlanoDesdeCad = z.strictObject({
   obra_id: Id,
-  /** Número del piso que dibuja el CAD (1 = planta baja, negativos = subterráneos). */
+  /** Número del piso que dibuja el CAD (1 = planta baja, negativos = subterráneos). Con varias plantas, el de la primera. */
   nivel: z.int().min(-9).max(99).default(1),
   /** Altura de piso a cielo, en metros. */
   altura: z.number().positive().max(10).default(2.4),
@@ -126,5 +126,10 @@ export const EntradaPlanoDesdeCad = z.strictObject({
   capas: z.record(z.string(), DestinoCapaCad).default({}),
   /** Metros por unidad del archivo original (0.001 = mm). Gana sobre lo que dice el archivo, que a veces viene mal. */
   escala: z.number().positive().max(10).optional(),
+  /**
+   * true: si el dibujo trae varias plantas lado a lado (o una debajo de otra), cada una va a su piso, desde
+   * `nivel` hacia arriba, alineadas por la escalera. false: todo el dibujo va a `nivel`.
+   */
+  separar_plantas: z.boolean().default(true),
 });
 export type EntradaPlanoDesdeCad = z.input<typeof EntradaPlanoDesdeCad>;

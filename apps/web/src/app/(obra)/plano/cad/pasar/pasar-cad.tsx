@@ -28,6 +28,7 @@ export function PasarCad({ dibujo, obraId, puede }: { dibujo: DibujoCad; obraId:
   const [nivel, setNivel] = useState("1");
   const [altura, setAltura] = useState("2,4");
   const [reemplazar, setReemplazar] = useState(false);
+  const [separar, setSeparar] = useState(true);
   const [escala, setEscala] = useState("auto");
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const [pasando, iniciar] = useTransition();
@@ -40,7 +41,7 @@ export function PasarCad({ dibujo, obraId, puede }: { dibujo: DibujoCad; obraId:
         setResultado({ error: "Revisa el piso (1 = planta baja, -1 = subterráneo) y la altura en metros." });
         return;
       }
-      setResultado(await pasarPlanoCad(obraId, dibujo.id, { nivel: n, altura: h, reemplazar, capas, ...(escala !== "auto" ? { escala: Number(escala) } : {}) }));
+      setResultado(await pasarPlanoCad(obraId, dibujo.id, { nivel: n, altura: h, reemplazar, separar_plantas: separar, capas, ...(escala !== "auto" ? { escala: Number(escala) } : {}) }));
     });
 
   const conteo = (nombre: string) => dibujo.capas.find((c) => c.nombre === nombre)?.trazos.length ?? 0;
@@ -87,7 +88,7 @@ export function PasarCad({ dibujo, obraId, puede }: { dibujo: DibujoCad; obraId:
         </Card>
         <Card className="flex flex-col gap-3 p-3">
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Piso" ayuda="1 = planta baja">
+            <Field label="Piso" ayuda={separar ? "1 = planta baja; con varias plantas, el de la primera" : "1 = planta baja"}>
               {(p) => <Input {...p} inputMode="numeric" value={nivel} onChange={(e) => setNivel(e.target.value)} className="dato" />}
             </Field>
             <Field label="Altura (m)" ayuda="Piso a cielo">
@@ -105,6 +106,10 @@ export function PasarCad({ dibujo, obraId, puede }: { dibujo: DibujoCad; obraId:
             <span className="font-normal text-muted-foreground">Algunos archivos dicen mm y están dibujados en metros: si el plano queda chico o gigante, elige la unidad aquí.</span>
           </label>
           <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" className="size-5" checked={separar} onChange={(e) => setSeparar(e.target.checked)} />
+            Si el dibujo trae varias plantas lado a lado, pasar cada una a su piso (la de la izquierda abajo)
+          </label>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
             <input type="checkbox" className="size-5" checked={reemplazar} onChange={(e) => setReemplazar(e.target.checked)} />
             Borrar los otros pisos del plano (si no, este piso se agrega o reemplaza al mismo número)
           </label>
@@ -117,7 +122,8 @@ export function PasarCad({ dibujo, obraId, puede }: { dibujo: DibujoCad; obraId:
             {resultado && "ok" in resultado && (
               <div className="flex flex-col gap-2 text-sm">
                 <p className="font-semibold">
-                  Listo: {resultado.recintos} recintos y {resultado.elementos} muros e instalaciones en el piso {nivel}.
+                  Listo: {resultado.recintos} recintos y {resultado.elementos} muros e instalaciones{" "}
+                  {resultado.pisos.length > 1 ? `en los pisos ${resultado.pisos.join(", ").replace(/, (\d+)$/, " y $1")}` : `en el piso ${resultado.pisos[0] ?? nivel}`}.
                 </p>
                 {resultado.avisos.map((a) => (
                   <p key={a}>{a}</p>

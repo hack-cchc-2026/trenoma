@@ -30,6 +30,8 @@ import {
 import { nombreNivel } from "../generador.ts";
 import { areaDe } from "../ifc.ts";
 import { detectarEscaleras } from "./escaleras.ts";
+import { CAPA_ELECTRODOMESTICOS, CAPA_MUEBLES, nombresPorMuebles } from "./muebles.ts";
+import { centro, dentroDe as dentroPlanta, detectarPlantas } from "./plantas.ts";
 import { deducirRecintosCad } from "./recintos-cad.ts";
 import { redondear } from "../util.ts";
 
@@ -149,22 +151,108 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
   const entrada: Entrada = EntradaPlanoDesdeCad.parse(entradaCruda);
   const avisos: string[] = [];
   const k = escalaDe(dibujo, entrada.escala, avisos);
-  const nivel = entrada.nivel;
   const altura = entrada.altura;
   const propuestos = destinosCapasCad(dibujo.capas.map((c) => c.nombre));
   const destinoDe = (nombre: string): DestinoCapaCad => entrada.capas[nombre] ?? propuestos[nombre] ?? "omitir";
 
-  const textos = dibujo.capas.flatMap((c) => c.textos.map((t) => ({ ...t, p: { x: t.x * k, y: t.y * k } })));
+  // Todo en metros, capa por capa.
+  const capasM: CapaMetros[] = dibujo.capas.map((c) => ({
+    nombre: c.nombre,
+    destino: destinoDe(c.nombre),
+    trazos: c.trazos.map((t) => aPuntos(t, k)).filter((ps) => ps.length >= 2),
+    textos: c.textos.map((t) => ({ ...t, p: { x: t.x * k, y: t.y * k } })),
+  }));
+
+  // Plantas lado a lado: cada una va a su piso, alineada sobre la primera.
+  const muros = capasM.filter((c) => c.destino === "arquitectura" || c.destino === "estructura").map((c) => c.trazos);
+  let plantas = entrada.separar_plantas ? detectarPlantas(muros) : [];
+  if (plantas.length > 1 && entrada.nivel + plantas.length - 1 > 99) plantas = [];
+  if (plantas.length < 2) plantas = [{ eje: "x", desde: -Infinity, hasta: Infinity, dx: 0, dy: 0, alineada: "primera" }];
+  let porPlanta: CapaMetros[][] = plantas.map((pl) =>
+    capasM.map((c) => ({
+      ...c,
+      trazos: c.trazos.filter((t) => dentroPlanta(centro(t), pl.eje, pl.desde, pl.hasta)).map((t) => t.map((p) => ({ x: p.x + pl.dx, y: p.y + pl.dy }))),
+      textos: c.textos.filter((t) => dentroPlanta(t.p, pl.eje, pl.desde, pl.hasta)).map((t) => ({ ...t, p: { x: t.p.x + pl.dx, y: t.p.y + pl.dy } })),
+    })),
+  );
+  let ancho = Math.max(dibujo.ancho * k, 1);
+  let largo = Math.max(dibujo.largo * k, 1);
+  if (plantas.length > 1) {
+    // Las plantas quedan una sobre otra: el plano parte en la esquina de lo que ocupan juntas.
+    const puntos = porPlanta.flatMap((cs) => cs.flatMap((c) => c.trazos.flat()));
+    const mx = Math.min(...puntos.map((p) => p.x));
+    const my = Math.min(...puntos.map((p) => p.y));
+    const mover = (p: Punto) => ({ x: r3(p.x - mx), y: r3(p.y - my) });
+    porPlanta = porPlanta.map((cs) => cs.map((c) => ({ ...c, trazos: c.trazos.map((t) => t.map(mover)), textos: c.textos.map((t) => ({ ...t, p: mover(t.p) })) })));
+    ancho = Math.max(Math.max(...puntos.map((p) => p.x)) - mx, 1);
+    largo = Math.max(Math.max(...puntos.map((p) => p.y)) - my, 1);
+    const pisos = plantas.map((_, i) => entrada.nivel + i);
+    const lados = plantas[0]!.eje === "x" ? ["izquierda", "derecha"] : ["arriba", "abajo"];
+    const como = plantas.every((p) => p.alineada !== "esquina") ? "por la escalera" : plantas.some((p) => p.alineada === "escalera") ? "por la escalera o por la esquina de los muros" : "por la esquina de los muros";
+    avisos.push(
+      `El dibujo trae ${plantas.length} plantas ${plantas[0]!.eje === "x" ? "lado a lado" : "una debajo de otra"}: quedaron como ${pisos.map((n) => nombreNivel(n).toLowerCase()).join(", ").replace(/, ([^,]*)$/, " y $1")} (de ${lados[0]} a ${lados[1]}), alineadas ${como}. Si el orden no es ese, cambia los pisos en «Editar plano» o pasa el CAD sin separar plantas.`,
+    );
+  }
+
   const elementos = new Map<CapaPlanoId, ElementoPlano[]>(ORDEN.map((c) => [c, []]));
+  const conteo = new Map<string, number>();
+  const niveles: Nivel[] = [];
+  const recintos: Recinto[] = [];
+  const previo = !entrada.reemplazar && opciones.existente ? opciones.existente : null;
+  porPlanta.forEach((capas, i) => {
+    const nivel = entrada.nivel + i;
+    const piso = pisoDesdeCapas(capas, nivel, altura, { ancho, largo }, plantas.length > 1 ? `${nombreNivel(nivel)} · ` : "", avisos);
+    for (const [id, lista] of piso.elementos) elementos.get(id)!.push(...lista);
+    for (const [nombre, n] of piso.conteo) conteo.set(nombre, (conteo.get(nombre) ?? 0) + n);
+    recintos.push(...piso.recintos);
+    const cotaPrevia = previo?.niveles.find((n) => n.numero === nivel)?.cota;
+    niveles.push({ numero: nivel, nombre: nombreNivel(nivel), cota: r3(cotaPrevia ?? (nivel > 0 ? (nivel - 1) * altura : nivel * altura)), altura });
+  });
+  const resumenCapas: ResultadoPlanoCad["capas"] = capasM.map((c) => ({ nombre: c.nombre, destino: c.destino, elementos: conteo.get(c.nombre) ?? 0 }));
+
+  // Unir con el plano que ya hay: estos pisos reemplazan a los que tengan el mismo número.
+  const nuevos = new Set(niveles.map((n) => n.numero));
+  const otrosNiveles = previo ? previo.niveles.filter((n) => !nuevos.has(n.numero)) : [];
+  const capasPlano: CapaPlano[] = ORDEN.map((id) => ({
+    id,
+    elementos: [...(previo?.capas.find((c) => c.id === id)?.elementos.filter((e) => !nuevos.has(e.nivel)) ?? []), ...elementos.get(id)!],
+  })).filter((c) => c.elementos.length > 0);
+
+  const plano = Plano.parse({
+    id: randomUUID(),
+    empresa_id: dibujo.empresa_id,
+    obra_id: dibujo.obra_id,
+    ancho: r3(Math.max(ancho, previo?.ancho ?? 0)),
+    largo: r3(Math.max(largo, previo?.largo ?? 0)),
+    niveles: [...otrosNiveles, ...niveles].sort((a, b) => a.numero - b.numero),
+    recintos: [...(previo?.recintos.filter((r) => !nuevos.has(r.nivel)) ?? []), ...recintos],
+    capas: capasPlano,
+    validado: false,
+    creado_en: (opciones.ahora ?? new Date()).toISOString(),
+  });
+  return { plano, capas: resumenCapas, avisos, pisos: niveles.map((n) => n.numero) };
+}
+
+interface CapaMetros {
+  nombre: string;
+  destino: DestinoCapaCad;
+  trazos: Punto[][];
+  textos: (TextoCad & { p: Punto })[];
+}
+
+/** Un piso: muros, instalaciones y recintos de las capas de una planta (ya en metros y en su lugar). */
+function pisoDesdeCapas(capas: CapaMetros[], nivel: number, altura: number, tamaño: { ancho: number; largo: number }, prefijoAviso: string, avisos: string[]) {
+  const textos = capas.flatMap((c) => c.textos);
+  const elementos = new Map<CapaPlanoId, ElementoPlano[]>(ORDEN.map((c) => [c, []]));
+  const conteo = new Map<string, number>();
   /** Trazos que separan piezas: muros, pilares, puertas y ventanas. Escaleras y achurados no. */
   const trazosDeduccion: Punto[][] = [];
   const cerradosRecinto: Punto[][] = [];
   /** Trazos de arquitectura y estructura, por capa: ahí se buscan las escaleras. */
   const trazosPorCapa: Punto[][][] = [];
-  const resumenCapas: ResultadoPlanoCad["capas"] = [];
 
-  for (const capa of dibujo.capas) {
-    const destino = destinoDe(capa.nombre);
+  for (const capa of capas) {
+    const destino = capa.destino;
     let cuenta = 0;
     const agregar = (id: CapaPlanoId, e: ElementoPlano) => {
       const lista = elementos.get(id)!;
@@ -176,9 +264,7 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
     const separa = !/escal|stair|achur|hatch|piso|pavim|floor/i.test(capa.nombre);
     const deCapa: Punto[][] = [];
     if (destino === "arquitectura" || destino === "estructura") trazosPorCapa.push(deCapa);
-    for (const trazo of capa.trazos) {
-      const ps = aPuntos(trazo, k);
-      if (ps.length < 2) continue;
+    for (const ps of capa.trazos) {
       if (destino === "omitir") continue;
       if (destino === "recintos") {
         if (cerrado(ps)) cerradosRecinto.push(ps.slice(0, -1));
@@ -208,10 +294,10 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
       agregar(destino, { id: randomUUID(), nivel, base: BASE_INSTALACION[destino], forma: "linea", puntos: ps });
     }
     if (destino === "recintos") cuenta = capa.trazos.length;
-    resumenCapas.push({ nombre: capa.nombre, destino, elementos: cuenta });
+    conteo.set(capa.nombre, cuenta);
   }
   for (const [id, lista] of elementos) {
-    if (lista.length >= MAX_ELEMENTOS_CAPA) avisos.push(`La capa ${id} tiene muchos trazos: se dejaron los primeros ${MAX_ELEMENTOS_CAPA}.`);
+    if (lista.length >= MAX_ELEMENTOS_CAPA) avisos.push(`${prefijoAviso}La capa ${id} tiene muchos trazos: se dejaron los primeros ${MAX_ELEMENTOS_CAPA}.`);
   }
 
   // Recintos: los dibujados; si no hay, deducidos de los muros.
@@ -223,15 +309,30 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
     for (const r of deducidos) if (r.fija !== undefined) escaleras.add(r.poligono);
     if (poligonos.length) {
       const conEscaleras = escaleras.size ? ` (${escaleras.size === 1 ? "1 es escalera" : `${escaleras.size} son escaleras`})` : "";
-      avisos.push(`No había una capa de recintos: se dedujeron ${poligonos.length}${conEscaleras} desde los muros, puertas y ventanas. Revísalos y corrígelos en «Editar plano».`);
+      avisos.push(`${prefijoAviso}No había una capa de recintos: se dedujeron ${poligonos.length}${conEscaleras} desde los muros, puertas y ventanas. Revísalos y corrígelos en «Editar plano».`);
     }
   }
-  const ancho = Math.max(dibujo.ancho * k, 1);
-  const largo = Math.max(dibujo.largo * k, 1);
   if (!poligonos.length) {
-    poligonos = [[{ x: 0, y: 0 }, { x: r3(ancho), y: 0 }, { x: r3(ancho), y: r3(largo) }, { x: 0, y: r3(largo) }]];
-    avisos.push("No se encontraron recintos cerrados: quedó uno solo con toda la planta. Dibuja las piezas en «Editar plano».");
+    const ps = capas.filter((c) => c.destino !== "omitir").flatMap((c) => c.trazos.flat());
+    const [x0, y0, x1, y1] = ps.length
+      ? [Math.min(...ps.map((p) => p.x)), Math.min(...ps.map((p) => p.y)), Math.max(...ps.map((p) => p.x)), Math.max(...ps.map((p) => p.y))]
+      : [0, 0, tamaño.ancho, tamaño.largo];
+    const [ax, ay, bx, by] = x1 - x0 >= 0.5 && y1 - y0 >= 0.5 ? [x0, y0, x1, y1] : [0, 0, tamaño.ancho, tamaño.largo];
+    poligonos = [[{ x: r3(ax), y: r3(ay) }, { x: r3(bx), y: r3(ay) }, { x: r3(bx), y: r3(by) }, { x: r3(ax), y: r3(by) }]];
+    avisos.push(`${prefijoAviso}No se encontraron recintos cerrados: quedó uno solo con toda la planta. Dibuja las piezas en «Editar plano».`);
   }
+  // Nombre propuesto por los muebles, para los recintos sin texto adentro.
+  const instalacion = (d: DestinoCapaCad) => d === "electrica" || d === "sanitaria" || d === "clima";
+  const porMuebles = nombresPorMuebles(poligonos, {
+    muebles: capas.filter((c) => CAPA_MUEBLES.test(c.nombre) && !instalacion(c.destino)).flatMap((c) => c.trazos),
+    electrodomesticos: capas.filter((c) => CAPA_ELECTRODOMESTICOS.test(c.nombre) && !instalacion(c.destino)).flatMap((c) => c.trazos),
+    achurados: capas
+      .filter((c) => /escal|stair|achur|hatch|piso|pavim|floor/i.test(c.nombre) && !instalacion(c.destino))
+      .flatMap((c) => c.trazos.filter((t) => cerrado(t) && areaDe(t.slice(0, -1)) >= 1).map((t) => t.slice(0, -1))),
+  });
+  const mueble = new Map(poligonos.map((p, i) => [p, porMuebles[i]]));
+  let nombrados = 0;
+  const propuestos = new Set<string>();
   const usados = new Set<string>();
   const prefijo = nivel < 0 ? `S${-nivel}` : `${nivel}`;
   const recintos: Recinto[] = poligonos
@@ -241,30 +342,24 @@ export function planoDesdeCad(dibujo: DibujoCad, entradaCruda: unknown, opciones
       let c = codigo && !usados.has(codigo) ? codigo : `R-${prefijo}${String(i + 1).padStart(2, "0")}`;
       while (usados.has(c)) c += "b";
       usados.add(c);
-      return { id: randomUUID(), codigo: c, nombre: nombre ?? (escaleras.has(pol) ? "Escalera" : `Recinto ${i + 1}`), nivel, m2: Math.max(r3(areaDe(pol)), 0.01), poligono: pol };
+      const propuesto = !nombre && !escaleras.has(pol) ? mueble.get(pol) : null;
+      const id = randomUUID();
+      if (propuesto) {
+        nombrados++;
+        propuestos.add(id);
+      }
+      return { id, codigo: c, nombre: nombre ?? (escaleras.has(pol) ? "Escalera" : (propuesto ?? `Recinto ${i + 1}`)), nivel, m2: Math.max(r3(areaDe(pol)), 0.01), poligono: pol };
     });
-
-  // Unir con el plano que ya hay: este piso reemplaza al que tenga el mismo número.
-  const previo = !entrada.reemplazar && opciones.existente ? opciones.existente : null;
-  const otrosNiveles = previo ? previo.niveles.filter((n) => n.numero !== nivel) : [];
-  const cotaPrevia = previo?.niveles.find((n) => n.numero === nivel)?.cota;
-  const nuevoNivel: Nivel = { numero: nivel, nombre: nombreNivel(nivel), cota: r3(cotaPrevia ?? (nivel > 0 ? (nivel - 1) * altura : nivel * altura)), altura };
-  const capas: CapaPlano[] = ORDEN.map((id) => ({
-    id,
-    elementos: [...(previo?.capas.find((c) => c.id === id)?.elementos.filter((e) => e.nivel !== nivel) ?? []), ...elementos.get(id)!],
-  })).filter((c) => c.elementos.length > 0);
-
-  const plano = Plano.parse({
-    id: randomUUID(),
-    empresa_id: dibujo.empresa_id,
-    obra_id: dibujo.obra_id,
-    ancho: r3(Math.max(ancho, previo?.ancho ?? 0)),
-    largo: r3(Math.max(largo, previo?.largo ?? 0)),
-    niveles: [...otrosNiveles, nuevoNivel].sort((a, b) => a.numero - b.numero),
-    recintos: [...(previo?.recintos.filter((r) => r.nivel !== nivel) ?? []), ...recintos],
-    capas,
-    validado: false,
-    creado_en: (opciones.ahora ?? new Date()).toISOString(),
-  });
-  return { plano, capas: resumenCapas, avisos };
+  // Numerar los nombres propuestos que se repiten en el piso, en el orden en que se muestran: Dormitorio 1, Dormitorio 2…
+  const total = new Map<string, number>();
+  for (const r of recintos) if (propuestos.has(r.id)) total.set(r.nombre, (total.get(r.nombre) ?? 0) + 1);
+  const vistos = new Map<string, number>();
+  for (const r of recintos) {
+    if (!propuestos.has(r.id) || total.get(r.nombre)! < 2) continue;
+    const n = (vistos.get(r.nombre) ?? 0) + 1;
+    vistos.set(r.nombre, n);
+    r.nombre = `${r.nombre} ${n}`;
+  }
+  if (nombrados) avisos.push(`${prefijoAviso}${nombrados === 1 ? "1 recinto quedó" : `${nombrados} recintos quedaron`} con el nombre que sugieren sus muebles (baño, dormitorio, cocina…). Revísalos en «Editar plano».`);
+  return { elementos, conteo, recintos };
 }
