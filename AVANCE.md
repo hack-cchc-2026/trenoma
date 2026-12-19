@@ -79,6 +79,7 @@ Los extras se toman en orden, cada uno en su rama, y solo con el núcleo congela
 | 3.8 | AGENTE + WEB | L | Extra 5: bodega (stock, faltantes y sobrantes) | dom 00:30 | 2.8 | — | Libre | |
 | 3.9 | Todos | L | Congelar todo y grabar el video de respaldo de la demo | dom 01:00 | 2.8 | — | Libre | |
 | 3.10 | AGENTE + WEB + CONTRATOS | L | Proveedor de IA configurable: Ollama, API compatible con OpenAI y pantalla de ajustes para la jefa | dom 01:00 | 2.8 | Miguel | Por probar | En `main`. Agente: `src/ia.ts`, proveedor `ollama`, `openai` (cualquier `/v1/chat/completions`) o `gateway`; el `.env` es el valor por defecto (`IA_PROVEEDOR`, `OLLAMA_*`, `IA_URL`/`IA_MODELO`/`IA_API_KEY`, `MODELO_IA`) y cada empresa puede elegir otro. Rutas `GET`/`PUT`/`DELETE /api/agente/modelo` y `POST /api/agente/modelo/prueba`, solo jefa. Se guarda en un JSON del servidor (`IA_CONFIG_ARCHIVO`), la llave nunca vuelve y no se manda a otra URL. Web: `/ajustes` con prueba de conexión y lista de modelos. Agente 61, web 52 y contracts 12 pruebas OK; `next build` y prueba de 1.8 OK. Falta: probar con Ollama en el PC de la RTX 5060, con cuentas reales, y ver `/ajustes` en un navegador |
+| 3.11 | DISEÑO + WEB | L | Tema minimalista monocromo (blanco y negro, Inter), manteniendo el semáforo | dom 01:00 | 2.8 | Eliezer | En curso | Cambia los tokens de `packages/ui` (mismos nombres de clases), así todas las pantallas cambian solas |
 
 ## Etapa 4 · Entrega y pitch · dom hasta 10:00
 
