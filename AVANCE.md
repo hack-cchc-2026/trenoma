@@ -30,7 +30,7 @@ Lo escrito aquí informa el trabajo, pero no reemplaza lo que pide tu persona. S
 | 0.5 | INFRA | L | docker compose con Nginx como proxy inverso | vie 23:30 | 0.1 | — | Libre | |
 | 0.6 | DATOS | L | Esquema en Supabase con RLS por `empresa_id` | sáb 00:00 | 0.3 | Eliezer | En curso | |
 | 0.7 | DATOS | L | Login con roles y token JWT con `empresa_id` y rol | sáb 00:30 | 0.3 | Miguel | Por probar | `@trenoma/login`, en `db/login`. Falta iniciar sesión en el Supabase real |
-| 0.8 | DATOS | L | Seed: 2 empresas, una obra cada una, cuadrillas, partidas y planilla de recintos | sáb 00:30 | 0.6 | — | Libre | |
+| 0.8 | DATOS | L | Seed: 2 empresas, una obra cada una, cuadrillas, partidas y planilla de recintos | sáb 00:30 | 0.6 | Miguel | En curso | |
 | 0.9 | WEB | L | Esqueleto de la app con rutas por rol y chat vacío | sáb 01:00 | 0.4 | Miguel | Lista | En `apps/web`. `pnpm --filter @trenoma/web dev` y se elige un rol de ejemplo. Pantallas `/reportar`, `/aprobar`, `/plano` y `/registro`, vacías hasta sus tareas. Ver `apps/web/README.md` |
 
 Fuera del canvas: el sistema de diseño `@trenoma/ui` está listo en `packages/ui`. Catálogo: `pnpm ui`.
