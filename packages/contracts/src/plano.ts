@@ -9,7 +9,7 @@ export const Punto = z.object({ x: z.number(), y: z.number() });
 export type Punto = z.infer<typeof Punto>;
 
 /** Capas que se prenden y apagan en el visor. Los recintos van aparte, en `Plano.recintos`. */
-export const CapaPlanoId = z.enum(["arquitectura", "estructura", "electrica", "sanitaria", "clima"]);
+export const CapaPlanoId = z.enum(["arquitectura", "estructura", "electrica", "sanitaria", "clima", "gas"]);
 export type CapaPlanoId = z.infer<typeof CapaPlanoId>;
 
 const baseElemento = {

@@ -45,8 +45,8 @@ import { PlanoSvg } from "./plano-svg.tsx";
 
 export type CapasVisor = Record<CapaPlanoId | "hallazgos", boolean>;
 
-const CAPAS: CapaVisible[] = ["arquitectura", "estructura", "electrica", "sanitaria", "clima", "hallazgos"];
-const TODAS: CapasVisor = { arquitectura: true, estructura: true, electrica: true, sanitaria: true, clima: true, hallazgos: true };
+const CAPAS: CapaVisible[] = ["arquitectura", "estructura", "electrica", "sanitaria", "gas", "clima", "hallazgos"];
+const TODAS: CapasVisor = { arquitectura: true, estructura: true, electrica: true, sanitaria: true, clima: true, gas: true, hallazgos: true };
 
 /** Lo que el visor comparte con la vista 3D, para que las dos muestren lo mismo. */
 export interface EstadoVisor {
@@ -372,7 +372,7 @@ export function VisorPlano({
         <InstalacionesRecinto
           recinto={recinto}
           instalaciones={porRecinto.get(recinto.id) ?? []}
-          visibles={{ electrica: capas.electrica, sanitaria: capas.sanitaria, clima: capas.clima }}
+          visibles={{ electrica: capas.electrica, sanitaria: capas.sanitaria, clima: capas.clima, gas: capas.gas }}
           onCerrar={() => setRecintoElegido(null)}
           className="absolute right-3 bottom-3 left-3 max-h-[45%] overflow-y-auto sm:left-auto sm:max-h-[calc(100%-1.5rem)] sm:w-80"
         />

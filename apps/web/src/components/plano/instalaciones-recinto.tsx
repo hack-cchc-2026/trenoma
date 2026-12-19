@@ -11,6 +11,7 @@ const MUESTRA: Record<EspecialidadInstalacion, string> = {
   electrica: "bg-capa-electrica",
   sanitaria: "bg-capa-sanitaria",
   clima: "bg-capa-clima",
+  gas: "bg-capa-gas",
 };
 
 export interface InstalacionesRecintoProps {
@@ -24,7 +25,7 @@ export interface InstalacionesRecintoProps {
 }
 
 /**
- * 3.25 · Ficha de un recinto con sus instalaciones eléctricas, sanitarias y de clima: los equipos que tiene
+ * 3.25 · Ficha de un recinto con sus instalaciones eléctricas, sanitarias, de clima y de gas: los equipos que tiene
  * (luminarias, enchufes, WC…) y los metros de cada red que lo recorre (agua fría, alcantarillado…).
  */
 export function InstalacionesRecinto({ recinto, instalaciones, visibles, onCerrar, className }: InstalacionesRecintoProps) {

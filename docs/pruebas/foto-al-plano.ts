@@ -377,7 +377,7 @@ async function main() {
     revisar(marcador.recinto.codigo === RECINTO_ESPERADO && dentro(marcador.punto, marcador.recinto.poligono), `su marcador cae dentro de ${marcador.recinto.nombre} (${marcador.recinto.id})`);
     const semaforo = semaforoPorRecinto(marcadores);
     revisar(semaforo.get(marcador.recinto.id) === propuesto.prioridad, `el recinto se pinta con su semáforo (${propuesto.prioridad})`);
-    const capas = { arquitectura: true, estructura: true, electrica: true, sanitaria: true, clima: true, hallazgos: true };
+    const capas = { arquitectura: true, estructura: true, electrica: true, sanitaria: true, clima: true, gas: true, hallazgos: true };
     const escena = escenaDelNivel(elPlano, nivel, capas, marcadores, semaforo);
     revisar(
       escena.marcadores.some((m) => m.hallazgo.id === propuesto.id) && escena.zonas.find((z) => z.recinto.id === marcador.recinto.id)?.prioridad === propuesto.prioridad,

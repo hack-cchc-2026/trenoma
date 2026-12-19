@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { instalacionesPorRecinto, Plano, recintosDeElemento, tipoInstalacion, ubicarInstalaciones, type ElementoPlano, type Recinto } from "./index.ts";
+import { destinoCapaCadConocido, instalacionesPorRecinto, Plano, recintosDeElemento, tipoInstalacion, ubicarInstalaciones, type ElementoPlano, type Recinto } from "./index.ts";
 
 test("tipo por nombre de capa, bloque o elemento IFC", () => {
-  const t = (n: string | string[], f: "linea" | "equipo", e?: "electrica" | "sanitaria" | "clima") => tipoInstalacion(n, f, e)?.tipo ?? null;
+  const t = (n: string | string[], f: "linea" | "equipo", e?: "electrica" | "sanitaria" | "clima" | "gas") => tipoInstalacion(n, f, e)?.tipo ?? null;
   assert.equal(t("E-ILUMINACIÓN", "equipo"), "Luminaria");
   assert.equal(t("E-ILUMINACIÓN", "linea"), "Circuito de alumbrado");
   assert.equal(t("ENCHUFES", "equipo"), "Enchufe");
@@ -23,6 +23,22 @@ test("tipo por nombre de capa, bloque o elemento IFC", () => {
   assert.equal(t("CAJA", "equipo"), null);
   assert.equal(t("CAJA", "equipo", "electrica"), "Caja de derivación");
   assert.equal(t("MUROS", "linea"), null);
+  // Gas: su propia especialidad.
+  assert.deepEqual(tipoInstalacion("RED GAS", "linea"), { especialidad: "gas", tipo: "Red de gas" });
+  assert.equal(t("GN Ø20", "linea", "gas"), "Gas natural");
+  assert.equal(t("GLP", "linea"), "Gas licuado");
+  assert.equal(t("MEDIDOR GAS", "equipo"), "Medidor de gas");
+  assert.equal(t("COCINA 4 PLATOS", "equipo", "gas"), "Cocina a gas");
+  // Una cocina sin especialidad no es de gas (puede ser un mueble o eléctrica).
+  assert.equal(t("COCINA 4 PLATOS", "equipo"), null);
+  assert.equal(t("LLAVE", "equipo", "gas"), "Llave de gas");
+});
+
+test("capas de gas en un CAD", () => {
+  for (const n of ["GAS", "IG-RED", "RED GN", "Gas licuado", "I-GAS"]) assert.equal(destinoCapaCadConocido(n), "gas", n);
+  // Lo que dice agua sigue en sanitaria.
+  assert.equal(destinoCapaCadConocido("AGUA Y GAS"), "sanitaria");
+  assert.equal(destinoCapaCadConocido("GASTOS"), null);
 });
 
 const rec = (id: string, x: number, y: number, w: number, h: number, nivel = 1): Recinto => ({

@@ -28,9 +28,10 @@ const NOMBRE_CAPA: Record<CapaPlanoId, string> = {
   electrica: "Eléctrica",
   sanitaria: "Sanitaria",
   clima: "Clima",
+  gas: "Gas",
 };
-const ANCHO_LINEA: Record<CapaPlanoId, number> = { arquitectura: 0.05, estructura: 0.05, sanitaria: 0.07, electrica: 0.05, clima: 0.09 };
-const GUIONES: Partial<Record<CapaPlanoId, string>> = { sanitaria: "0.25 0.15", electrica: "0.08 0.15" };
+const ANCHO_LINEA: Record<CapaPlanoId, number> = { arquitectura: 0.05, estructura: 0.05, sanitaria: 0.07, electrica: 0.05, clima: 0.09, gas: 0.06 };
+const GUIONES: Partial<Record<CapaPlanoId, string>> = { sanitaria: "0.25 0.15", electrica: "0.08 0.15", gas: "0.3 0.08 0.06 0.08" };
 
 interface Vista {
   x: number;

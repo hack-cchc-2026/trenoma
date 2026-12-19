@@ -33,9 +33,10 @@ const ESTILO_LINEA: Record<CapaPlanoId, { ancho: number; guiones?: string }> = {
   sanitaria: { ancho: 2.5, guiones: "6 4" },
   electrica: { ancho: 2, guiones: "2 4" },
   clima: { ancho: 2.5 },
+  gas: { ancho: 2.5, guiones: "10 3 2 3" },
 };
 /** Muros llenos; instalaciones (shafts, ductos) con relleno suave y borde. */
-const RELLENO: Record<CapaPlanoId, number> = { arquitectura: 0.9, estructura: 1, sanitaria: 0.22, electrica: 0.22, clima: 0.22 };
+const RELLENO: Record<CapaPlanoId, number> = { arquitectura: 0.9, estructura: 1, sanitaria: 0.22, electrica: 0.22, clima: 0.22, gas: 0.22 };
 
 export interface PlanoSvgProps {
   plano: Plano;

@@ -44,7 +44,7 @@ export const ESPESOR_TRAZO = 0.06;
 export const MAX_ELEMENTOS_CAPA = 6000;
 
 const r3 = (n: number) => redondear(n, 3);
-const ORDEN: CapaPlanoId[] = ["arquitectura", "estructura", "electrica", "sanitaria", "clima"];
+const ORDEN: CapaPlanoId[] = ["arquitectura", "estructura", "electrica", "sanitaria", "clima", "gas"];
 
 type Entrada = ReturnType<typeof EntradaPlanoDesdeCad.parse>;
 
@@ -312,7 +312,7 @@ interface CapaMetros {
 /** Un piso: muros, instalaciones y recintos de las capas de una planta (ya en metros y en su lugar). */
 function pisoDesdeCapas(capas: CapaMetros[], nivel: number, altura: number, tamaño: { ancho: number; largo: number }, prefijoAviso: string, avisos: string[]) {
   // Para nombrar recintos no sirven los textos de instalaciones (circuitos, diámetros) ni las cotas.
-  const textos = capas.filter((c) => !["electrica", "sanitaria", "clima"].includes(c.destino) && !/cota|dim/i.test(c.nombre) && !CAPA_INSTALACION.test(c.nombre)).flatMap((c) => c.textos);
+  const textos = capas.filter((c) => !["electrica", "sanitaria", "clima", "gas"].includes(c.destino) && !/cota|dim/i.test(c.nombre) && !CAPA_INSTALACION.test(c.nombre)).flatMap((c) => c.textos);
   const unicos = codigosUnicos(textos);
   const elementos = new Map<CapaPlanoId, ElementoPlano[]>(ORDEN.map((c) => [c, []]));
   const conteo = new Map<string, number>();
@@ -417,7 +417,7 @@ function pisoDesdeCapas(capas: CapaMetros[], nivel: number, altura: number, tama
     avisos.push(`${prefijoAviso}No se encontraron recintos cerrados: quedó uno solo con toda la planta. Dibuja las piezas en «Editar plano».`);
   }
   // Nombre propuesto por los muebles, para los recintos sin texto adentro.
-  const instalacion = (d: DestinoCapaCad) => d === "electrica" || d === "sanitaria" || d === "clima";
+  const instalacion = (d: DestinoCapaCad) => d === "electrica" || d === "sanitaria" || d === "clima" || d === "gas";
   const porMuebles = nombresPorMuebles(poligonos, {
     muebles: capas.filter((c) => CAPA_MUEBLES.test(c.nombre) && !instalacion(c.destino)).flatMap((c) => c.trazos),
     electrodomesticos: capas.filter((c) => CAPA_ELECTRODOMESTICOS.test(c.nombre) && !instalacion(c.destino)).flatMap((c) => c.trazos),

@@ -81,7 +81,7 @@ test("plano: polígonos con altura y líneas", () => {
     ],
   };
   assert.ok(ok(Plano, plano));
-  assert.ok(!ok(Plano, { ...plano, capas: [{ id: "gas", elementos: [] }] }));
+  assert.ok(!ok(Plano, { ...plano, capas: [{ id: "agua", elementos: [] }] }));
 });
 
 test("token: exige empresa y un rol conocido", () => {

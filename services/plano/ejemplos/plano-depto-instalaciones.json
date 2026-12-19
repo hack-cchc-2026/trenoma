@@ -1481,6 +1481,127 @@
      ]
     }
    ]
+  },
+  {
+   "id": "gas",
+   "elementos": [
+    {
+     "id": "gas-49",
+     "nivel": 1,
+     "base": 0,
+     "tipo": "Cocina a gas",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 7.7,
+       "y": 7.3
+      },
+      {
+       "x": 8.3,
+       "y": 7.3
+      },
+      {
+       "x": 8.3,
+       "y": 7.9
+      },
+      {
+       "x": 7.7,
+       "y": 7.9
+      }
+     ],
+     "altura": 0.9,
+     "recintos": [
+      "rec-r-105"
+     ]
+    },
+    {
+     "id": "gas-50",
+     "nivel": 1,
+     "base": 0.8,
+     "tipo": "Medidor de gas",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 11.65,
+       "y": 0.2
+      },
+      {
+       "x": 11.95,
+       "y": 0.2
+      },
+      {
+       "x": 11.95,
+       "y": 0.4
+      },
+      {
+       "x": 11.65,
+       "y": 0.4
+      }
+     ],
+     "altura": 0.35,
+     "recintos": [
+      "rec-r-103"
+     ]
+    },
+    {
+     "id": "gas-51",
+     "nivel": 1,
+     "base": 0.5,
+     "tipo": "Llave de gas",
+     "forma": "poligono",
+     "puntos": [
+      {
+       "x": 8.525,
+       "y": 7.025
+      },
+      {
+       "x": 8.675,
+       "y": 7.025
+      },
+      {
+       "x": 8.675,
+       "y": 7.175
+      },
+      {
+       "x": 8.525,
+       "y": 7.175
+      }
+     ],
+     "altura": 0.1,
+     "recintos": [
+      "rec-r-105"
+     ]
+    },
+    {
+     "id": "gas-52",
+     "nivel": 1,
+     "base": 0.3,
+     "tipo": "Gas natural",
+     "forma": "linea",
+     "puntos": [
+      {
+       "x": 11.8,
+       "y": 0.4
+      },
+      {
+       "x": 10.7,
+       "y": 0.4
+      },
+      {
+       "x": 10.7,
+       "y": 7.1
+      },
+      {
+       "x": 8.3,
+       "y": 7.1
+      }
+     ],
+     "recintos": [
+      "rec-r-105",
+      "rec-r-103"
+     ]
+    }
+   ]
   }
  ],
  "validado": false,

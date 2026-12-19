@@ -58,4 +58,5 @@ export const CAPA: Record<Exclude<CapaId, "recinto" | "cuadricula">, string> = {
   electrica: "Eléctrica",
   sanitaria: "Sanitaria",
   clima: "Clima",
+  gas: "Gas",
 };

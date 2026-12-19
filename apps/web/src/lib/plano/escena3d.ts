@@ -16,7 +16,7 @@ export const GROSOR_LOSA = 0.06;
 export const RADIO_LINEA = 0.05;
 
 /** Muros y pilares macizos; instalaciones (shafts, equipos) translúcidas, como en el 2D. */
-const OPACIDAD: Record<CapaPlanoId, number> = { arquitectura: 1, estructura: 1, sanitaria: 0.45, electrica: 0.45, clima: 0.45 };
+const OPACIDAD: Record<CapaPlanoId, number> = { arquitectura: 1, estructura: 1, sanitaria: 0.45, electrica: 0.45, clima: 0.45, gas: 0.45 };
 
 export type Vec3 = [number, number, number];
 

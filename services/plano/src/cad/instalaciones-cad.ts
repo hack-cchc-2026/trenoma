@@ -101,9 +101,23 @@ function alturaEquipo(tipo: string, especialidad: EspecialidadInstalacion, altur
       return cielo(0.2);
     case "Calefactor":
       return { base: 0.1, altura: 0.6 };
+    case "Medidor de gas":
+    case "Regulador de gas":
+      return { base: 0.8, altura: 0.35 };
+    case "Llave de gas":
+      return { base: 0.5, altura: 0.1 };
+    case "Cocina a gas":
+      return { base: 0, altura: 0.9 };
+    case "Calefont a gas":
+      return { base: 1.4, altura: 0.6 };
+    case "Caldera o calefactor a gas":
+      return { base: 0.1, altura: 0.7 };
+    case "Cilindro o estanque de gas":
+      return { base: 0, altura: 1.2 };
   }
   if (especialidad === "electrica") return { base: 1, altura: 0.15 };
   if (especialidad === "clima") return cielo(0.3);
+  if (especialidad === "gas") return { base: 0.5, altura: 0.3 };
   return { base: 0, altura: 0.3 };
 }
 
@@ -115,7 +129,9 @@ function baseRed(tipo: string, especialidad: EspecialidadInstalacion, alturaPiso
       return 0;
     case "Agua fría":
     case "Agua potable":
-    case "Gas":
+    case "Red de gas":
+    case "Gas natural":
+    case "Gas licuado":
     case "Circuito de enchufes":
       return 0.3;
     case "Agua caliente":
@@ -129,11 +145,11 @@ function baseRed(tipo: string, especialidad: EspecialidadInstalacion, alturaPiso
       return Math.max(0, alturaPiso - 0.3);
   }
   // Lo de antes de 3.25: eléctrica a 2,3 m, sanitaria a 0,3 m, clima sobre el cielo (2,55 m con 2,4 m de piso a cielo).
-  return especialidad === "electrica" ? Math.min(2.3, alturaPiso) : especialidad === "sanitaria" ? 0.3 : alturaPiso + 0.15;
+  return especialidad === "electrica" ? Math.min(2.3, alturaPiso) : especialidad === "sanitaria" || especialidad === "gas" ? 0.3 : alturaPiso + 0.15;
 }
 
 /** Tipos que solo dicen la red en general: un texto junto a la línea puede decir más («AC», «ALC»). */
-const AMPLIOS = new Set(["Circuito eléctrico", "Cañería", "Agua potable", "Ducto"]);
+const AMPLIOS = new Set(["Circuito eléctrico", "Cañería", "Agua potable", "Ducto", "Red de gas"]);
 
 interface Caja {
   x0: number;
@@ -193,6 +209,7 @@ export function instalacionesDelPiso(capas: CapaInstalaciones[], nivel: number, 
     ["electrica", []],
     ["sanitaria", []],
     ["clima", []],
+    ["gas", []],
   ]);
   const conteo = new Map<string, number>();
   const equipos = new Map<string, number>();

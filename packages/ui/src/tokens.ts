@@ -53,6 +53,8 @@ export const capa = {
   electrica: "#7c4ddb",
   sanitaria: "#0b8aa0",
   clima: "#b4489b",
+  /** 3.25 · Redes y artefactos de gas: ocre, lejos del amarillo y el rojo del semáforo. */
+  gas: "#9a6a2f",
   recinto: "#f5f5f5",
   cuadricula: "#e5e5e5",
 } as const;

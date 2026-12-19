@@ -15,6 +15,7 @@ const DESTINOS: { id: DestinoCapaCad; etiqueta: string }[] = [
   { id: "sanitaria", etiqueta: "Sanitaria (cañerías)" },
   { id: "electrica", etiqueta: "Eléctrica (canales)" },
   { id: "clima", etiqueta: "Clima (ductos)" },
+  { id: "gas", etiqueta: "Gas (cañerías y artefactos)" },
   { id: "recintos", etiqueta: "Recintos (piezas cerradas)" },
   { id: "omitir", etiqueta: "No usar" },
 ];

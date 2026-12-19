@@ -12,11 +12,12 @@ export const HERRAMIENTAS = {
   sanitaria: { etiqueta: "Cañería", capa: "sanitaria", minimo: 2 },
   electrica: { etiqueta: "Canal eléctrico", capa: "electrica", minimo: 2 },
   clima: { etiqueta: "Ducto", capa: "clima", minimo: 2 },
+  gas: { etiqueta: "Cañería de gas", capa: "gas", minimo: 2 },
 } as const satisfies Record<string, { etiqueta: string; capa: CapaPlanoId | null; minimo: number }>;
 export type Herramienta = keyof typeof HERRAMIENTAS;
 
 /** Altura desde el piso a la que va cada instalación nueva (igual que el lector de CAD de PLANO). */
-export const BASE_LINEA: Record<"sanitaria" | "electrica" | "clima", number> = { sanitaria: 0.3, electrica: 2.3, clima: 2.55 };
+export const BASE_LINEA: Record<"sanitaria" | "electrica" | "clima" | "gas", number> = { sanitaria: 0.3, electrica: 2.3, clima: 2.55, gas: 0.3 };
 export const ESPESOR_MURO = 0.15;
 export const LADO_PILAR = 0.3;
 

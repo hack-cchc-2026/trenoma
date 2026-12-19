@@ -214,6 +214,15 @@ function capasDe(nivel: number): CapaPlano[] {
       id: "clima",
       elementos: [solido("clima", rect(0.5, 4.95, 10.5, 0.3), 2.1, 0.25)],
     },
+    {
+      // 3.25 · Red de gas por el pasillo, con su medidor, y un arranque a cada departamento.
+      id: "gas",
+      elementos: [
+        { ...linea("gas", 0.3, [13, 4.7], [1, 4.7]), tipo: "Red de gas" },
+        ...[2.5, 9.5].map((x) => ({ ...linea("gas", 0.3, [x, 4.7], [x, 3.4]), tipo: "Red de gas" })),
+        { ...solido("gas", rect(12.6, 4.45, 0.3, 0.2), 0.8, 0.35), tipo: "Medidor de gas" },
+      ],
+    },
   ];
 }
 

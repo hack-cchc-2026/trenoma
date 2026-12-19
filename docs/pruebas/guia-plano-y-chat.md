@@ -113,8 +113,9 @@ corepack pnpm --filter "@trenoma/web" check
 | 3.10 | `Plano` → **Editar plano**: corrige el nombre de un recinto deducido y **Guardar plano** | Se guarda y se ve en `Plano` | |
 | 3.10b | Sube el DWG del duplex (`duplex-house-with-balcony.dwg`, dos plantas lado a lado, sin capa de recintos) y pásalo con «Borrar los otros pisos» y la casilla de plantas marcada | «Listo: … en los pisos 1 y 2». Avisos: unidades corregidas a metros, «2 plantas lado a lado… alineadas por la escalera» y nombres por muebles | |
 | 3.10c | **Ver en plano**, piso 1 y piso 2, y en 3D | Una casa de ~17 × 16 m con dos pisos uno sobre otro. Piso 1: Estar comedor, Cocina, Baño, Dormitorios, Escalera y 3 Terrazas. Piso 2: Baños, Dormitorios, Estar y Escalera, en el mismo lugar que la de abajo | |
-| 3.10d | Sube `services/plano/ejemplos/depto-instalaciones.dxf` y pásalo con «Borrar los otros pisos» | Aviso «Instalaciones reconocidas, cada una en su recinto: Enchufe (8), Luminaria (6), Interruptor (3)…». A-ARTEFACTOS va a «No usar», pero el WC, el lavamanos y la ducha igual aparecen | |
+| 3.10d | Sube `services/plano/ejemplos/depto-instalaciones.dxf` y pásalo con «Borrar los otros pisos» | Aviso «Instalaciones reconocidas, cada una en su recinto: Enchufe (8), Luminaria (6), Interruptor (3)…». IG-GAS va a «Gas». A-ARTEFACTOS va a «No usar», pero el WC, el lavamanos y la ducha igual aparecen | |
 | 3.10e | **Ver en plano** y toca el **Baño** (en 2D y en 3D) | Ficha «Instalaciones»: Eléctrica (Luminaria), Sanitaria (Ducha, Lavamanos, WC y metros de agua fría, agua caliente y alcantarillado), Clima (Rejilla, ducto de extracción). Lo de los otros recintos se ve tenue | |
+| 3.10f | Toca la **Cocina** y apaga Eléctrica, Sanitaria y Clima | En la capa Gas (ocre) se ven la cocina a gas, la llave y la red de gas natural; la ficha dice Gas: Cocina a gas, Llave de gas, Gas natural con sus metros | |
 | 3.11 | Desde el celular, reporta como **capataz** algo en un recinto del plano nuevo | El agente ubica el hallazgo en ese recinto | |
 
 ### Que no se pierda y que nadie más lo vea

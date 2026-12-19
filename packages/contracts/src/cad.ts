@@ -96,12 +96,12 @@ export type DibujoCad = z.infer<typeof DibujoCad>;
  * - `omitir`: no se usa (cotas, textos, ejes, mobiliario, achurados).
  * - una capa del plano: sus trazos pasan como muros, cañerías, canales o ductos.
  */
-export const DestinoCapaCad = z.enum(["recintos", "arquitectura", "estructura", "electrica", "sanitaria", "clima", "omitir"]);
+export const DestinoCapaCad = z.enum(["recintos", "arquitectura", "estructura", "electrica", "sanitaria", "clima", "gas", "omitir"]);
 export type DestinoCapaCad = z.infer<typeof DestinoCapaCad>;
 
 /**
  * Destino que se propone por el nombre de la capa (nombres comunes en Chile y en inglés, y prefijos
- * de la norma AIA: A- arquitectura, S- estructura, E- eléctrica, P- sanitaria, M- clima), o null si el
+ * de la norma AIA: A- arquitectura, S- estructura, E- eléctrica, P- sanitaria, M- clima; gas por su nombre o IG-), o null si el
  * nombre no dice nada (por ejemplo "Z" o "CC1"). La persona lo cambia.
  */
 export function destinoCapaCadConocido(nombre: string): DestinoCapaCad | null {
@@ -111,7 +111,9 @@ export function destinoCapaCadConocido(nombre: string): DestinoCapaCad | null {
   if (/elev|fachad|corte|detal|(^|[^a-z])(sect|section|detl|elev)([^a-z]|$)|leyend|legend|anot|annot|(^|[^a-z])anno([^a-z]|$)|(^|[^a-z])notas?([^a-z]|$)|(^|[^a-z])notes?([^a-z]|$)|titulo|title|border|vineta|planta (inferior|superior)|referenc|(^|[^a-z])tramas?([^a-z]|$)|cubierta|techumbre|limates|limahoya|canalon|gutter|roof|(^|[^a-z])tejas?([^a-z]|$)/.test(n)) return "omitir";
   if (/recint|room|espacio|space|area|zona|habit|local/.test(n)) return "recintos";
   if (/elec|ilumin|alumbr|enchuf|fuerza|corrient|tablero|canaliz|luminar|interrup|datos|cctv|telefon|citofon|lighting|^e[-_ ]|^i\.?e[-_ .]/.test(n)) return "electrica";
-  if (/sanit|agua|alcant|desag|plum|hidra|cañer|caner|tuber|gas|pvc|incendio|red (humeda|seca)|sprinkler|rocia|pluvial|^p[-_ ]|^ap([-_ ]|$)|^af([-_ ]|$)|^acs?([-_ ]|$)|^alc([-_ ]|$)|^all([-_ ]|$)|^ll[-_ ]|^i\.?s[-_ .]/.test(n)) return "sanitaria";
+  // 3.25 · Gas antes que sanitaria: «AGUA Y GAS» queda en sanitaria, «GAS» o «RED GN» en gas.
+  if (!/agua|sanit|alcant/.test(n) && /(^|[^a-z])(gas|glp|gn|gl)([^a-z]|$)|gas natural|gas licuado|^i\.?g[-_ .]/.test(n)) return "gas";
+  if (/sanit|agua|alcant|desag|plum|hidra|cañer|caner|tuber|pvc|incendio|red (humeda|seca)|sprinkler|rocia|pluvial|^p[-_ ]|^ap([-_ ]|$)|^af([-_ ]|$)|^acs?([-_ ]|$)|^alc([-_ ]|$)|^all([-_ ]|$)|^ll[-_ ]|^i\.?s[-_ .]/.test(n)) return "sanitaria";
   if (/clima|hvac|ventil|ducto|aire|calef|extrac|inyecc|refriger|split|(^|[^a-z])vr[vf]([^a-z]|$)|difusor|^m[-_ ]|^i\.?c[-_ .]/.test(n)) return "clima";
   if (/estruc|struct|pilar|column|viga|losa|fundac|hormig|^s[-_ ]/.test(n)) return "estructura";
   if (/muro|wall|tabiq|arq|puerta|door|ventan|window|escal|stair|abertura|carpinter|(^|[^a-z])vanos?([^a-z]|$)|glaz|^a[-_ ]|^0$/.test(n)) return "arquitectura";

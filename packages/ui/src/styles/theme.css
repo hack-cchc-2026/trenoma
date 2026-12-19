@@ -48,6 +48,7 @@
   --capa-electrica: #7c4ddb;
   --capa-sanitaria: #0b8aa0;
   --capa-clima: #b4489b;
+  --capa-gas: #9a6a2f;
   --capa-recinto: #f5f5f5;
   --capa-cuadricula: #e5e5e5;
 
@@ -148,6 +149,7 @@
   --color-capa-electrica: var(--capa-electrica);
   --color-capa-sanitaria: var(--capa-sanitaria);
   --color-capa-clima: var(--capa-clima);
+  --color-capa-gas: var(--capa-gas);
   --color-capa-recinto: var(--capa-recinto);
   --color-capa-cuadricula: var(--capa-cuadricula);
 

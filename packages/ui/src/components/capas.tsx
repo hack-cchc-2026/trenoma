@@ -10,6 +10,7 @@ const muestra: Record<CapaVisible, string> = {
   electrica: "bg-capa-electrica",
   sanitaria: "bg-capa-sanitaria",
   clima: "bg-capa-clima",
+  gas: "bg-capa-gas",
   hallazgos: "bg-[conic-gradient(var(--rojo)_0_33%,var(--amarillo)_0_66%,var(--verde)_0)]",
 };
 

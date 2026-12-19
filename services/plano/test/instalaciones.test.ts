@@ -68,10 +68,18 @@ describe("departamento de ejemplo con instalaciones", async () => {
     expect(nombre(equipos("clima", "Equipo de aire acondicionado")[0]!.recintos![0]!)).toBe("Estar comedor");
     expect(nombre(equipos("clima", "Rejilla o difusor")[0]!.recintos![0]!)).toBe("Baño");
     // Todas quedaron en algún recinto.
-    const todas = plano.capas.filter((c) => ["electrica", "sanitaria", "clima"].includes(c.id)).flatMap((c) => c.elementos);
+    const todas = plano.capas.filter((c) => ["electrica", "sanitaria", "clima", "gas"].includes(c.id)).flatMap((c) => c.elementos);
     expect(todas.every((e) => e.recintos && e.recintos.length > 0)).toBe(true);
     // Una cañería que cruza un muro está en los dos recintos.
     expect(de("sanitaria").some((e) => e.forma === "linea" && (e.recintos?.length ?? 0) >= 2)).toBe(true);
+  });
+
+  it("reconoce la red de gas como especialidad propia, con medidor, llave y cocina", () => {
+    expect(de("gas").map((e) => e.tipo).sort()).toEqual(["Cocina a gas", "Gas natural", "Llave de gas", "Medidor de gas"]);
+    expect(nombre(equipos("gas", "Medidor de gas")[0]!.recintos![0]!)).toBe("Logia");
+    expect(nombre(equipos("gas", "Cocina a gas")[0]!.recintos![0]!)).toBe("Cocina");
+    // La red solo dice «GN Ø20 Cu» en su texto; recorre la logia y la cocina.
+    expect(de("gas").find((e) => e.forma === "linea")!.recintos!.map(nombre).sort()).toEqual(["Cocina", "Logia"]);
   });
 
   it("resume por recinto qué hay de cada especialidad", () => {
@@ -131,6 +139,7 @@ describe("instalaciones desde un modelo IFC", async () => {
       ],
       tuberias: [
         { x: 4.5, y: 4, ancho: 6, largo: 0.05, h: 0.05, z: 0.3, sistema: "DOMESTICCOLDWATER" },
+        { x: 3, y: 0.5, ancho: 4, largo: 0.04, h: 0.04, z: 0.3, sistema: "GAS" },
         { x: 6.5, y: 1, ancho: 2, largo: 0.1, h: 0.1, z: 0 },
       ],
       equipos: [
@@ -138,6 +147,7 @@ describe("instalaciones desde un modelo IFC", async () => {
         { clase: "IFCSANITARYTERMINAL", nombre: "Lavamanos 50 cm", x: 6, y: 1, ancho: 0.5, largo: 0.4, h: 0.2, z: 0.6 },
         { clase: "IFCLIGHTFIXTURE", nombre: "Plafón", x: 2.5, y: 2.5, ancho: 0.3, largo: 0.3, h: 0.08, z: 2.4 },
         { clase: "IFCAIRTERMINAL", nombre: "Difusor", x: 1, y: 1, ancho: 0.3, largo: 0.3, h: 0.05, z: 2.45 },
+        { clase: "IFCBURNER", nombre: "Encimera", x: 4.5, y: 1, ancho: 0.6, largo: 0.6, h: 0.1, z: 0.9 },
       ],
     },
   ]);
@@ -149,6 +159,8 @@ describe("instalaciones desde un modelo IFC", async () => {
     expect(de("sanitaria").map((e) => e.tipo).sort()).toEqual(["Agua fría", "Cañería", "Lavamanos", "WC"]);
     expect(de("electrica").map((e) => e.tipo)).toEqual(["Luminaria"]);
     expect(de("clima").map((e) => e.tipo)).toEqual(["Rejilla o difusor"]);
+    // La tubería del sistema de gas va a la capa gas, no a sanitaria.
+    expect(de("gas").map((e) => e.tipo).sort()).toEqual(["Artefacto a gas", "Red de gas"]);
   });
 
   it("ubica cada una en su recinto", () => {

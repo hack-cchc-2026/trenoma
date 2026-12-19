@@ -8,7 +8,7 @@ import { esEquipo, etiquetaInstalacion, formatoMetros, hayInstalaciones, instala
 const depto = planosEjemplo.find((p) => p.id === "instalaciones")!.plano;
 const aromos = planosEjemplo.find((p) => p.id === "aromos")!.plano;
 const recinto = (nombre: string) => depto.recintos.find((r) => r.nombre === nombre)!;
-const todas = { arquitectura: true, estructura: true, electrica: true, sanitaria: true, clima: true, hallazgos: true };
+const todas = { arquitectura: true, estructura: true, electrica: true, sanitaria: true, clima: true, gas: true, hallazgos: true };
 
 test("el depto de ejemplo trae cada instalación con su tipo y su recinto", () => {
   const ubic = ubicacionesDelNivel(depto, 1);
@@ -27,6 +27,16 @@ test("un plano sin tipos ni recintos guardados (Los Aromos) igual se ubica, con 
   assert.ok(porRecinto.size > 0);
   const tipos = new Set([...porRecinto.values()].flat().flatMap((s) => [...s.equipos.map((e) => e.tipo), ...s.redes.map((r) => r.tipo)]));
   assert.ok([...tipos].some((t) => ["Cañería", "Circuito eléctrico", "Ducto", "Equipo eléctrico", "Punto sanitario", "Equipo de clima"].includes(t)));
+});
+
+test("gas: su propia capa, con la red y sus artefactos en su recinto", () => {
+  const cocina = instalacionesDelNivel(depto, 1).get(recinto("Cocina").id)!;
+  const gas = cocina.find((s) => s.especialidad === "gas")!;
+  assert.deepEqual(gas.equipos.map((e) => e.tipo).sort(), ["Cocina a gas", "Llave de gas"]);
+  assert.ok(gas.redes.some((r) => r.tipo === "Gas natural" && r.metros > 0));
+  // Con la capa gas apagada, el 3D no la dibuja.
+  const sinGas = escenaDelNivel(depto, 1, { ...todas, gas: false }, [], new Map());
+  assert.ok(!sinGas.solidos.some((s) => s.capa === "gas") && !sinGas.lineas.some((l) => l.capa === "gas"));
 });
 
 test("etiqueta, equipos y metros", () => {

@@ -11,12 +11,12 @@
  */
 import type { ElementoPlano, Plano, Punto, Recinto } from "./plano.ts";
 
-export const ESPECIALIDADES_INSTALACION = ["electrica", "sanitaria", "clima"] as const;
+export const ESPECIALIDADES_INSTALACION = ["electrica", "sanitaria", "clima", "gas"] as const;
 export type EspecialidadInstalacion = (typeof ESPECIALIDADES_INSTALACION)[number];
 
 export const esEspecialidad = (capa: string): capa is EspecialidadInstalacion => (ESPECIALIDADES_INSTALACION as readonly string[]).includes(capa);
 
-export const NOMBRE_ESPECIALIDAD_INSTALACION: Record<EspecialidadInstalacion, string> = { electrica: "Eléctrica", sanitaria: "Sanitaria", clima: "Clima" };
+export const NOMBRE_ESPECIALIDAD_INSTALACION: Record<EspecialidadInstalacion, string> = { electrica: "Eléctrica", sanitaria: "Sanitaria", clima: "Clima", gas: "Gas" };
 
 /** Forma del elemento: una red (cañería, cable, ducto) o un equipo puntual (luminaria, WC, rejilla). */
 export type FormaInstalacion = "linea" | "equipo";
@@ -26,6 +26,7 @@ export const TIPO_GENERICO: Record<EspecialidadInstalacion, Record<FormaInstalac
   electrica: { linea: "Circuito eléctrico", equipo: "Equipo eléctrico" },
   sanitaria: { linea: "Cañería", equipo: "Punto sanitario" },
   clima: { linea: "Ducto", equipo: "Equipo de clima" },
+  gas: { linea: "Red de gas", equipo: "Artefacto a gas" },
 };
 
 interface Regla {
@@ -65,13 +66,25 @@ const REGLAS: Regla[] = [
   { especialidad: "sanitaria", re: /(pileta|sumidero|rejilla de piso|floor drain|desague de piso)/, linea: "Alcantarillado", equipo: "Pileta o sumidero" },
   // Sanitaria: redes
   { especialidad: "sanitaria", re: /(red humeda|red seca|incendio|sprinkler|rociador|\bgrifo\b|\bfire\b)/, linea: "Red contra incendio", equipo: "Red contra incendio" },
-  { especialidad: "sanitaria", re: /(\bgas\b|\bglp\b|\bgn\b)/, linea: "Gas", equipo: "Punto de gas" },
   { especialidad: "sanitaria", re: /(aguas? lluvias?|\ball\b|pluvial|bajada|canaleta|\brain|storm)/, linea: "Aguas lluvia", equipo: "Bajada de aguas lluvia" },
   { especialidad: "sanitaria", re: /(agua caliente|\bac\b|\bacs\b|\bapc\b|hot water|\bdhw\b)/, linea: "Agua caliente" },
   { especialidad: "sanitaria", re: /(agua fria|\baf\b|\bapf\b|cold water|\bdcw\b)/, linea: "Agua fría" },
   { especialidad: "sanitaria", re: /(agua potable|\bap\b|potable|arranque|domestic water)/, linea: "Agua potable" },
   { especialidad: "sanitaria", re: /(alcantarill|\balc\b|aguas servidas|servidas|desag|descarga|sewer|\bwaste|\bdrain|\bsoil\b|\bpvc\b|ventilacion sanitaria)/, linea: "Alcantarillado", equipo: "Punto de desagüe" },
   { especialidad: "sanitaria", re: /(\bagua|\bwater|sanit|plumb|hidra|tuber|caner|\bpipe)/, linea: "Cañería", equipo: "Punto sanitario" },
+  // Gas (antes que clima: «caldera a gas» y «calefactor a gas» son de gas)
+  { especialidad: "gas", re: /(medidor de gas|medidor gas|gas meter|remarcador de gas|\bmedidor\b)/, linea: "Red de gas", equipo: "Medidor de gas", conEspecialidad: true },
+  { especialidad: "gas", re: /(medidor de gas|medidor gas|gas meter)/, equipo: "Medidor de gas" },
+  { especialidad: "gas", re: /(regulador|regulator)/, equipo: "Regulador de gas", conEspecialidad: true },
+  { especialidad: "gas", re: /(llave de gas|valvula de gas|gas valve|\bllave\b|valvula|\bvalve)/, equipo: "Llave de gas", conEspecialidad: true },
+  { especialidad: "gas", re: /(cocina a gas|encimera a gas|gas (cooktop|range|stove))/, equipo: "Cocina a gas" },
+  { especialidad: "gas", re: /(cocina|encimera|anafe|hornalla|cooktop|\brange\b|\bstove\b|\bhorno\b)/, equipo: "Cocina a gas", conEspecialidad: true },
+  { especialidad: "gas", re: /(calefont|calentador|termo)/, equipo: "Calefont a gas", conEspecialidad: true },
+  { especialidad: "gas", re: /(caldera|boiler|estufa|calefactor|heater)/, equipo: "Caldera o calefactor a gas", conEspecialidad: true },
+  { especialidad: "gas", re: /(cilindro|estanque|tanque|\btank\b|balon)/, equipo: "Cilindro o estanque de gas", conEspecialidad: true },
+  { especialidad: "gas", re: /(gas natural|\bgn\b|natural gas)/, linea: "Gas natural", equipo: "Artefacto a gas" },
+  { especialidad: "gas", re: /(gas licuado|\bglp\b|\blpg\b|propano|propane)/, linea: "Gas licuado", equipo: "Artefacto a gas" },
+  { especialidad: "gas", re: /(\bgas\b|\bgl\b)/, linea: "Red de gas", equipo: "Artefacto a gas" },
   // Clima
   { especialidad: "clima", re: /(\bsplit|evaporadora|condensadora|fan ?coil|\bvrv\b|\bvrf\b|unidad (interior|exterior)|cassette|chiller|bomba de calor|heat pump|\bahu\b|\buma\b|manejadora|roof ?top|aire acondicionado|air condition|unitary)/, linea: "Cañería de refrigerante", equipo: "Equipo de aire acondicionado" },
   { especialidad: "clima", re: /(rejilla|difusor|grille|diffuser|celosia|air terminal|louver|retorno de aire|\breturn\b)/, equipo: "Rejilla o difusor" },
