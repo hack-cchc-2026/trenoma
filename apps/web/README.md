@@ -16,7 +16,7 @@ Antes de escribir UI: [packages/ui/DISENO.md](../../packages/ui/DISENO.md).
 | `/login` | Todos | — |
 | `/reportar` | Capataz, prevencionista, jefa de obra | 1.5: listo en modo de ejemplo; falta conectar al agente |
 | `/aprobar` | Jefa de obra | 2.4: aprobar, cambiar o rechazar |
-| `/plano` | Todos | 1.2, 1.7 y 2.3: visor 2D, 3D y semáforo |
+| `/plano` | Todos | 1.2 y 1.7 listos en modo de ejemplo (2D y 3D); falta 2.3: lista del día |
 | `/registro` | Todos | 2.5: registro de acciones |
 
 Los roles salen de `API` en `@trenoma/contracts`, en `src/lib/secciones.ts`. Toda pantalla nueva dentro de `src/app/(obra)` parte con `const token = await exigirSeccion("/ruta")`: el layout no basta para protegerla.
@@ -66,7 +66,7 @@ Qué dibuja el chat de la respuesta del agente: el texto en burbujas, cada herra
 - **Modo de ejemplo:** muestra los planos de ejemplo, sin backend. Se cambia con `/plano?ejemplo=aromos|medidas|solo-m2` (botones arriba). `aromos` es el de contracts, con sus hallazgos; los otros dos son copias de `services/plano/ejemplos`.
 - **Con Supabase:** el servidor pide `GET /api/plano?obra_id=` a PLANO con el token de la sesión. Necesita `PLANO_URL` en el `.env` (en local `http://localhost:4003`) y la obra en `/plano?obra=<id>` hasta que DATOS conecte la obra del usuario. Si falla, muestra un plano de ejemplo y lo dice. Los hallazgos llegan cuando exista `GET /api/hallazgos`.
 
-Para la vista 3D (1.7): `<VisorPlano vista3d={(estado) => <Plano3D {...estado} />} />`. Con eso aparece el selector 2D / 3D, y la vista 3D recibe el mismo piso, capas, hallazgos y selección. Los cálculos que sirven para las dos están en `src/lib/plano/geometria.ts`, sin React.
+La vista 3D (1.7) entra por `vista3d`: `/plano` usa `VisorPlanoObra`, que es `VisorPlano` con el selector 2D / 3D ya enchufado. Los cálculos que sirven para las dos están en `src/lib/plano/geometria.ts`, sin React.
 
 | Archivo | Qué hace |
 |---|---|
@@ -76,3 +76,21 @@ Para la vista 3D (1.7): `<VisorPlano vista3d={(estado) => <Plano3D {...estado} /
 | `src/lib/plano/api.ts` | `pedirPlano`, con mensajes de error en español |
 | `src/lib/plano/servidor.ts` | Elige qué plano mostrar según el modo |
 | `test/geometria.test.ts` | Pruebas de los cálculos y de los planos de ejemplo |
+
+## Plano 3D (tarea 1.7)
+
+En `/plano`, el selector **2D / 3D** del panel de piso cambia a la vista 3D, hecha con three.js y `@react-three/fiber`. Muestra el mismo piso, las mismas capas prendidas y los mismos hallazgos que el 2D, y comparte la selección: al tocar un hallazgo en 3D se abre el mismo detalle.
+
+- **Qué se extruye:** cada recinto es una losa; los polígonos de las capas (muros, pilares, shafts, equipos) suben desde su `base` hasta `base + altura` del contrato; las líneas (cañerías, cables, ductos) son tubos a su `base`. Muros y estructura van macizos; sanitaria, eléctrica y clima, translúcidos. Colores desde `@trenoma/ui/tokens` (`capa`, `semaforo`, `neutro`, `plano3d`).
+- **Hallazgos:** un pin desde su punto del piso hasta un cartel que siempre mira a la cámara, con la forma y el color del semáforo (octágono rojo, triángulo amarillo, círculo verde) y borde punteado si es propuesta. Su recinto se pinta con el semáforo y lleva un volumen translúcido hasta el cielo del piso. Apagar la capa de hallazgos quita las dos cosas.
+- **Cámara:** se gira arrastrando, se acerca con la rueda o pellizcando y se mueve con dos dedos (o clic derecho). No baja del piso. Un arrastre no suelta la selección; un toque fuera de un hallazgo sí.
+- **Servidor y celular:** three.js se carga con `next/dynamic` y `ssr: false`, en un trozo aparte que solo baja al elegir 3D. Dibuja solo cuando algo cambia (`frameloop="demand"`). Si el equipo no tiene WebGL, avisa y deja el 2D. Para teclado y lector de pantalla hay una lista oculta de botones con los hallazgos.
+
+Ejes: x del plano → x, y del plano → z, altura → y, con la escena centrada en el plano.
+
+| Archivo | Qué hace |
+|---|---|
+| `src/components/plano/visor-plano-obra.tsx` | `VisorPlano` con la vista 3D cargada solo en el navegador |
+| `src/components/plano/plano-3d.tsx` | Lienzo 3D: losas, muros, tubos, marcadores y cámara orbitable |
+| `src/lib/plano/escena3d.ts` | Qué se dibuja de un piso, a qué altura y de qué color, sin React ni three.js |
+| `test/escena3d.test.ts` | Pruebas de la escena 3D con los tres planos de ejemplo |
