@@ -5,11 +5,14 @@
  *   Si PLANO cambia, se vuelven a copiar desde ahí.
  * - casa: Casa FZK, casa real de 2 pisos (modelo IFC AC20-FZK-Haus del KIT), generada por PLANO desde
  *   `datos/planilla-casa-fzk.csv`, con los dos hallazgos de `docs/pruebas/casa-dos-pisos.ts` y uno verde más en la galería.
+ * - dosPisos: casa ficticia de 10 × 8 m con piezas en ambos pisos, generada por PLANO desde su modelo IFC
+ *   (`services/plano/scripts/casa-dos-pisos.ts`). Se ve con techo en el 3D.
  */
 import { Hallazgo, Plano } from "@trenoma/contracts";
 import { hallazgos, plano as planoAromos } from "@trenoma/contracts/ejemplos";
 import conMedidas from "./plano-con-medidas.json" with { type: "json" };
 import casaFzk from "./plano-casa-fzk.json" with { type: "json" };
+import casaDosPisos from "./plano-casa-dos-pisos.json" with { type: "json" };
 import soloM2 from "./plano-solo-m2.json" with { type: "json" };
 
 const planoCasa = Plano.parse(casaFzk);
@@ -83,6 +86,84 @@ const hallazgosCasa = [
   },
 ].map((h) => Hallazgo.parse(h));
 
+const planoDosPisos = Plano.parse(casaDosPisos);
+const deDosPisos = { empresa_id: planoDosPisos.empresa_id, obra_id: planoDosPisos.obra_id };
+const enDosPisos = (codigo: string, punto: { x: number; y: number }) => {
+  const r = planoDosPisos.recintos.find((x) => x.codigo === codigo)!;
+  return { recinto_id: r.id, codigo: r.codigo, nombre: r.nombre, nivel: r.nivel, punto };
+};
+const sinDecidir = { asignacion: null, estado: "propuesto", aprobado_por: null, aprobado_en: null, cerrado_en: null };
+const hallazgosDosPisos = [
+  {
+    id: "hal-dos-004",
+    ...deDosPisos,
+    codigo: "H-004",
+    texto: "En el dormitorio principal la pintura del muro de la ventana se está soltando",
+    foto_url: null,
+    zona: enDosPisos("C2-DOR1", { x: 2.2, y: 7.4 }),
+    tipo: "Pintura descascarada",
+    partida: { id: "par-dos-511", codigo: "5.1.1", nombre: "Revestimientos y pinturas" },
+    prioridad: "verde",
+    solucion_propuesta: "Raspar la pintura suelta, aplicar sellador y repintar con dos manos.",
+    asignacion_propuesta: { cuadrilla: { id: "cua-dos-ter", nombre: "Cuadrilla Terminaciones" }, trabajador: { id: "tra-dos-munoz", nombre: "A. Muñoz" } },
+    ...sinDecidir,
+    reportado_por: pedro,
+    creado_en: "2026-12-19T11:30:00-03:00",
+  },
+  {
+    id: "hal-dos-003",
+    ...deDosPisos,
+    codigo: "H-003",
+    texto: "Bajo la ducha del baño del segundo piso hay una mancha de humedad que crece",
+    foto_url: null,
+    zona: enDosPisos("C2-BAN", { x: 1.1, y: 1.2 }),
+    tipo: "Filtración",
+    partida: { id: "par-dos-321", codigo: "3.2.1", nombre: "Agua potable y alcantarillado" },
+    prioridad: "amarillo",
+    solucion_propuesta: "Revisar la unión del desagüe de la ducha y volver a impermeabilizar el receptáculo.",
+    asignacion_propuesta: { cuadrilla: { id: "cua-dos-san", nombre: "Cuadrilla Sanitaria" }, trabajador: { id: "tra-dos-toro", nombre: "L. Toro" } },
+    asignacion: { cuadrilla: { id: "cua-dos-san", nombre: "Cuadrilla Sanitaria" }, trabajador: { id: "tra-dos-toro", nombre: "L. Toro" } },
+    estado: "aprobado",
+    reportado_por: pedro,
+    creado_en: "2026-12-19T10:50:00-03:00",
+    aprobado_por: carla,
+    aprobado_en: "2026-12-19T11:05:00-03:00",
+    cerrado_en: null,
+  },
+  {
+    id: "hal-dos-002",
+    ...deDosPisos,
+    codigo: "H-002",
+    texto: "El enchufe de la cocina, al lado del lavaplatos, saca chispas al enchufar",
+    foto_url: null,
+    zona: enDosPisos("C1-COC", { x: 8.6, y: 7.3 }),
+    tipo: "Enchufe en mal estado",
+    partida: { id: "par-dos-411", codigo: "4.1.1", nombre: "Instalación eléctrica interior" },
+    prioridad: "rojo",
+    solucion_propuesta: "Cortar el circuito de la cocina en el tablero y cambiar el enchufe hoy.",
+    asignacion_propuesta: { cuadrilla: { id: "cua-dos-ele", nombre: "Cuadrilla Eléctrica" }, trabajador: { id: "tra-dos-bravo", nombre: "C. Bravo" } },
+    ...sinDecidir,
+    reportado_por: pedro,
+    creado_en: "2026-12-19T10:20:00-03:00",
+  },
+  {
+    id: "hal-dos-001",
+    ...deDosPisos,
+    codigo: "H-001",
+    texto: "En el living el guardapolvo de la pared del fondo está suelto",
+    foto_url: null,
+    zona: enDosPisos("C1-LIV", { x: 1.6, y: 4.2 }),
+    tipo: "Guardapolvo suelto",
+    partida: { id: "par-dos-511", codigo: "5.1.1", nombre: "Revestimientos y pinturas" },
+    prioridad: "verde",
+    solucion_propuesta: "Volver a pegar el guardapolvo con adhesivo de montaje y clavos sin cabeza.",
+    asignacion_propuesta: { cuadrilla: { id: "cua-dos-ter", nombre: "Cuadrilla Terminaciones" }, trabajador: { id: "tra-dos-munoz", nombre: "A. Muñoz" } },
+    ...sinDecidir,
+    reportado_por: pedro,
+    creado_en: "2026-12-19T09:45:00-03:00",
+  },
+].map((h) => Hallazgo.parse(h));
+
 export interface PlanoEjemplo {
   id: string;
   nombre: string;
@@ -96,5 +177,6 @@ export const planosEjemplo: PlanoEjemplo[] = [
   { id: "aromos", nombre: "Los Aromos · 5 capas y hallazgos", corto: "Los Aromos", plano: planoAromos, hallazgos },
   { id: "medidas", nombre: "Planilla con medidas · 2 pisos", corto: "Con medidas", plano: Plano.parse(conMedidas), hallazgos: [] },
   { id: "casa", nombre: "Casa FZK · casa real de 2 pisos con hallazgos", corto: "Casa FZK", plano: planoCasa, hallazgos: hallazgosCasa },
+  { id: "dos-pisos", nombre: "Casa de 2 pisos · piezas en ambos pisos, con techo", corto: "Casa 2 pisos", plano: planoDosPisos, hallazgos: hallazgosDosPisos },
   { id: "solo-m2", nombre: "Planilla solo con m² · subterráneo", corto: "Solo m²", plano: Plano.parse(soloM2), hallazgos: [] },
 ];

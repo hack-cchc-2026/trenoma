@@ -16,7 +16,7 @@ import {
   type CapaVisible,
 } from "@trenoma/ui";
 import type { Prioridad } from "@trenoma/contracts";
-import { AlarmClock, Eye, EyeOff, Layers, X } from "lucide-react";
+import { AlarmClock, Eye, EyeOff, House, Layers, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   abiertosPorNivel,
@@ -37,6 +37,7 @@ import {
   TODAS_PRIORIDADES,
   type FiltroSemaforo,
 } from "../../lib/plano/semaforo.ts";
+import { ultimoNivel } from "../../lib/plano/escena3d.ts";
 import { PlanoSvg } from "./plano-svg.tsx";
 
 export type CapasVisor = Record<CapaPlanoId | "hallazgos", boolean>;
@@ -51,6 +52,8 @@ export interface EstadoVisor {
   capas: CapasVisor;
   /** Dibujar los pisos de abajo como referencia (gris y punteado). */
   conAbajo: boolean;
+  /** Dibujar el techo sobre el último piso (solo en 3D). */
+  conTecho: boolean;
   hallazgos: Hallazgo[];
   seleccionado: string | null;
   onSeleccionar: (id: string | null) => void;
@@ -102,6 +105,7 @@ export function VisorPlano({
   const [panelAbierto, setPanelAbierto] = useState(false);
   const [filtro, setFiltro] = useState<FiltroSemaforo>({ ...TODAS_PRIORIDADES });
   const [conAbajo, setConAbajo] = useState(true);
+  const [conTecho, setConTecho] = useState(true);
 
   // Otro plano: vuelve al piso inicial y suelta la selección.
   useEffect(() => {
@@ -141,6 +145,8 @@ export function VisorPlano({
   const escala = largoEscala(plano.ancho);
   const nivelActual = niveles.find((n) => n.numero === nivel);
   const abajo = useMemo(() => nivelesDeAbajo(plano, nivel), [plano, nivel]);
+  // El techo solo existe en 3D y sobre el último piso con recintos.
+  const hayTecho = vista === "3d" && !!vista3d && ultimoNivel(plano) === nivel;
   const elegido = hallazgos.find((h) => h.id === seleccionado) ?? null;
 
   const seleccionar = (id: string | null) => {
@@ -152,7 +158,7 @@ export function VisorPlano({
     setFiltro({ ...filtro, [p]: prendido });
     if (!prendido && elegido?.prioridad === p) seleccionar(null);
   };
-  const estado: EstadoVisor = { plano, nivel, capas, conAbajo, hallazgos: visibles, seleccionado, onSeleccionar: seleccionar };
+  const estado: EstadoVisor = { plano, nivel, capas, conAbajo, conTecho, hallazgos: visibles, seleccionado, onSeleccionar: seleccionar };
   const servicio = elegido && elegido.estado !== "cerrado" && elegido.estado !== "rechazado" ? nivelDeServicio(elegido) : null;
 
   return (
@@ -244,6 +250,22 @@ export function VisorPlano({
               <span className={cn("flex-1 font-medium", !conAbajo && "line-through decoration-1")}>Pisos de abajo</span>
               <span className="dato text-xs text-muted-foreground">{abajo.length}</span>
               {conAbajo ? <Eye className="size-4 shrink-0 opacity-70" aria-hidden /> : <EyeOff className="size-4 shrink-0 opacity-70" aria-hidden />}
+            </button>
+          )}
+          {hayTecho && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={conTecho}
+              onClick={() => setConTecho((v) => !v)}
+              className={cn(
+                "flex min-h-11 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors hover:bg-muted",
+                !conTecho && "text-muted-foreground",
+              )}
+            >
+              <House className={cn("size-3.5 shrink-0", !conTecho && "opacity-30")} aria-hidden />
+              <span className={cn("flex-1 font-medium", !conTecho && "line-through decoration-1")}>Techo</span>
+              {conTecho ? <Eye className="size-4 shrink-0 opacity-70" aria-hidden /> : <EyeOff className="size-4 shrink-0 opacity-70" aria-hidden />}
             </button>
           )}
           {sinUbicar.length > 0 && (

@@ -3,7 +3,7 @@ import { capa as color, plano3d, semaforo } from "@trenoma/ui/tokens";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { planosEjemplo } from "../src/ejemplos/planos.ts";
-import { aTres, centroPlano, encuadre, escalaMarcador, escenaDelNivel, GROSOR_LOSA, RADIO_LINEA } from "../src/lib/plano/escena3d.ts";
+import { ALERO, aTres, centroPlano, encuadre, escalaMarcador, escenaDelNivel, GROSOR_LOSA, RADIO_LINEA, ultimoNivel } from "../src/lib/plano/escena3d.ts";
 import { hallazgosDelNivel, nivelesDeAbajo, recintosDelNivel, semaforoPorRecinto } from "../src/lib/plano/geometria.ts";
 
 const TODAS = { arquitectura: true, estructura: true, electrica: true, sanitaria: true, clima: true, hallazgos: true };
@@ -94,4 +94,25 @@ test("pisos de abajo: la galería de la casa muestra el piso 1 debajo, y se pued
   assert.equal(arriba.abajo[0]!.recintos.length, 6);
   assert.ok(arriba.abajo[0]!.solidos.length > 0 && arriba.abajo[0]!.solidos.every((s) => s.opacidad < 1));
   assert.equal(escenaDelNivel(casa, 2, capas, [], new Map(), false).abajo.length, 0);
+});
+
+test("techo: solo sobre el último piso, cubre la casa con alero y se puede quitar", () => {
+  const ej = planosEjemplo.find((p) => p.id === "dos-pisos")!;
+  const casa = ej.plano;
+  assert.equal(ultimoNivel(casa), 2);
+  // Piezas en los dos pisos.
+  assert.ok(recintosDelNivel(casa, 1).length >= 5 && recintosDelNivel(casa, 2).length >= 6);
+
+  const { marcadores } = hallazgosDelNivel(casa, ej.hallazgos, 2);
+  const conTecho = escenaDelNivel(casa, 2, TODAS, marcadores, semaforoPorRecinto(marcadores), true, true);
+  const t = conTecho.techo!;
+  assert.ok(t.minX <= -ALERO + 0.2 && t.maxX >= casa.ancho + ALERO - 0.2);
+  assert.ok(t.minY <= -ALERO + 0.2 && t.maxY >= casa.largo + ALERO - 0.2);
+  assert.ok(t.base >= 2.5 && t.alto > 1);
+  assert.equal(t.eje, "x");
+  // Los marcadores flotan sobre la cumbrera, para verse con el techo puesto.
+  assert.ok(conTecho.alturaMarcador > t.base + t.alto);
+
+  assert.equal(escenaDelNivel(casa, 2, TODAS, [], new Map(), true, false).techo, null);
+  assert.equal(escenaDelNivel(casa, 1, TODAS, [], new Map(), true, true).techo, null);
 });

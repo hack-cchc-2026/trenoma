@@ -10,6 +10,8 @@ export interface Caja {
   ancho: number;
   largo: number;
   h: number;
+  /** Altura sobre el piso donde parte (0 si se omite). */
+  z?: number;
 }
 
 export interface PisoSintetico {
@@ -19,6 +21,7 @@ export interface PisoSintetico {
   muros?: (Caja & { externo?: boolean })[];
   puertas?: Caja[];
   tuberias?: Caja[];
+  cables?: Caja[];
 }
 
 export function ifcSintetico(pisos: PisoSintetico[]): string {
@@ -47,7 +50,7 @@ export function ifcSintetico(pisos: PisoSintetico[]): string {
   const ejes2d = e(`IFCAXIS2PLACEMENT2D(${centro2d},$)`);
 
   const caja = (c: Caja, cota: number) => {
-    const p = e(`IFCCARTESIANPOINT((${f(c.x)},${f(c.y)},${f(cota)}))`);
+    const p = e(`IFCCARTESIANPOINT((${f(c.x)},${f(c.y)},${f(cota + (c.z ?? 0))}))`);
     const lugar = e(`IFCLOCALPLACEMENT(${lugarEdificio},${e(`IFCAXIS2PLACEMENT3D(${p},$,$)`)})`);
     const perfil = e(`IFCRECTANGLEPROFILEDEF(.AREA.,$,${ejes2d},${f(c.ancho)},${f(c.largo)})`);
     const solido = e(`IFCEXTRUDEDAREASOLID(${perfil},${ejes},${arriba},${f(c.h)})`);
@@ -83,6 +86,10 @@ export function ifcSintetico(pisos: PisoSintetico[]): string {
     for (const t of piso.tuberias ?? []) {
       const { lugar, forma } = caja(t, piso.cota);
       contenidos.push(e(`IFCPIPESEGMENT(${guid()},$,'Tubo',$,$,${lugar},${forma},$,.RIGIDSEGMENT.)`));
+    }
+    for (const t of piso.cables ?? []) {
+      const { lugar, forma } = caja(t, piso.cota);
+      contenidos.push(e(`IFCCABLESEGMENT(${guid()},$,'Cable',$,$,${lugar},${forma},$,.CABLESEGMENT.)`));
     }
     if (contenidos.length) e(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${guid()},$,$,$,(${contenidos.join(",")}),${id})`);
   }

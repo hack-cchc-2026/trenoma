@@ -61,6 +61,28 @@ export interface PisoDeAbajo {
   solidos: Solido[];
 }
 
+/**
+ * Techo a dos aguas sobre el último piso con recintos: cubre la caja de sus recintos y muros,
+ * con alero, y la cumbrera corre por el lado largo. Coordenadas en metros del plano (sin centrar).
+ */
+export interface Techo {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+  /** Altura de los aleros, desde el piso del nivel. */
+  base: number;
+  /** Cuánto sube la cumbrera sobre los aleros. */
+  alto: number;
+  /** Dirección de la cumbrera: "x" si corre a lo ancho del plano, "y" si a lo largo. */
+  eje: "x" | "y";
+}
+
+/** Alero del techo, en metros. */
+export const ALERO = 0.4;
+/** Pendiente del techo (alto / medio ancho): unos 30°. */
+const PENDIENTE = 0.58;
+
 export interface EscenaNivel {
   zonas: Zona[];
   solidos: Solido[];
@@ -73,6 +95,34 @@ export interface EscenaNivel {
   alturaNivel: number;
   /** Pisos bajo el elegido, del más cercano al más profundo. Vacío si `conAbajo` es false. */
   abajo: PisoDeAbajo[];
+  /** Techo sobre el piso, si es el último con recintos y `conTecho` es true. */
+  techo: Techo | null;
+}
+
+/** Número del piso más alto que tiene recintos (sobre él va el techo). */
+export function ultimoNivel(plano: Plano): number | null {
+  const conRecintos = plano.niveles.filter((n) => plano.recintos.some((r) => r.nivel === n.numero));
+  if (!conRecintos.length) return null;
+  return conRecintos.reduce((a, b) => (b.cota > a.cota ? b : a)).numero;
+}
+
+/** Techo del plano sobre `nivel`, o null si ese no es el último piso con recintos. */
+export function techoDelNivel(plano: Plano, nivel: number): Techo | null {
+  if (ultimoNivel(plano) !== nivel) return null;
+  const muros = (["arquitectura", "estructura"] as const).flatMap((capa) => elementosDelNivel(plano, capa, nivel)).filter((e) => e.forma === "poligono");
+  const puntos = [...recintosDelNivel(plano, nivel).flatMap((r) => r.poligono), ...muros.flatMap((e) => e.puntos)];
+  if (!puntos.length) return null;
+  const xs = puntos.map((p) => p.x);
+  const ys = puntos.map((p) => p.y);
+  const minX = Math.min(...xs) - ALERO;
+  const maxX = Math.max(...xs) + ALERO;
+  const minY = Math.min(...ys) - ALERO;
+  const maxY = Math.max(...ys) + ALERO;
+  const alturaNivel = plano.niveles.find((n) => n.numero === nivel)?.altura ?? plano3d.alturaPiso;
+  const base = Math.max(alturaNivel, ...muros.map((e) => (e.forma === "poligono" ? e.base + e.altura : 0)));
+  const eje = maxX - minX >= maxY - minY ? "x" : "y";
+  const medio = (eje === "x" ? maxY - minY : maxX - minX) / 2;
+  return { minX, minY, maxX, maxY, base, alto: medio * PENDIENTE, eje };
 }
 
 /** Muros de los pisos de abajo: gris del tema, translúcidos para que no tapen el piso elegido. */
@@ -99,6 +149,7 @@ export function escenaDelNivel(
   marcadores: MarcadorHallazgo[],
   semaforoZonas: Map<string, Prioridad>,
   conAbajo = true,
+  conTecho = false,
 ): EscenaNivel {
   const alturaNivel = plano.niveles.find((n) => n.numero === nivel)?.altura ?? plano3d.alturaPiso;
   const conSemaforo = capas.hallazgos ? semaforoZonas : new Map<string, Prioridad>();
@@ -142,14 +193,16 @@ export function escenaDelNivel(
       }))
     : [];
 
-  const techo = Math.max(alturaNivel, ...solidos.map((s) => s.base + s.altura));
+  const techo = conTecho ? techoDelNivel(plano, nivel) : null;
+  const tope = techo ? techo.base + techo.alto : Math.max(alturaNivel, ...solidos.map((s) => s.base + s.altura));
   return {
     abajo,
+    techo,
     zonas,
     solidos,
     lineas,
     marcadores: capas.hallazgos ? marcadores : [],
-    alturaMarcador: Math.max(plano3d.alturaMarcador, techo + 0.4),
+    alturaMarcador: Math.max(plano3d.alturaMarcador, tope + 0.4),
     alturaNivel,
   };
 }
@@ -163,12 +216,13 @@ export function escalaMarcador(plano: Plano): number {
  * Cámara inicial: en diagonal desde abajo a la derecha del plano, mirando el centro
  * del piso, a una distancia que deja ver el piso entero también en un celular.
  */
-export function encuadre(plano: Plano, alturaNivel: number): { posicion: Vec3; objetivo: Vec3; distanciaMax: number } {
+export function encuadre(plano: Plano, alturaNivel: number, alto = alturaNivel): { posicion: Vec3; objetivo: Vec3; distanciaMax: number } {
   const lado = Math.max(plano.ancho, plano.largo, 4);
-  const d = lado * 1.15;
+  // Con techo la casa crece hacia arriba: la cámara se aleja lo justo para verla entera.
+  const d = lado * 1.15 + Math.max(0, alto - alturaNivel) * 1.5;
   return {
     posicion: [d * 0.55, d * 0.85 + alturaNivel, d * 0.95],
-    objetivo: [0, alturaNivel * 0.3, 0],
+    objetivo: [0, Math.max(alturaNivel * 0.3, alto * 0.3), 0],
     distanciaMax: lado * 4,
   };
 }

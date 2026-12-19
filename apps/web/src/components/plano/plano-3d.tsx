@@ -20,8 +20,11 @@ import {
   escenaDelNivel,
   GROSOR_LOSA,
   RADIO_LINEA,
+  techoDelNivel,
+  ultimoNivel,
   type Linea,
   type Solido,
+  type Techo,
 } from "../../lib/plano/escena3d.ts";
 import { cajaDe, centroide, hallazgosDelNivel, semaforoPorRecinto } from "../../lib/plano/geometria.ts";
 import type { EstadoVisor } from "./visor-plano.tsx";
@@ -29,19 +32,23 @@ import type { EstadoVisor } from "./visor-plano.tsx";
 /** Un toque que mueve el dedo más que esto es un giro de cámara, no una selección. */
 const ARRASTRE_PX = 6;
 
-export function Plano3D({ plano, nivel, capas, conAbajo, hallazgos, seleccionado, onSeleccionar }: EstadoVisor) {
+export function Plano3D({ plano, nivel, capas, conAbajo, conTecho, hallazgos, seleccionado, onSeleccionar }: EstadoVisor) {
   const { marcadores } = useMemo(() => hallazgosDelNivel(plano, hallazgos, nivel), [plano, hallazgos, nivel]);
   const semaforoZonas = useMemo(() => semaforoPorRecinto(marcadores), [marcadores]);
   const escena = useMemo(
-    () => escenaDelNivel(plano, nivel, capas, marcadores, semaforoZonas, conAbajo),
-    [plano, nivel, capas, marcadores, semaforoZonas, conAbajo],
+    () => escenaDelNivel(plano, nivel, capas, marcadores, semaforoZonas, conAbajo, conTecho),
+    [plano, nivel, capas, marcadores, semaforoZonas, conAbajo, conTecho],
   );
   // Con pisos abajo, la losa del piso elegido se ve a través: así se ven las piezas de abajo.
   const opacidadLosa = escena.abajo.length > 0 ? 0.55 : 1;
   const fondo = Math.min(0, ...escena.abajo.map((a) => a.desnivel));
   const centro = useMemo(() => centroPlano(plano), [plano]);
   // La cámara parte encuadrando el plano; al cambiar de piso no se mueve.
-  const [camara] = useState(() => encuadre(plano, escena.alturaNivel));
+  const [camara] = useState(() => {
+    const ultimo = ultimoNivel(plano);
+    const techo = conTecho && ultimo !== null ? techoDelNivel(plano, ultimo) : null;
+    return encuadre(plano, escena.alturaNivel, techo ? techo.base + techo.alto : escena.alturaNivel);
+  });
   const escala = escalaMarcador(plano);
   const nombreNivel = plano.niveles.find((n) => n.numero === nivel)?.nombre ?? `Nivel ${nivel}`;
 
@@ -123,6 +130,8 @@ export function Plano3D({ plano, nivel, capas, conAbajo, hallazgos, seleccionado
         {escena.lineas.map((l) => (
           <Cañeria key={l.id} linea={l} centro={centro} />
         ))}
+
+        {escena.techo && <Techo3D techo={escena.techo} centro={centro} />}
 
         {escena.marcadores.map(({ hallazgo, punto }) => (
           <Marcador
@@ -242,6 +251,52 @@ function Prisma({
 
 function Muro({ solido: s, centro }: { solido: Solido; centro: Punto }) {
   return <Prisma contorno={s.contorno} centro={centro} base={s.base} altura={s.altura} color={s.color} opacidad={s.opacidad} bordes={0.3} />;
+}
+
+/** Techo a dos aguas: dos faldones y dos tímpanos, en gris claro con bordes. */
+function Techo3D({ techo: t, centro }: { techo: Techo; centro: Punto }) {
+  const { geometria, bordes } = useMemo(() => {
+    const v = (x: number, y: number, h: number) => aTres({ x, y }, h, centro);
+    const b = t.base;
+    const c = t.base + t.alto;
+    const A = v(t.minX, t.minY, b);
+    const B = v(t.maxX, t.minY, b);
+    const C = v(t.maxX, t.maxY, b);
+    const D = v(t.minX, t.maxY, b);
+    let caras: [number, number, number][][];
+    if (t.eje === "x") {
+      const ym = (t.minY + t.maxY) / 2;
+      const R1 = v(t.minX, ym, c);
+      const R2 = v(t.maxX, ym, c);
+      caras = [[A, B, R2], [A, R2, R1], [C, D, R1], [C, R1, R2], [A, R1, D], [B, C, R2]];
+    } else {
+      const xm = (t.minX + t.maxX) / 2;
+      const R1 = v(xm, t.minY, c);
+      const R2 = v(xm, t.maxY, c);
+      caras = [[A, R1, R2], [A, R2, D], [B, C, R2], [B, R2, R1], [A, B, R1], [D, R2, C]];
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(caras.flat(2), 3));
+    g.computeVertexNormals();
+    return { geometria: g, bordes: new THREE.EdgesGeometry(g, 20) };
+  }, [t, centro]);
+  useEffect(
+    () => () => {
+      geometria.dispose();
+      bordes.dispose();
+    },
+    [geometria, bordes],
+  );
+  return (
+    <group>
+      <mesh geometry={geometria}>
+        <meshStandardMaterial color={neutro.bordeFuerte} side={THREE.DoubleSide} roughness={0.85} />
+      </mesh>
+      <lineSegments geometry={bordes}>
+        <lineBasicMaterial color={neutro.tinta} transparent opacity={0.45} />
+      </lineSegments>
+    </group>
+  );
 }
 
 /** Cañería, canalización o ducto: un tubo por el recorrido, a su altura. */
