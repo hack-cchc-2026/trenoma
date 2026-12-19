@@ -13,7 +13,8 @@ export const AVISO_SIN_TEXTO = {
 } as const;
 
 /** Cuando el modelo no contestó dentro del tiempo máximo. Sin esto, el chat quedaba en blanco. */
-export const AVISO_SIN_TIEMPO = "El modelo de IA está muy lento y no alcanzó a responder. Intenta de nuevo en un minuto.";
+export const AVISO_SIN_TIEMPO =
+  "El modelo de IA está muy lento y no alcanzó a responder, así que no quedó nada guardado. Intenta de nuevo en un minuto. Si se repite, avísale a la jefa de obra para que revise el modelo en Ajustes.";
 
 /** Cuando el proveedor corta por cantidad de llamadas, como el plan gratuito de Gemini (15 por minuto). */
 export const AVISO_LIMITE =
@@ -23,6 +24,28 @@ export const AVISO_LIMITE =
 export function esLimite(e: unknown): boolean {
   if (RetryError.isInstance(e)) return esLimite(e.lastError);
   return APICallError.isInstance(e) && e.statusCode === 429;
+}
+
+/**
+ * Qué decirle a la persona cuando el proveedor de IA rechaza la llamada, o null si el error no es del proveedor.
+ * Son los mismos casos que `explicar` de ia.ts (Ajustes), pero sin la URL ni la llave: lo lee también el capataz.
+ */
+export function avisoDelProveedor(e: unknown): string | null {
+  if (RetryError.isInstance(e)) return avisoDelProveedor(e.lastError);
+  if (esLimite(e)) return AVISO_LIMITE;
+  if (!APICallError.isInstance(e)) return null;
+  const { statusCode } = e;
+  if (statusCode === 401 || statusCode === 403) {
+    return "El servicio de IA rechazó la llave (puede estar vencida o mal copiada). La jefa de obra lo revisa en Ajustes con Probar conexión.";
+  }
+  if (statusCode === 402) return "El servicio de IA se quedó sin saldo o sin cuota. La jefa de obra lo revisa en Ajustes.";
+  if (statusCode === 404) return "El modelo de IA elegido ya no existe o cambió de nombre. La jefa de obra elige otro en Ajustes.";
+  if (statusCode && statusCode >= 500) return `El servicio de IA está con problemas (${statusCode}). Intenta de nuevo en un minuto.`;
+  const texto = `${e.message} ${e.cause instanceof Error ? e.cause.message : ""}`;
+  if (/ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|fetch failed|Cannot connect/i.test(texto)) {
+    return "No se pudo conectar con el servicio de IA. Intenta de nuevo en un minuto. Si sigue igual, la jefa de obra lo revisa en Ajustes.";
+  }
+  return null;
 }
 
 const TIEMPO_CIERRE_MS = 30_000;

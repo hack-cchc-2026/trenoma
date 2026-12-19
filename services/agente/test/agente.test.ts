@@ -6,7 +6,7 @@ import { MAX_PASOS } from "../src/agente.ts";
 import type { Alcance, Base } from "../src/base.ts";
 import { crearHerramientas } from "../src/herramientas.ts";
 import { INSTRUCCIONES } from "../src/instrucciones.ts";
-import { andes, biobio, bodeguero, chatear, crearBase, dice, modeloCon, modeloLimitado, modeloPegado } from "./apoyo.ts";
+import { andes, appDe, biobio, bodeguero, chatear, crearBase, dice, modeloCon, modeloConError, modeloLimitado, modeloMudo, modeloPegado } from "./apoyo.ts";
 
 const { pg, base, sinRls } = await crearBase();
 
@@ -390,7 +390,19 @@ test("si el modelo no contesta a tiempo, la persona lo sabe y puede intentar de 
   // Pasó con Gemini muy lento: a los 2 minutos el chat quedaba en blanco, sin aviso.
   const r = await chatear(base, modeloPegado(), andes, [dice("¿Qué planos hay?")], andes.obra_id, 200);
   assert.equal(r.status, 200);
-  assert.match(textoDelChat(r.texto), /no alcanzó a responder.*[Ii]ntenta de nuevo/);
+  assert.match(textoDelChat(r.texto), /no alcanzó a responder.*no quedó nada guardado.*[Ii]ntenta de nuevo/);
+});
+
+test("si el modelo no empieza a contestar, el chat avisa antes del tope total", async () => {
+  // Con Gemini saturado el aviso llegaba a los 120 s. Ahora se corta cuando no llega el primer trozo.
+  const inicio = Date.now();
+  const r = await appDe(base, andes, modeloMudo(), 60_000, 200).request("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ obra_id: andes.obra_id, messages: [dice("¿Qué planos hay?")] }),
+  });
+  assert.match(textoDelChat(await r.text()), /no alcanzó a responder/);
+  assert.ok(Date.now() - inicio < 20_000, "no esperó el tope total");
 });
 
 test("si se acaba el tiempo después de guardar, el chat dice que la propuesta quedó lista", async () => {
@@ -410,6 +422,23 @@ test("si el proveedor corta por límite de llamadas, el chat lo dice como respue
   assert.match(textoDelChat(a_medias.texto), /límite de uso/);
   // Y si ya guardó, dice que quedó.
   const guardado = await chatear(base, modeloLimitado(proponer()), andes, [dice("Hay filtración en el baño del 204")]);
+  assert.match(textoDelChat(guardado.texto), /propuesta lista/);
+});
+
+test("si el proveedor rechaza la llamada, el chat dice la causa y a quién avisar", async () => {
+  // Antes todo terminaba en «El agente tuvo una falla» y el navegador mostraba «Revisa la señal».
+  for (const [codigo, causa] of [
+    [401, /rechazó la llave.*Ajustes/],
+    [403, /rechazó la llave/],
+    [402, /sin saldo o sin cuota/],
+    [404, /ya no existe o cambió de nombre.*Ajustes/],
+    [503, /con problemas \(503\)/],
+  ] as const) {
+    const r = await chatear(base, modeloConError(codigo), andes, [dice("¿Qué planos hay?")]);
+    assert.match(textoDelChat(r.texto), causa, `código ${codigo}`);
+    assert.doesNotMatch(r.texto, /"type":"error"|tuvo una falla|modelo\.example/);
+  }
+  const guardado = await chatear(base, modeloConError(401, proponer()), andes, [dice("Hay filtración en el baño del 204")]);
   assert.match(textoDelChat(guardado.texto), /propuesta lista/);
 });
 

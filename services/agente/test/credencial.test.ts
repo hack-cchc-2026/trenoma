@@ -86,7 +86,13 @@ test("el capataz escanea: llegada, repetida y salida, y la credencial lo muestra
   assert.equal(ResultadoEscaneo.parse((await escanear(qr)).cuerpo).ya_estaba, true);
   assert.equal((await ver()).llego_en, llegada.cuando);
 
-  assert.equal(ResultadoEscaneo.parse((await escanear(qr, false)).cuerpo).ya_estaba, false);
+  // La misma captura no sirve para marcar la salida: hace falta el QR que sigue.
+  const reusado = await escanear(qr, false);
+  assert.equal(reusado.status, 409);
+  assert.match(JSON.stringify(reusado.cuerpo), /ya se usó/);
+  const salida = crearQR(llave, credencial.id, Date.now() + 30_000);
+  assert.equal(ResultadoEscaneo.parse((await escanear(salida, false)).cuerpo).ya_estaba, false);
+  assert.equal((await escanear(qr)).status, 409, "un QR anterior al último aceptado no sirve");
   const c = await ver();
   assert.equal(c.llego_en, null);
   assert.equal(c.asistencia.length, 1);
@@ -103,9 +109,11 @@ test("no pasan un QR viejo, adelantado, cambiado, anulado, de otra empresa ni de
   const ahora = Date.now();
   const marcar = (ms: number) => escanearCredencial(motor, base, andes.token, { obra_id: andes.obra_id, qr: crearQR(llave, credencial.id, ms), presente: true }, ahora);
   await assert.rejects(marcar(ahora - 90_000), /ya venció/);
+  await assert.rejects(marcar(ahora - 60_000), /ya venció/, "una captura de hace un minuto ya no sirve");
   await assert.rejects(marcar(ahora + 60_000), /ya venció/);
-  await marcar(ahora - 60_000);
+  await marcar(ahora - 30_000);
   await marcar(ahora + 30_000);
+  await assert.rejects(marcar(ahora), /ya se usó/, "uno anterior al último aceptado no sirve");
 
   const qr = crearQR(llave, credencial.id, ahora);
   const [m, id, paso, firma] = qr.split(".") as [string, string, string, string];

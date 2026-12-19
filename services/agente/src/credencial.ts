@@ -11,9 +11,20 @@ import type { Motor } from "./vivo/motor.ts";
 const LETRAS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const LARGO = 10;
 const DURA = "48 hours";
-/** Cuántos QR atrás y adelante se aceptan: el que se ve, el que acaba de cambiar y relojes algo corridos. */
-const ATRAS = 2;
+/**
+ * Cuántos QR atrás y adelante se aceptan: el que se ve, el que acaba de cambiar y un reloj algo adelantado.
+ * La app ya corrige su reloj con `Credencial.ahora`, así que una captura sirve como mucho 60 s.
+ */
+const ATRAS = 1;
 const ADELANTE = 1;
+
+/**
+ * Último QR aceptado de cada credencial, para que la misma captura no sirva dos veces (por ejemplo, para marcar la
+ * llegada y después la salida). Vive en memoria: alcanza porque un QR vence en 60 s. Una segunda lectura del mismo
+ * QR para lo mismo, en la misma obra, se acepta: la cámara suele leer dos veces y no marca nada nuevo.
+ */
+const usados = new Map<string, { paso: number; presente: boolean; obra_id: string }>();
+const QR_USADO = "Este QR ya se usó. Pídele que muestre el que tiene ahora en la app";
 
 const huella = (texto: string) => createHash("sha256").update(texto).digest("hex");
 const huellaLlave = (llave: string) => huella(`moduar-llave:${llave}`);
@@ -100,6 +111,24 @@ export async function escanearCredencial(motor: Motor, base: Base, token: Token,
   const atraso = Math.floor(ahora / PASO_QR_MS) - paso;
   if (atraso > ATRAS || atraso < -ADELANTE) throw new ErrorAgente("estado_invalido", "Este QR ya venció. Pídele que abra su credencial en la app");
 
-  const { trabajador, cuadrilla, cambio, cuando } = await marcar(motor, base, token, { obra_id, trabajador_id: credencial.trabajador_id, presente }, "con su credencial");
-  return { trabajador, cuadrilla, presente, ya_estaba: !cambio, cuando };
+  const previo = usados.get(id);
+  if (previo && (paso < previo.paso || (paso === previo.paso && (previo.presente !== presente || previo.obra_id !== obra_id)))) {
+    throw new ErrorAgente("estado_invalido", QR_USADO);
+  }
+  // Se reserva antes de marcar, sin esperas entre medio: dos lecturas a la vez de la misma captura no pasan las dos.
+  const nuevo = { paso, presente, obra_id };
+  usados.set(id, nuevo);
+  for (const [otro, u] of usados) if (u.paso < paso - ATRAS - ADELANTE) usados.delete(otro);
+
+  try {
+    const { trabajador, cuadrilla, cambio, cuando } = await marcar(motor, base, token, { obra_id, trabajador_id: credencial.trabajador_id, presente }, "con su credencial");
+    return { trabajador, cuadrilla, presente, ya_estaba: !cambio, cuando };
+  } catch (e) {
+    // No se marcó: el QR sigue sirviendo.
+    if (usados.get(id) === nuevo) {
+      if (previo) usados.set(id, previo);
+      else usados.delete(id);
+    }
+    throw e;
+  }
 }

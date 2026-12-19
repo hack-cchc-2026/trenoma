@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -132,6 +132,18 @@ test("lo guardado con un proveedor que ya no existe vuelve al valor por defecto"
   const ia = crearServicioIA({ archivo, env: {} });
   assert.equal(ConfigIA.parse(await ia.ver("e-1")).origen, "sin_configurar");
   assert.equal(await ia.modeloPara("e-1"), null);
+});
+
+test("un archivo dañado se aparta y Ajustes sigue sirviendo para elegir el modelo de nuevo", async () => {
+  const archivo = archivoNuevo();
+  mkdirSync(dirname(archivo), { recursive: true });
+  writeFileSync(archivo, '{"e-1": {"proveedor": "openai", ');
+  const ia = crearServicioIA({ archivo, env: {} });
+  assert.equal(ConfigIA.parse(await ia.ver("e-1")).origen, "sin_configurar");
+  assert.equal(await ia.modeloPara("e-1"), null);
+  await ia.guardar("e-1", { proveedor: "openai", url: "https://ia.example/v1", modelo: "m", llave: SECRETA }, carla);
+  assert.equal(ConfigIA.parse(await crearServicioIA({ archivo, env: {} }).ver("e-1")).modelo, "m");
+  assert.ok(readdirSync(dirname(archivo)).some((f) => f.startsWith("ia.json.danado-")), "el dañado queda para revisarlo");
 });
 
 test("la llave del .env sirve solo para su mismo servicio", async () => {
