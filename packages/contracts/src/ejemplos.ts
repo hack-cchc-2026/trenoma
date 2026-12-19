@@ -6,13 +6,30 @@
  */
 import type { PersonaRef, Rol } from "./comun.ts";
 import type { Asignacion, Hallazgo, Zona } from "./hallazgo.ts";
-import type { Cuadrilla, Empresa, FilaRecinto, Obra, Partida } from "./obra.ts";
+import type { Cuadrilla, Empresa, FilaRecinto, Obra, Partida, Proyecto } from "./obra.ts";
 import type { CapaPlano, ElementoPlano, Nivel, Plano, Punto, Recinto } from "./plano.ts";
 import type { Quien, Registro } from "./registro.ts";
 import type { Token } from "./token.ts";
 
 export const empresa: Empresa = { id: "emp-andes", nombre: "Constructora Andes Sur (ficticia)" };
-export const obra: Obra = { id: "obra-aromos", empresa_id: empresa.id, nombre: "Edificio Los Aromos" };
+/** Proyectos de la empresa: el primero tiene la obra con datos; los demás, construcciones vacías. */
+export const proyectos: Proyecto[] = [
+  {
+    id: "pro-aromos",
+    empresa_id: empresa.id,
+    nombre: "Condominio Los Aromos",
+    ubicacion: "Ñuñoa, Santiago",
+    descripcion: "Dos edificios de departamentos con subterráneo común",
+  },
+  { id: "pro-maipu", empresa_id: empresa.id, nombre: "Plaza Maipú", ubicacion: "Maipú, Santiago", descripcion: null },
+];
+export const obra: Obra = { id: "obra-aromos", empresa_id: empresa.id, nombre: "Edificio Los Aromos", proyecto_id: "pro-aromos" };
+/** Todas las construcciones de la empresa. Solo `obra` trae plano, hallazgos y registro. */
+export const obras: Obra[] = [
+  obra,
+  { id: "obra-aromos-b", empresa_id: empresa.id, nombre: "Torre B Los Aromos", proyecto_id: "pro-aromos" },
+  { id: "obra-maipu-1", empresa_id: empresa.id, nombre: "Edificio Plaza Maipú", proyecto_id: "pro-maipu" },
+];
 const deObra = { empresa_id: empresa.id, obra_id: obra.id };
 
 /** Un usuario por rol, con la forma del token ya verificado. Vence en 2030. */

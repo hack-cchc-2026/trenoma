@@ -1,9 +1,9 @@
--- Datos ficticios: 2 empresas, una obra cada una, usuarios, partidas, cuadrillas y
+-- Datos ficticios: 2 empresas, un proyecto con sus construcciones (obras) cada una, usuarios, partidas, cuadrillas y
 -- planilla de recintos. Personas, empresas y direcciones son inventadas.
 -- Se corre después de db/migrations. Se puede repetir: lo que ya existe no se toca.
 --
 -- Ids fijos: aaaaaaaa-… es Andes Sur y bbbbbbbb-… es Biobío Norte.
--- 1 empresa · 2 obra · 1xx usuarios · 2xx partidas · 3xx cuadrillas · 4xx trabajadores · 5xx recintos
+-- 1 empresa · 2 obra · 3 proyecto · 1xx usuarios · 2xx partidas · 3xx cuadrillas · 4xx trabajadores · 5xx recintos
 
 begin;
 
@@ -13,8 +13,14 @@ insert into public.empresa (id, nombre) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 'Constructora Andes Sur (ficticia)')
 on conflict do nothing;
 
-insert into public.obra (id, empresa_id, nombre) values
-  ('aaaaaaaa-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000001', 'Edificio Los Aromos')
+insert into public.proyecto (id, empresa_id, nombre, ubicacion, descripcion) values
+  ('aaaaaaaa-0000-4000-8000-000000000003', 'aaaaaaaa-0000-4000-8000-000000000001', 'Condominio Los Aromos',
+   'Ñuñoa, Santiago', 'Dos edificios de departamentos con subterráneo común')
+on conflict do nothing;
+
+insert into public.obra (id, empresa_id, nombre, proyecto_id) values
+  ('aaaaaaaa-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000001', 'Edificio Los Aromos',
+   'aaaaaaaa-0000-4000-8000-000000000003')
 on conflict do nothing;
 
 insert into public.usuario (id, empresa_id, nombre, email, rol) values
@@ -88,8 +94,14 @@ insert into public.empresa (id, nombre) values
   ('bbbbbbbb-0000-4000-8000-000000000001', 'Constructora Biobío Norte (ficticia)')
 on conflict do nothing;
 
-insert into public.obra (id, empresa_id, nombre) values
-  ('bbbbbbbb-0000-4000-8000-000000000002', 'bbbbbbbb-0000-4000-8000-000000000001', 'Condominio El Roble')
+insert into public.proyecto (id, empresa_id, nombre, ubicacion) values
+  ('bbbbbbbb-0000-4000-8000-000000000003', 'bbbbbbbb-0000-4000-8000-000000000001', 'Parque El Roble',
+   'Chiguayante, Biobío')
+on conflict do nothing;
+
+insert into public.obra (id, empresa_id, nombre, proyecto_id) values
+  ('bbbbbbbb-0000-4000-8000-000000000002', 'bbbbbbbb-0000-4000-8000-000000000001', 'Condominio El Roble',
+   'bbbbbbbb-0000-4000-8000-000000000003')
 on conflict do nothing;
 
 insert into public.usuario (id, empresa_id, nombre, email, rol) values
@@ -149,5 +161,17 @@ insert into public.recinto (id, empresa_id, obra_id, codigo, nombre, nivel, m2) 
   ('bbbbbbbb-0000-4000-8000-000000000519', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C2-P2', 'Casa 2 · Pasillo', 2, 9),
   ('bbbbbbbb-0000-4000-8000-000000000520', 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'C2-ES', 'Casa 2 · Escritorio', 2, 12)
 on conflict do nothing;
+
+-- ─── Proyectos en una base que ya tenía las obras ──────────────────────────
+-- 0007 agrupa las obras viejas en "Proyecto principal"; aquí pasan a su proyecto real.
+
+update public.obra set proyecto_id = 'aaaaaaaa-0000-4000-8000-000000000003'
+where id = 'aaaaaaaa-0000-4000-8000-000000000002';
+update public.obra set proyecto_id = 'bbbbbbbb-0000-4000-8000-000000000003'
+where id = 'bbbbbbbb-0000-4000-8000-000000000002';
+delete from public.proyecto p
+where p.nombre = 'Proyecto principal'
+  and p.empresa_id in ('aaaaaaaa-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000001')
+  and not exists (select 1 from public.obra o where o.proyecto_id = p.id);
 
 commit;

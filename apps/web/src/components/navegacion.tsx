@@ -1,12 +1,13 @@
 "use client";
 
 import { cn } from "@trenoma/ui";
-import { ClipboardCheck, History, Map, MessageSquare, Settings } from "lucide-react";
+import { ClipboardCheck, FolderKanban, History, Map, MessageSquare, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { RutaSeccion } from "@/lib/secciones";
 
 const ICONO = {
+  "/proyectos": FolderKanban,
   "/reportar": MessageSquare,
   "/aprobar": ClipboardCheck,
   "/plano": Map,
@@ -15,14 +16,14 @@ const ICONO = {
 } as const;
 
 /** Abajo en el celular, a mano del pulgar; arriba en pantallas grandes. */
-export function Navegacion({ secciones }: { secciones: { ruta: RutaSeccion; etiqueta: string }[] }) {
+export function Navegacion({ secciones }: { secciones: { ruta: RutaSeccion; etiqueta: string; escritorio?: boolean }[] }) {
   const actual = usePathname();
   return (
     <nav
       aria-label="Secciones"
       className="order-last flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:order-none md:gap-2 md:border-t-0 md:border-b md:px-4 md:pb-0"
     >
-      {secciones.map(({ ruta, etiqueta }) => {
+      {secciones.map(({ ruta, etiqueta, escritorio }) => {
         const Icono = ICONO[ruta];
         const activa = actual === ruta;
         return (
@@ -32,6 +33,7 @@ export function Navegacion({ secciones }: { secciones: { ruta: RutaSeccion; etiq
             aria-current={activa ? "page" : undefined}
             className={cn(
               "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-sm font-semibold transition-colors hover:bg-muted md:min-h-11 md:flex-none md:flex-row md:gap-2 md:px-3",
+              escritorio && "max-md:hidden",
               activa
                 ? "bg-primary-soft text-primary-ink shadow-[inset_0_2px_0_var(--color-foreground)] hover:bg-primary-soft md:shadow-[inset_0_-2px_0_var(--color-foreground)]"
                 : "text-muted-foreground hover:text-foreground",

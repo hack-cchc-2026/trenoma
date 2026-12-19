@@ -8,7 +8,7 @@ import { connection } from "next/server";
 import { cache } from "react";
 import { configSupabase, modoEjemplo } from "./entorno";
 import { INICIO, SECCIONES, type RutaSeccion } from "./secciones";
-import { obrasDeSesion } from "./obra";
+import { obraActual, obrasDeSesion } from "./obra";
 import { crearSupabase } from "./supabase";
 
 export const COOKIE_EJEMPLO = "modo_ejemplo_rol";
@@ -52,9 +52,9 @@ export async function exigirSeccion(ruta: RutaSeccion): Promise<Token> {
 /** Nombres para el encabezado: empresa y obra de la sesión (con Supabase, leídas con su token). */
 export async function nombresDe(token: Token, obraId?: string): Promise<{ empresa: string; obra: string }> {
   // Nombre corto: a 390 px el completo no deja ver el rol.
-  if (modoEjemplo()) return { empresa: "Andes Sur", obra: obra.nombre };
-  const { empresa, obras } = await obrasDeSesion();
-  const actual = obras.find((o) => o.id === obraId) ?? obras[0];
+  const actual = await obraActual(obraId);
+  if (modoEjemplo()) return { empresa: "Andes Sur", obra: actual?.nombre ?? obra.nombre };
+  const { empresa } = await obrasDeSesion();
   return { empresa: corto(empresa ?? token.empresa_id), obra: actual?.nombre ?? "Sin obra asignada" };
 }
 

@@ -7,6 +7,8 @@ import * as C from "./index.ts";
 test("los ejemplos cumplen los contratos", () => {
   C.Empresa.parse(ej.empresa);
   C.Obra.parse(ej.obra);
+  for (const p of ej.proyectos) C.Proyecto.parse(p);
+  for (const o of ej.obras) assert.ok(ej.proyectos.some((p) => p.id === C.Obra.parse(o).proyecto_id));
   z.record(C.Rol, C.Token).parse(ej.usuarios);
   z.array(C.Partida).parse(ej.partidas);
   z.array(C.Cuadrilla).parse(ej.cuadrillas);

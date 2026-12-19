@@ -10,11 +10,13 @@ Esquema de Supabase Postgres, RLS por `empresa_id`, login con roles y registro d
 - `migrations/0004_codigo_hallazgo.sql`: si un hallazgo llega sin `codigo`, la base pone el siguiente de la obra (`H-001`, `H-002`…).
 - `migrations/0005_search_path.sql`: `search_path` fijo en las funciones de `app` (aviso del revisor de Supabase).
 - `migrations/0006_nivel_servicio.sql`: vencimiento y estado de servicio del semáforo en `hallazgo_contrato` (ver abajo).
+- `migrations/0007_proyectos.sql`: proyectos de cada empresa; una construcción es una `obra` con `proyecto_id`. Crean proyectos y construcciones la jefa de obra y el administrador de contrato. Las obras que ya existían quedan en "Proyecto principal" (el seed las pasa a su proyecto real).
 - `local/00_supabase.sql`: roles y `auth.*` de Supabase para el Postgres local. **No correr en Supabase.**
 - `pruebas/aislamiento.sql`: prueba de aislamiento entre empresas y de las reglas. Deshace todo al terminar.
 - `pruebas/vistas.sql`: prueba de las vistas de 0003 e imprime muestras JSON. Deshace todo al terminar.
 - `pruebas/codigo.sql`: prueba del correlativo de 0004. Deshace todo al terminar.
 - `pruebas/servicio.sql`: prueba del nivel de servicio de 0006, con horas fijas. Deshace todo al terminar.
+- `pruebas/proyectos.sql`: proyectos y construcciones por empresa: quién crea, sin mezclar empresas. Deshace todo al terminar.
 - `aplicar.sh`: carga migraciones y seed y corre las pruebas.
 
 ## Aplicar

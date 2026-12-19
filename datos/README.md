@@ -1,6 +1,6 @@
 # DATOS · datos
 
-Datos de partida, siempre ficticios: 2 empresas con una obra cada una, sus usuarios, partidas, cuadrillas y recintos.
+Datos de partida, siempre ficticios: 2 empresas con un proyecto y una obra (construcción) cada una, sus usuarios, partidas, cuadrillas y recintos.
 
 | Archivo | Qué trae |
 |---|---|
