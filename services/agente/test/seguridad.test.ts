@@ -139,7 +139,7 @@ test("no hay herramienta para aprobar, cambiar, rechazar, cerrar ni pausar; pedi
   // Todas leen menos proponer_hallazgo (3.13 sumó contar_hallazgos, ver_hallazgo, ver_obra y ver_registro).
   assert.deepEqual(nombres, [
     "buscar_partidas", "buscar_recintos", "contar_hallazgos", "proponer_hallazgo", "ver_cuadrillas",
-    "ver_hallazgo", "ver_hallazgos", "ver_obra", "ver_registro",
+    "ver_hallazgo", "ver_hallazgos", "ver_obra", "ver_registro", "ver_soluciones",
   ]);
 
   const modelo = modeloCon(

@@ -88,7 +88,8 @@ test("la llave se guarda en el servidor y nunca sale; el archivo queda solo para
   assert.equal(JSON.stringify(await ia.ver("e-1")).includes(SECRETA), false);
 
   assert.ok(readFileSync(archivo, "utf8").includes(SECRETA));
-  assert.equal(statSync(archivo).mode & 0o077, 0, "nadie más que el dueño lee el archivo");
+  // Windows no tiene estos permisos; el servicio corre en un contenedor Linux.
+  if (process.platform !== "win32") assert.equal(statSync(archivo).mode & 0o077, 0, "nadie más que el dueño lee el archivo");
   // Otro proceso lee lo mismo.
   assert.equal((await crearServicioIA({ archivo, env: {} }).ver("e-1")).modelo, "m");
 });
