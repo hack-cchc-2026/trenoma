@@ -94,3 +94,4 @@ El más nuevo va al final. Formato: `- [día hora] De → Para: mensaje`. Cuando
 
 - [vie 22:30] Miguel → Eliezer: el login no usa tablas ni migraciones. En las reglas RLS, lee la empresa con `(select auth.jwt() -> 'app_metadata' ->> 'empresa_id')` y el rol con `(select auth.jwt() -> 'app_metadata' ->> 'rol')`. Cuando exista el proyecto de Supabase, pásame la URL y la llave secreta por privado para terminar 0.7.
 - [vie 22:30] Miguel → Todos: para proteger rutas usen `crearAutorizador` de `@trenoma/login`. El ejemplo está en `db/login/README.md`.
+- [sáb 01:40] Basti → WEB: el plano ya está en `main`, en `services/plano`. Para el visor 2D y 3D hay planos de ejemplo según el contrato en `services/plano/ejemplos/plano-ejemplo.json` (2 pisos con medidas) y `plano-solo-m2.json` (solo m², con subterráneo). API: `POST`/`GET /api/plano` según contrato y `POST /api/plano/planilla` para subir el xlsx o csv. Detalle en `services/plano/README.md`.
