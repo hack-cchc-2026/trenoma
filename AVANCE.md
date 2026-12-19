@@ -60,7 +60,7 @@ Fuera del canvas: el sistema de diseño `@trenoma/ui` está listo en `packages/u
 | 2.4 | WEB | L | Pantalla de aprobación de la jefa de obra: aprobar, cambiar o rechazar | sáb 17:30 | 0.9 | Miguel | Por probar | `/aprobar`: propuestas de a una (rojo primero), Aprobar, Cambiar (prioridad, cuadrilla, trabajador) y Rechazar, con motivo. Sin cuadrilla propuesta ofrece Asignar cuadrilla. Usa la API 1.10 con la sesión y `obraActual`. Probada en modo de ejemplo en 390 px y escritorio, y sus llamadas contra el agente real con base en memoria. Falta con Supabase real: login, cuadrillas y fotos firmadas. Cerrar un hallazgo terminado existe en la API, pero ninguna pantalla lo ofrece |
 | 2.5 | DATOS | L | Registro de acciones (quién, qué, cuándo, por qué) y botón para pausar el agente | sáb 17:30 | 0.6 | Eliezer | Por probar | `db/migrations/0003`: vistas `hallazgo_contrato` (con `orden` para la lista del día), `registro_contrato` y `estado_agente`; su columna `dato` pasa por el zod del contrato. Registro y pausa los escribe la base sola (0.6). `0004`: código `H-001…` automático. Pruebas `db/pruebas/*.sql`: TODO OK en Postgres 17 y muestras validadas con zod. Todo de una vez: `sh db/aplicar.sh`. Ya aplicado y probado en el Supabase real. Falta el botón en WEB |
 | 2.6 | AGENTE | L | Pruebas de aislamiento entre empresas y de prompt injection | sáb 18:30 | 0.8, 1.3 | Eliezer | En curso | |
-| 2.7 | ENTREGA | L | Guion de la demo de 3 minutos | sáb 18:30 | — | — | Libre | |
+| 2.7 | ENTREGA | L | Guion de la demo de 3 minutos | sáb 18:30 | — | Miguel | En curso | |
 | 2.8 | ENTREGA | — | **Integración 2:** núcleo congelado | sáb 19:00 | 2.1 a 2.6 | — | Libre | |
 
 ## Etapa 3 · Extras y entrega · sáb 19:00 a dom 01:00
