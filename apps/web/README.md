@@ -18,7 +18,7 @@ Antes de escribir UI: [packages/ui/DISENO.md](../../packages/ui/DISENO.md).
 | `/plano` | Todos | 1.2, 1.7 y 2.3 listos en modo de ejemplo: 2D y 3D con semáforo y lista del día |
 | `/aprobar` | Jefa de obra | 2.4 lista; falta probarla con cuentas reales |
 | `/registro` | Todos | 2.5 lista en modo de ejemplo; falta probarla con cuentas reales |
-| `/ajustes` | Jefa de obra | 3.10: modelo de IA del agente. Falta probarla con cuentas reales y Ollama |
+| `/ajustes` | Todos (modelo de IA: jefa de obra) | 3.4: WhatsApp de cada persona. 3.10: modelo de IA del agente. Falta probarla con cuentas reales, el puente de WhatsApp y Ollama |
 
 Los roles salen de `API` en `@trenoma/contracts`, en `src/lib/secciones.ts`. Toda pantalla nueva dentro de `src/app/(obra)` parte con `const token = await exigirSeccion("/ruta")`: el layout no basta para protegerla.
 
@@ -153,7 +153,7 @@ En el plano, la leyenda del semáforo es también el **filtro**: tres botones (H
 
 ## Ajustes: modelo de IA (tarea 3.10)
 
-`/ajustes` es solo de la jefa de obra. Muestra qué modelo usa el agente en su empresa (y si viene del `.env` o lo eligió alguien), y deja elegir:
+La sección del modelo de IA en `/ajustes` es solo de la jefa de obra. Muestra qué modelo usa el agente en su empresa (y si viene del `.env` o lo eligió alguien), y deja elegir:
 
 - **Ollama:** URL del PC (por defecto `http://localhost:11434`) y modelo. Sin llave.
 - **API compatible con OpenAI:** URL base terminada en `/v1`, modelo y llave.
@@ -174,3 +174,22 @@ La llave va del navegador al agente una sola vez y no vuelve: la pantalla solo s
 | `src/lib/ia/api.ts` | Llamadas al agente |
 | `src/lib/ia/servidor.ts` | Según el modo: memoria o agente |
 | `test/ia.test.ts` | Pruebas del formulario y las llamadas |
+
+## Ajustes: WhatsApp (tarea 3.4)
+
+Todos entran a `/ajustes` para registrar su WhatsApp, con el que reportan al agente por el puente
+(`services/whatsapp`). La jefa de obra ve además los números de toda su empresa y puede poner o corregir el de
+cualquiera (**Cambiar**). Solo celulares de Chile y sin repetir; eso lo decide el puente. Los números fijos del
+`.env` del puente salen como "Fijo en el servidor". Si el puente está vinculado, la sección dice a qué número
+escribirle.
+
+- **Modo de ejemplo:** los números quedan en memoria y nadie los recibe por WhatsApp.
+- **Con Supabase:** llama a `GET` y `PUT /api/whatsapp` del puente (`WHATSAPP_URL`) con el token de la sesión.
+
+| Archivo | Qué hace |
+|---|---|
+| `src/app/(obra)/ajustes/whatsapp.tsx` | Sección: tu número y, para la jefa, el de su equipo |
+| `src/app/(obra)/ajustes/acciones-whatsapp.ts` | Acción del servidor: revisa sesión y entrada |
+| `src/lib/whatsapp/api.ts` | Llamadas al puente y formato `+56 9 XXXX XXXX` |
+| `src/lib/whatsapp/servidor.ts` | Según el modo: memoria o puente |
+| `test/whatsapp.test.ts` | Pruebas de las llamadas |

@@ -48,6 +48,8 @@ services:
       # El navegador usa /api/... a través de nginx.
       AGENTE_URL: http://agente:4001
       PLANO_URL: http://plano:4003
+      # Ajustes → WhatsApp. Sin el perfil whatsapp, la pantalla avisa que el servicio no está corriendo.
+      WHATSAPP_URL: http://whatsapp:4004
 
   agente:
     <<: *node
@@ -70,7 +72,8 @@ services:
 
   # Puente de WhatsApp (Baileys), solo con --profile whatsapp. El QR para vincular el número
   # sale en los logs: docker compose -f infra/docker-compose.yml logs -f whatsapp
-  # La sesión vinculada queda en el volumen whatsapp-sesion. Ver services/whatsapp/README.md.
+  # La sesión vinculada y los números que registra cada persona en Ajustes quedan en el volumen
+  # whatsapp-datos. Ver services/whatsapp/README.md.
   whatsapp:
     <<: *node
     profiles: [whatsapp]
@@ -80,10 +83,11 @@ services:
       args:
         PAQUETE: "@trenoma/whatsapp"
     environment:
+      PORT: "4004"
       AGENTE_URL: http://agente:4001
-      WHATSAPP_SESION: /sesion-whatsapp
+      WHATSAPP_DATOS: /datos-whatsapp
     volumes:
-      - whatsapp-sesion:/sesion-whatsapp
+      - whatsapp-datos:/datos-whatsapp
     depends_on:
       - agente
 
@@ -127,4 +131,4 @@ networks:
 volumes:
   db-datos:
   agente-datos:
-  whatsapp-sesion:
+  whatsapp-datos:

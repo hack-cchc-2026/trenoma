@@ -27,6 +27,7 @@ function supabaseSimulado(exp = Math.floor(Date.now() / 1000) + 3600) {
     if (pathname === "/auth/v1/verify")
       return responder({ access_token: jwt(exp), refresh_token: "r-1", expires_in: 3600, expires_at: exp, token_type: "bearer", user: usuario });
     if (pathname === "/rest/v1/obra") return responder([{ id: "aaaaaaaa-0000-4000-8000-000000000002" }]);
+    if (pathname === "/rest/v1/usuario") return responder([{ id: "u-1", nombre: "Pedro Soto", rol: "capataz", email: "pedro@andes-sur.example" }]);
     if (pathname.startsWith("/storage/v1/object/fotos/")) return responder({ Key: "ok" });
     return responder({ message: "no existe" }, 404);
   };
@@ -51,7 +52,7 @@ test("abre la sesión real de la persona con un enlace de acceso y la reutiliza"
   assert.equal(llamadas[1]!.apikey, PUBLICA);
 });
 
-test("la obra y la foto se piden como la persona, nunca con la llave secreta", async () => {
+test("la obra, las personas y la foto se piden como la persona, nunca con la llave secreta", async () => {
   const { falso, llamadas } = supabaseSimulado();
   const sb = crearSupabase({ url: URL_SB, llaveSecreta: SECRETA, llavePublica: PUBLICA, fetch: falso });
   const sesion = await sb.sesion("pedro@andes-sur.example");
@@ -60,6 +61,7 @@ test("la obra y la foto se piden como la persona, nunca con la llave secreta", a
   const obra = await sb.obraPorDefecto(sesion);
   assert.equal(obra, "aaaaaaaa-0000-4000-8000-000000000002");
   const ruta = await sb.subirFoto(sesion, obra!, { mediaType: "image/jpeg", datos: Buffer.from("x") });
+  assert.equal((await sb.usuarios(sesion.jwt))[0]?.nombre, "Pedro Soto");
   assert.match(ruta!, /^aaaaaaaa-0000-4000-8000-000000000001\/aaaaaaaa-0000-4000-8000-000000000002\/[\w-]+\.jpg$/);
 
   for (const l of llamadas) {

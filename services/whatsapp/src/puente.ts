@@ -15,7 +15,8 @@ export interface Entrante {
 }
 
 export interface OpcionesPuente {
-  contactos: Map<string, Contacto>;
+  /** Quién es el dueño de ese teléfono: lo registrado en Ajustes o, de respaldo, el .env. */
+  buscar: (telefono: string) => Contacto | undefined;
   supabase: Supabase;
   /** Origen del agente, por ejemplo "http://agente:4001". */
   agenteUrl: string;
@@ -38,7 +39,7 @@ const MAX_PENDIENTES = 8;
 const MAX_RESPUESTA = 3500;
 
 export const TEXTOS = {
-  noRegistrado: "Este número no está registrado en MODUAR. Pídele a la jefa de obra que lo agregue.",
+  noRegistrado: "Este número no está registrado en MODUAR. Agrégalo en Ajustes de la app, o pídele a la jefa de obra que lo agregue.",
   soloTextoYFotos: "Por ahora entiendo texto y fotos. Escríbeme qué pasó y dónde, o manda una foto.",
   fotoPesada: "La foto es muy pesada. Mándala de nuevo como foto normal, no como documento.",
   nuevo: "Listo, empezamos un reporte nuevo. Mándame una foto y cuéntame qué pasó y dónde.",
@@ -54,7 +55,12 @@ export const TEXTOS = {
   falla: "El agente no pudo responder ahora. Intenta de nuevo en un rato.",
 } as const;
 
-const PRIORIDAD: Record<Prioridad, string> = { rojo: "🔴 Prioridad: Hoy", amarillo: "🟡 Prioridad: Esta semana", verde: "🟢 Prioridad: Leve" };
+// Como en la app: color, forma y palabra (octágono, triángulo, círculo).
+const PRIORIDAD: Record<Prioridad, string> = {
+  rojo: "🛑 Prioridad: Rojo · Hoy",
+  amarillo: "⚠️ Prioridad: Amarillo · Esta semana",
+  verde: "🟢 Prioridad: Verde · Leve",
+};
 
 /** Resumen corto del hallazgo para WhatsApp: código, lugar, prioridad y a quién se asignó. */
 export function resumirHallazgo(h: Hallazgo): string {
@@ -121,7 +127,7 @@ interface Estado {
  * de cada una, y responde el texto del agente y el resumen de cada hallazgo propuesto.
  */
 export function crearPuente(opciones: OpcionesPuente) {
-  const { contactos, supabase, enviar } = opciones;
+  const { buscar, supabase, enviar } = opciones;
   const esperaMs = opciones.esperaMs ?? 2500;
   const ahora = opciones.ahora ?? Date.now;
   const estados = new Map<string, Estado>();
@@ -205,7 +211,7 @@ export function crearPuente(opciones: OpcionesPuente) {
   return {
     /** Recibe un mensaje. No espera la respuesta del agente. */
     async recibir(entrante: Entrante): Promise<void> {
-      const contacto = contactos.get(entrante.telefono);
+      const contacto = buscar(entrante.telefono);
       if (!contacto) {
         // Una sola respuesta al día por número: nada de mensajes a quien no está en la lista.
         const ultimo = avisados.get(entrante.telefono);

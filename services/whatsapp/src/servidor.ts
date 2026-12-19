@@ -1,7 +1,12 @@
-import { conectarWhatsApp } from "./whatsapp.ts";
+import { join } from "node:path";
+import { serve } from "@hono/node-server";
+import { crearAutorizador } from "@trenoma/login";
 import { leerContactos } from "./contactos.ts";
+import { buscadorDe, crearHttp } from "./http.ts";
+import { crearNumeros } from "./numeros.ts";
 import { crearPuente } from "./puente.ts";
 import { crearSupabase } from "./supabase.ts";
+import { conectarWhatsApp } from "./whatsapp.ts";
 
 function exigir(nombre: string): string {
   const valor = process.env[nombre];
@@ -10,14 +15,17 @@ function exigir(nombre: string): string {
   process.exit(1);
 }
 
-const contactos = leerContactos(process.env.WHATSAPP_CONTACTOS);
-if (contactos.size === 0) console.warn("WHATSAPP_CONTACTOS está vacío: nadie podrá reportar. Ver services/whatsapp/README.md");
+const url = exigir("SUPABASE_URL");
+// Fuera de git: la sesión vinculada (credenciales del QR) y los números registrados en Ajustes.
+const datos = process.env.WHATSAPP_DATOS || new URL("../.datos-whatsapp/", import.meta.url).pathname;
+const fijos = leerContactos(process.env.WHATSAPP_CONTACTOS);
+const numeros = crearNumeros(join(datos, "numeros.json"));
 if (!process.env.SUPABASE_PUBLISHABLE_KEY) {
-  console.warn("Sin SUPABASE_PUBLISHABLE_KEY: las fotos no se guardan en Storage y cada contacto necesita su obra (telefono=correo/obra_id).");
+  console.warn("Sin SUPABASE_PUBLISHABLE_KEY: Ajustes no puede leer las personas, las fotos no se guardan y cada contacto del .env necesita su obra.");
 }
 
 const supabase = crearSupabase({
-  url: exigir("SUPABASE_URL"),
+  url,
   llaveSecreta: exigir("SUPABASE_SECRET_KEY"),
   llavePublica: process.env.SUPABASE_PUBLISHABLE_KEY,
   bucket: process.env.FOTOS_BUCKET,
@@ -25,19 +33,28 @@ const supabase = crearSupabase({
 
 // El puente necesita enviar por WhatsApp, y WhatsApp entrega al puente: se cruzan con esta referencia.
 let whatsapp: Awaited<ReturnType<typeof conectarWhatsApp>> | null = null;
+const agenteUrl = process.env.AGENTE_URL || "http://localhost:4002";
 const puente = crearPuente({
-  contactos,
+  buscar: buscadorDe(fijos, numeros),
   supabase,
-  agenteUrl: process.env.AGENTE_URL || "http://localhost:4002",
+  agenteUrl,
   enviar: (telefono, texto) => whatsapp!.enviar(telefono, texto),
   escribiendo: (telefono, activo) => whatsapp!.escribiendo(telefono, activo),
 });
 
-whatsapp = await conectarWhatsApp({
-  carpeta: process.env.WHATSAPP_SESION || new URL("../.sesion-whatsapp/", import.meta.url).pathname,
-  alRecibir: (entrante) => puente.recibir(entrante),
+// API de Ajustes (GET y PUT /api/whatsapp): la web la llama desde su servidor con WHATSAPP_URL.
+const app = crearHttp({
+  autorizar: crearAutorizador(url),
+  supabase,
+  numeros,
+  fijos,
+  vinculo: () => whatsapp?.vinculo() ?? { conectado: false, numero: null },
 });
-console.log(`Puente de WhatsApp en marcha: ${contactos.size} contacto(s), agente en ${process.env.AGENTE_URL || "http://localhost:4002"}`);
+const puerto = Number(process.env.PORT ?? 4004);
+serve({ fetch: app.fetch, port: puerto }, (info) => console.log(`API de WhatsApp en http://localhost:${info.port}`));
+
+whatsapp = await conectarWhatsApp({ carpeta: join(datos, "sesion"), alRecibir: (entrante) => puente.recibir(entrante) });
+console.log(`Puente de WhatsApp en marcha: ${fijos.size} número(s) del .env, ${numeros.deTodos().length} de Ajustes, agente en ${agenteUrl}`);
 
 for (const senal of ["SIGINT", "SIGTERM"] as const) {
   process.once(senal, async () => {

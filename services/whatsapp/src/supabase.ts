@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { Token } from "@trenoma/contracts";
+import { Rol, Token } from "@trenoma/contracts";
 
 /** Sesión real de Supabase Auth de una persona: el agente la valida igual que la de la app. */
 export interface Sesion {
@@ -13,8 +13,18 @@ export interface Foto {
   datos: Buffer;
 }
 
+/** Una persona de la empresa, leída con el token de quien pregunta (RLS: solo su empresa). */
+export interface UsuarioEmpresa {
+  id: string;
+  nombre: string;
+  rol: Rol;
+  email: string;
+}
+
 /** Lo que el puente necesita de Supabase. En pruebas se reemplaza. */
 export interface Supabase {
+  /** Las personas de la empresa de ese token, leídas como esa persona. */
+  usuarios(jwt: string): Promise<UsuarioEmpresa[]>;
   /** Sesión de la persona con ese correo. Lanza un error si no tiene cuenta, empresa o rol. */
   sesion(correo: string): Promise<Sesion>;
   /** La obra más antigua que la persona puede ver (las reglas RLS filtran por su empresa). */
@@ -88,10 +98,17 @@ export function crearSupabase(opciones: {
   }
 
   /** Cliente que habla como la persona: llave pública y su token. */
-  const comoPersona = (sesion: Sesion): SupabaseClient =>
+  const comoPersona = (sesion: Pick<Sesion, "jwt">): SupabaseClient =>
     createClient(opciones.url, opciones.llavePublica!, { ...base, global: { ...base.global, headers: { Authorization: `Bearer ${sesion.jwt}` } } });
 
   return {
+    async usuarios(jwt) {
+      if (!opciones.llavePublica) throw new Error("Falta SUPABASE_PUBLISHABLE_KEY para leer las personas de la empresa");
+      const { data, error } = await comoPersona({ jwt }).from("usuario").select("id, nombre, rol, email").order("nombre");
+      if (error) throw new Error(`No se pudo leer la tabla usuario: ${error.message}`);
+      return (data ?? []) as UsuarioEmpresa[];
+    },
+
     sesion(correo) {
       // Dos mensajes seguidos de la misma persona comparten el mismo inicio de sesión.
       let p = pendientes.get(correo);

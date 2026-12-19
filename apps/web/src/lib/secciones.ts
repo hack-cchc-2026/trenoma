@@ -10,7 +10,8 @@ export const SECCIONES = [
   { ruta: "/aprobar", etiqueta: "Aprobar", roles: API.decidir.roles },
   { ruta: "/plano", etiqueta: "Plano", roles: API.verPlano.roles },
   { ruta: "/registro", etiqueta: "Registro", roles: API.listarRegistro.roles },
-  { ruta: "/ajustes", etiqueta: "Ajustes", roles: API.guardarConfigIA.roles },
+  // Todos: cada persona registra su WhatsApp. El modelo de IA dentro de Ajustes sigue siendo solo de la jefa.
+  { ruta: "/ajustes", etiqueta: "Ajustes", roles: Rol.options },
 ] as const;
 
 export type RutaSeccion = (typeof SECCIONES)[number]["ruta"];

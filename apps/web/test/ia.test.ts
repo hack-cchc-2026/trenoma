@@ -22,8 +22,10 @@ const config: ConfigIA = {
   actualizado_en: "2026-12-19T04:00:00Z",
 };
 
-test("Ajustes es solo de la jefa de obra", () => {
-  assert.deepEqual(SECCIONES.find((s) => s.ruta === "/ajustes")?.roles, ["jefa_obra"]);
+test("Ajustes es de todos (WhatsApp), pero el modelo de IA es solo de la jefa de obra", async () => {
+  const { API, Rol } = await import("@trenoma/contracts");
+  assert.deepEqual(SECCIONES.find((s) => s.ruta === "/ajustes")?.roles, Rol.options);
+  assert.deepEqual(API.guardarConfigIA.roles, ["jefa_obra"]);
 });
 
 test("el formulario arma la entrada del contrato: sin llave vacía y sin URL en gateway", () => {

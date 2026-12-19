@@ -16,6 +16,7 @@ const PEDRO = "56911111111";
 const DESCONOCIDO = "56999999999";
 const JWT = "jwt-de-pedro";
 const contactos = leerContactos(`${PEDRO}=pedro@andes-sur.example`);
+const buscar = (t: string) => contactos.get(t);
 
 beforeEach(async () => {
   await pg.exec("truncate public.registro, public.hallazgo; update public.obra set agente_pausado = false where agente_pausado;");
@@ -50,6 +51,9 @@ function supabaseFalso(opciones: { falla?: boolean } = {}) {
   const fotos: string[] = [];
   const sesion: Sesion = { jwt: JWT, token: andes.token };
   const s: Supabase = {
+    async usuarios() {
+      return [];
+    },
     async sesion(correo) {
       if (opciones.falla || correo !== "pedro@andes-sur.example") throw new Error("sin cuenta");
       return sesion;
@@ -81,7 +85,7 @@ function armar(modelo = reporteCompleto(), opciones: { falla?: boolean } = {}) {
   });
   const { supabase, fotos } = supabaseFalso(opciones);
   const puente = crearPuente({
-    contactos,
+    buscar,
     supabase,
     agenteUrl: "http://agente",
     esperaMs: 10,
@@ -137,7 +141,7 @@ test("foto con frase por WhatsApp termina en un hallazgo propuesto y un resumen 
   assert.match(texto, /Propuse \*reparar\* la filtración/);
   assert.match(texto, /H-001 · Filtración/);
   assert.match(texto, /D-304-B · .*\(piso 3\)/);
-  assert.match(texto, /🟡 Prioridad: Esta semana/);
+  assert.match(texto, /⚠️ Prioridad: Amarillo · Esta semana/);
   assert.match(texto, /Cuadrilla Sanitaria 1 · M\. Rojas/);
   assert.match(texto, /jefa de obra la apruebe/);
 });

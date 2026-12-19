@@ -32,8 +32,8 @@ export function PantallaAjustes({ config: inicial, aviso, error }: AjustesIA) {
 
   if (error || !config || !form) {
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col items-start gap-4 px-4 py-8">
-        <h1 className="text-3xl">Ajustes</h1>
+      <div className="flex flex-col items-start gap-4">
+        <h2 className="text-xl">Modelo de IA</h2>
         <p role="alert">{error ?? "No se pudo leer el modelo de IA."}</p>
         <Button onClick={() => iniciar(() => router.refresh())} disabled={ocupado}>
           Reintentar
@@ -84,9 +84,9 @@ export function PantallaAjustes({ config: inicial, aviso, error }: AjustesIA) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-4 md:py-6">
+    <div className="flex flex-col gap-4">
       <header>
-        <h1 className="text-3xl">Ajustes</h1>
+        <h2 className="text-xl">Modelo de IA</h2>
         <p className="mt-1">Qué modelo de IA usa el agente para leer las fotos y frases de terreno de tu empresa.</p>
         {aviso && <p className="mt-1 text-sm text-muted-foreground">{aviso}</p>}
       </header>

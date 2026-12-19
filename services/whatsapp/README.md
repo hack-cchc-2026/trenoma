@@ -9,7 +9,7 @@ Propuse reponer la impermeabilización del baño del 304.
 
 📋 *H-001 · Filtración*
 📍 D-304-B · Baño (piso 3)
-🟡 Prioridad: Esta semana
+⚠️ Prioridad: Amarillo · Esta semana
 👷 Cuadrilla Sanitaria 1 · M. Rojas
 Queda como propuesta hasta que la jefa de obra la apruebe.
 ```
@@ -24,16 +24,19 @@ La jefa de obra lo ve y lo decide en `/aprobar`, como cualquier otro hallazgo.
 
 ## Cómo funciona
 
-1. **Quién escribe.** Solo los teléfonos de `WHATSAPP_CONTACTOS` llegan al agente. Cada uno apunta al
-   correo de una fila de `usuario` (y, si se quiere, a una obra). Los demás reciben "Este número no está
-   registrado en MODUAR" y nada más.
-2. **Con qué sesión.** El agente exige el token de la persona. El puente usa la llave secreta de Supabase
-   para una sola cosa: pedirle a Supabase Auth un enlace de acceso para ese correo (`generateLink`, que no
-   manda correo) y canjearlo al tiro por la sesión de esa persona. Desde ahí todo va con su token: el agente
-   lo valida con las claves públicas (`crearAutorizador`) y la base aplica RLS por su empresa. La llave
-   secreta nunca se usa para consultar datos. La sesión se guarda en memoria y se renueva sola.
-3. **Qué obra.** La del contacto (`telefono=correo/obra_id`) o, si no tiene, la más antigua que la persona
-   puede ver (como la app cuando no hay obra elegida).
+1. **Quién escribe.** Cada persona registra su WhatsApp en **Ajustes** de la app (todos los roles ven esa
+   sección). La jefa de obra ve los números de toda su empresa y puede poner o corregir el de cualquiera de
+   su equipo. Solo celulares de Chile (`+56 9` y 8 dígitos) y un número no puede quedar en dos personas.
+   Los números se guardan en el servidor del puente (`numeros.json` en su carpeta de datos), sin migración.
+   Los teléfonos que no están registrados reciben "Este número no está registrado en MODUAR" una vez al día
+   y nada llega al agente.
+2. **Con qué sesión.** El agente exige el token de la persona, y el puente nunca conoce su clave. Usa la
+   llave secreta de Supabase para una sola cosa: pedirle a Supabase Auth un enlace de acceso para ese correo
+   (`generateLink`, que no manda correo) y canjearlo al tiro por la sesión de esa persona. Desde ahí todo va
+   con su token: el agente lo valida con las claves públicas (`crearAutorizador`) y la base aplica RLS por su
+   empresa. La llave secreta nunca se usa para consultar datos. La sesión se guarda en memoria y se renueva sola.
+3. **Qué obra.** La más antigua que la persona puede ver (como la app cuando no hay obra elegida), o la que
+   diga el respaldo del `.env` (`telefono=correo/obra_id`).
 4. **La foto.** Se sube a Storage (bucket `fotos`, carpeta `<empresa_id>/<obra_id>/`) con la sesión de la
    persona, igual que la app, y va al agente como `data:` con su ruta en `metadata.foto_id`. Así el hallazgo
    queda con foto en `/aprobar`.
@@ -44,6 +47,14 @@ La jefa de obra lo ve y lo decide en `/aprobar`, como cualquier otro hallazgo.
 
 Escribiendo `nuevo` se empieza un reporte desde cero; `ayuda` explica cómo reportar.
 
+## API de Ajustes
+
+El puente expone `GET` y `PUT /api/whatsapp` (contratos `API.verWhatsApp` y `API.guardarWhatsApp`) en el
+puerto 4004. La web la llama desde su servidor con `WHATSAPP_URL`, y nginx también la pasa en
+`/api/whatsapp`. Las personas de la empresa se leen de `usuario` con el token de quien pregunta, así que RLS
+deja ver y asignar solo a gente de su misma empresa. Si el número choca con alguien de otra empresa, la
+respuesta no dice de quién es.
+
 ## Configurar
 
 En el `.env` de la raíz (ver `infra/.env.example`):
@@ -52,34 +63,34 @@ En el `.env` de la raíz (ver `infra/.env.example`):
 |---|---|
 | `SUPABASE_URL` | Proyecto de Supabase |
 | `SUPABASE_SECRET_KEY` | Solo para abrir la sesión de cada persona. Nunca en el repo |
-| `SUPABASE_PUBLISHABLE_KEY` | Leer la obra y subir la foto como la persona. Sin ella no hay foto en el hallazgo y cada contacto necesita su `obra_id` |
-| `WHATSAPP_CONTACTOS` | `telefono=correo` o `telefono=correo/obra_id`, separados por comas. Teléfono con código de país, sin `+`: `56912345678=pedro@andes-sur.example` |
+| `SUPABASE_PUBLISHABLE_KEY` | Leer las personas de la empresa, la obra y subir la foto, siempre como la persona |
+| `WHATSAPP_URL` | Para la web: dónde está la API del puente. En docker compose ya viene `http://whatsapp:4004`; con `pnpm dev`, `http://localhost:4004` |
 | `AGENTE_URL` | Dónde está el agente. Por defecto `http://localhost:4002`; en docker compose ya viene `http://agente:4001` |
-| `WHATSAPP_SESION` | Carpeta de la sesión vinculada. Por defecto `services/whatsapp/.sesion-whatsapp/` (ignorada por git) |
+| `WHATSAPP_DATOS` | Carpeta con la sesión vinculada (`sesion/`) y los números (`numeros.json`). Por defecto `services/whatsapp/.datos-whatsapp/` (ignorada por git) |
+| `WHATSAPP_CONTACTOS` | Opcional, respaldo para la demo: números fijos `telefono=correo` o `telefono=correo/obra_id`, separados por comas. En Ajustes salen como "Fijo en el servidor" y no se cambian ahí |
 | `FOTOS_BUCKET` | Bucket de fotos, `fotos` por defecto |
 | `WHATSAPP_LOG` | Detalle de Baileys: `warn` (por defecto), `info` o `debug` |
 
-Cada persona de la lista necesita su cuenta de Supabase Auth (`pnpm --filter @trenoma/login crear-cuentas`)
-con un rol que pueda reportar (capataz, prevencionista, oficina técnica o jefa de obra).
-
-Los teléfonos reales van **solo en el `.env`**: el repo es público.
+Cada persona necesita su cuenta de Supabase Auth (`pnpm --filter @trenoma/login crear-cuentas`) y, para
+reportar, un rol que pueda hacerlo (capataz, prevencionista o jefa de obra).
 
 ## Vincular el número, paso a paso
 
 1. Pon el chip de prepago en un celular, instala WhatsApp (o WhatsApp Business) y actívalo con ese número.
-2. Agrega a `WHATSAPP_CONTACTOS` el teléfono de quien va a reportar (el capataz de la demo), no el del chip.
-3. Levanta el agente y el puente:
-   - Sin Docker, en dos terminales: `pnpm --filter @trenoma/agente dev` y `pnpm --filter @trenoma/whatsapp dev`.
+2. Levanta todo:
+   - Sin Docker, en tres terminales: `pnpm --filter @trenoma/agente dev`, `pnpm --filter @trenoma/whatsapp dev`
+     y `pnpm --filter @trenoma/web dev` (con `WHATSAPP_URL=http://localhost:4004` en el `.env`).
    - Con Docker: `docker compose -f infra/docker-compose.yml --profile whatsapp up -d --build` y después
      `docker compose -f infra/docker-compose.yml logs -f whatsapp`.
-4. En la terminal aparece un QR. En el celular del chip: **WhatsApp → Configuración → Dispositivos
+3. En la terminal aparece un QR. En el celular del chip: **WhatsApp → Configuración → Dispositivos
    vinculados → Vincular un dispositivo**, y escanéalo. El QR cambia cada ~20 segundos; si vence, sale otro.
-5. Cuando diga `WhatsApp conectado como 569…`, escríbele al número del chip desde el teléfono del capataz:
-   una foto con "filtración en el baño del 304".
+4. Cuando diga `WhatsApp conectado como 569…`, entra a la app como el capataz, abre **Ajustes** y guarda su
+   WhatsApp (el de su celular, no el del chip). Ajustes muestra a qué número escribirle.
+5. Desde el celular del capataz, escríbele al chip una foto con "filtración en el baño del 304".
 
-La sesión queda guardada (carpeta `.sesion-whatsapp/` o volumen `whatsapp-sesion`): al reiniciar no pide QR.
+La sesión queda guardada (carpeta `.datos-whatsapp/` o volumen `whatsapp-datos`): al reiniciar no pide QR.
 Si se desvincula desde el celular, el puente borra la sesión y muestra un QR nuevo. Para cambiar de número,
-borra esa carpeta (o `docker volume rm moduar_whatsapp-sesion`). No corras dos puentes con la misma sesión.
+borra la carpeta `sesion/` de los datos. No corras dos puentes con la misma sesión.
 
 ## Pruebas
 
@@ -89,12 +100,15 @@ pnpm --filter @trenoma/whatsapp check
 
 Usan la app real del agente con Postgres en memoria (esquema, RLS y seed) y un modelo simulado, sin
 WhatsApp ni Supabase: mensaje entrante → agente → hallazgo guardado a nombre de la persona → respuesta.
-También prueban la lectura de mensajes de Baileys, los números no registrados, la pausa, el historial y
-que la llave secreta solo se use para abrir la sesión.
+También prueban la lectura de mensajes de Baileys, los números no registrados, la pausa, el historial,
+que la llave secreta solo se use para abrir la sesión y la API de Ajustes contra la tabla `usuario` real con
+RLS: cada uno el suyo, la jefa solo los de su empresa, números de Chile y sin repetir.
 
 ## Límites
 
 - El historial vive en memoria: se pierde al reiniciar el puente.
+- Los números de Ajustes viven en un archivo del puente, no en la base. Si se quiere en `usuario`, es una
+  migración de DATOS y el puente puede leerlo de ahí.
 - Solo texto y fotos. Los audios reciben "Por ahora entiendo texto y fotos".
 - Quien tenga en la mano un teléfono de la lista reporta a nombre de esa persona. Para la demo basta;
   en serio, habría que verificar el número desde la app.

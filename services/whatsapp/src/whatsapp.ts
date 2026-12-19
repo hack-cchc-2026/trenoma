@@ -70,6 +70,7 @@ export async function conectarWhatsApp({ carpeta, alRecibir, log = console.log }
   const chats = new Map<string, string>();
   let sock: WASocket;
   let intentos = 0;
+  let conectado = false;
 
   async function telefonoDe(msg: WAMessage): Promise<string | null> {
     const { remoteJid, remoteJidAlt } = msg.key;
@@ -103,9 +104,11 @@ export async function conectarWhatsApp({ carpeta, alRecibir, log = console.log }
       }
       if (connection === "open") {
         intentos = 0;
+        conectado = true;
         log(`WhatsApp conectado como ${jidDecode(sock.user?.id)?.user ?? "?"}`);
       }
       if (connection === "close") {
+        conectado = false;
         const codigo = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
         if (codigo === DisconnectReason.loggedOut) {
           // Las credenciales ya no sirven: se borran y se muestra un QR nuevo para vincular de nuevo.
@@ -157,6 +160,8 @@ export async function conectarWhatsApp({ carpeta, alRecibir, log = console.log }
 
   const destino = (telefono: string) => chats.get(telefono) ?? `${telefono}@s.whatsapp.net`;
   return {
+    /** Si está vinculado y el número del agente (el del chip). */
+    vinculo: () => ({ conectado, numero: conectado ? (jidDecode(sock.user?.id)?.user ?? null) : null }),
     async enviar(telefono: string, texto: string) {
       await sock.sendMessage(destino(telefono), { text: texto });
     },

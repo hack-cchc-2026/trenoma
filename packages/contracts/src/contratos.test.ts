@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { API, ConfigIA, EntradaConfigIA, EntradaConstruccion, EntradaDecision, EntradaProyecto, gestionanProyectos, Hallazgo, Plano, Token } from "./index.ts";
+import { API, ConfigIA, EntradaConfigIA, EntradaConstruccion, EntradaDecision, EntradaProyecto, EntradaWhatsApp, gestionanProyectos, Hallazgo, normalizarCelular, Plano, Token } from "./index.ts";
 
 const jefa = { id: "u-1", nombre: "Carla Muñoz" };
 const asignacion = { cuadrilla: { id: "c-1", nombre: "Cuadrilla Sanitaria 1" }, trabajador: null };
@@ -112,4 +112,16 @@ test("proyecto y construcción: nombre obligatorio, opcionales vacíos quedan en
   assert.ok(EntradaConstruccion.safeParse({ proyecto_id: "pro-1", nombre: "Torre A" }).success);
   assert.ok(!EntradaConstruccion.safeParse({ proyecto_id: "pro-1", nombre: "" }).success);
   assert.deepEqual([...gestionanProyectos].sort(), ["administrador_contrato", "jefa_obra"]);
+});
+
+test("whatsapp: celular de Chile en cualquier forma queda 569 y 8 dígitos", () => {
+  for (const escrito of ["+56 9 1234 5678", "56912345678", "9 1234 5678", "(+56) 9-1234-5678", "12345678"]) {
+    assert.equal(EntradaWhatsApp.parse({ telefono: escrito }).telefono, normalizarCelular(escrito));
+    assert.match(normalizarCelular(escrito), /^569\d{8}$/);
+  }
+  for (const malo of ["+56 2 2345 6789", "+54 9 11 1234 5678", "123", "abc"]) {
+    assert.equal(EntradaWhatsApp.safeParse({ telefono: malo }).success, false, malo);
+  }
+  assert.deepEqual(EntradaWhatsApp.parse({ telefono: null }), { telefono: null });
+  assert.equal(EntradaWhatsApp.safeParse({ telefono: "56912345678", empresa_id: "otra" }).success, false);
 });

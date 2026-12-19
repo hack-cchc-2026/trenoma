@@ -5,6 +5,7 @@ import { ConfigIA, EntradaConfigIA, PruebaIA } from "./ia.ts";
 import { FilaRecinto } from "./obra.ts";
 import { Plano } from "./plano.ts";
 import { Registro } from "./registro.ts";
+import { EntradaWhatsApp, EstadoWhatsApp } from "./whatsapp.ts";
 
 // Las entradas son estrictas: un campo de más, como empresa_id, se rechaza.
 // La única excepción es el chat, donde el AI SDK agrega campos propios y zod descarta lo que sobra.
@@ -96,6 +97,12 @@ export const API = {
   restaurarConfigIA: { metodo: "DELETE", ruta: "/api/agente/modelo", roles: jefa, entrada: null, salida: ConfigIA },
   /** Prueba una configuración sin guardarla. */
   probarConfigIA: { metodo: "POST", ruta: "/api/agente/modelo/prueba", roles: jefa, entrada: EntradaConfigIA, salida: PruebaIA },
+  /**
+   * WhatsApp de cada persona para reportar por el puente (services/whatsapp). Cada uno cambia el suyo;
+   * la jefa de obra ve y corrige los de su empresa.
+   */
+  verWhatsApp: { metodo: "GET", ruta: "/api/whatsapp", roles: todos, entrada: null, salida: EstadoWhatsApp },
+  guardarWhatsApp: { metodo: "PUT", ruta: "/api/whatsapp", roles: todos, entrada: EntradaWhatsApp, salida: EstadoWhatsApp },
   verPlano: { metodo: "GET", ruta: "/api/plano", roles: todos, entrada: PorObra, salida: Plano },
   generarPlano: {
     metodo: "POST",

@@ -235,15 +235,24 @@ importers:
 
   services/whatsapp:
     dependencies:
+      '@hono/node-server':
+        specifier: ^2.1.13
+        version: 2.1.13(hono@5.0.3)
       '@supabase/supabase-js':
         specifier: ^2.120.1
         version: 2.120.1
       '@trenoma/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@trenoma/login':
+        specifier: workspace:*
+        version: link:../../db/login
       '@whiskeysockets/baileys':
         specifier: ^7.2.4
         version: 7.2.4(sharp@0.35.6(@types/node@22.20.8))
+      hono:
+        specifier: ^5.0.3
+        version: 5.0.3
       pino:
         specifier: ^10.4.0
         version: 10.4.0
@@ -254,9 +263,6 @@ importers:
       '@trenoma/agente':
         specifier: workspace:*
         version: link:../agente
-      '@trenoma/login':
-        specifier: workspace:*
-        version: link:../../db/login
       '@types/node':
         specifier: ^22.20.8
         version: 22.20.8

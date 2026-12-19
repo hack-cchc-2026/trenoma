@@ -10,15 +10,17 @@
     "start": "node src/servidor.ts"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.13",
     "@supabase/supabase-js": "^2.120.1",
     "@trenoma/contracts": "workspace:*",
+    "@trenoma/login": "workspace:*",
     "@whiskeysockets/baileys": "^7.2.4",
+    "hono": "^5.0.3",
     "pino": "^10.4.0",
     "qrcode-terminal": "^0.12.0"
   },
   "devDependencies": {
     "@trenoma/agente": "workspace:*",
-    "@trenoma/login": "workspace:*",
     "@types/node": "^22.20.8",
     "typescript": "^5.9.3"
   }
