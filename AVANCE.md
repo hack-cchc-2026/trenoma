@@ -100,6 +100,7 @@ Los extras se toman en orden, cada uno en su rama, y solo con el núcleo congela
 | 3.29 | DATOS + CONTRATOS + AGENTE + WEB | P | App de teléfono: credencial con QR de cada trabajador y portería que lo escanea para marcar llegada y salida | dom 08:00 | 3.28 | Miguel | Por probar | App en un repo aparte (`moduar-app`, Expo). Aquí, en `main`: migración `0011` (aplicada en la base real), rutas `/api/credencial/*` y botón Credencial en DB → Trabajadores. Probado en el navegador con datos ficticios. Desplegado en moduar.sktrive.cl; DB → Trabajadores muestra la asistencia de hoy. Falta probar con celulares en el sitio |
 | 3.30 | CONTRATOS + AGENTE + WEB | P | Archivos en carpetas: una por trabajador, documentos de la empresa y del agente, planos y fotos, con buscador para la gente y para el agente | dom 08:00 | 3.27 | Miguel | Por probar | Sin migración. Falta probarlo con datos reales |
 | 3.31 | CONTRATOS + AGENTE + WEB | P | Mapa para marcar la zona al reportar, en PC y celular, también cuando el agente necesita el lugar | dom 08:00 | 3.30 | Miguel | Por probar | Sin migración. Probado en el navegador en modo de ejemplo, en tamaño PC y celular. Falta desplegar WEB y AGENTE juntos y probarlo con el modelo y un plano reales |
+| 3.32 | PLANO | L | Plano CAD de ejemplo de un restorán (ficticio) con estructura, electricidad, agua y gas en capas separadas, para mostrar en la demo cómo MODUAR ubica cada instalación en su recinto | dom 08:00 | 3.25 | Basti | En curso | |
 
 ## Etapa 4 · Entrega y pitch · dom hasta 10:00
 
