@@ -33,6 +33,8 @@ export interface Supabase {
   nombreObra?(sesion: Sesion, obra_id: string): Promise<string | null>;
   /** Sube la foto a Storage con la sesión de la persona y devuelve su ruta, o null si no se pudo. */
   subirFoto(sesion: Sesion, obra_id: string, foto: Foto): Promise<string | null>;
+  /** Número compartido de Kapso: empresas con un trabajador de ese teléfono (solo los ids). Opcional. */
+  empresasDeTrabajador?(telefono: string): Promise<string[]>;
 }
 
 const EXTENSION = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
@@ -58,8 +60,9 @@ function tokenDe(jwt: string): Token {
 /**
  * Supabase real.
  *
- * La llave secreta se usa para una sola cosa: pedirle a Supabase Auth un enlace de acceso
- * (`generateLink`, no manda correo) y canjearlo de inmediato por la sesión de esa persona.
+ * La llave secreta se usa para dos cosas: pedirle a Supabase Auth un enlace de acceso
+ * (`generateLink`, no manda correo) y canjearlo de inmediato por la sesión de esa persona; y, en el número
+ * compartido de Kapso, saber en qué empresa está inscrito un teléfono (solo `empresa_id`, nada de la obra).
  * Desde ahí todo va con el token de la persona: el agente lo valida con las claves públicas
  * y la base aplica RLS por su empresa. La llave secreta nunca toca las consultas del agente.
  */
@@ -111,6 +114,15 @@ export function crearSupabase(opciones: {
     createClient(opciones.url, opciones.llavePublica!, { ...base, global: { ...base.global, headers: { Authorization: `Bearer ${sesion.jwt}` } } });
 
   return {
+    async empresasDeTrabajador(telefono) {
+      const digitos = telefono.replace(/\D/g, "");
+      if (digitos.length < 8) return [];
+      // El teléfono se guarda con espacios ("+56 9 1234 5678"): se acota por los 4 últimos y se compara en dígitos.
+      const { data, error } = await admin.from("trabajador").select("empresa_id, telefono").ilike("telefono", `%${digitos.slice(-4)}`).limit(200);
+      if (error) throw new Error(`no se pudo leer los trabajadores: ${error.message}`);
+      return [...new Set((data ?? []).filter((t) => String(t.telefono ?? "").replace(/\D/g, "") === digitos).map((t) => String(t.empresa_id)))];
+    },
+
     async usuarios(jwt) {
       if (!opciones.llavePublica) throw new Error("Falta SUPABASE_PUBLISHABLE_KEY para leer las personas de la empresa");
       const { data, error } = await comoPersona({ jwt }).from("usuario").select("id, nombre, rol, email").order("nombre");

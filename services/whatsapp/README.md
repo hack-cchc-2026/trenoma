@@ -50,6 +50,11 @@ y separación por empresa. Solo cambia por dónde entran y salen los mensajes (`
    - `KAPSO_WEBHOOK_SECRET`: el mismo `secret_key` del paso 2.
    - `KAPSO_NUMEROS`: `phone_number_id=empresa_id/56912345678` (pon siempre el número: sin él Ajustes no
      dice a qué número escribir y el log lo avisa). Varias empresas separadas por comas.
+   - **Número compartido:** `phone_number_id=*/56912345678`. Un solo número para todas las empresas: por cada
+     mensaje el puente busca en qué empresa está inscrito ese teléfono (primero el número de su cuenta en Ajustes;
+     si no tiene, un trabajador con ese celular) y lo pasa al puente de esa empresa, que solo ve sus datos. Si el
+     teléfono está en dos empresas no adivina: le pide que quede en una sola. Para eso la llave secreta lee solo
+     `empresa_id` y `telefono` de `trabajador`. Con `*`, todas las empresas escriben por ese número (no por QR).
 4. Redespliega el puente. En el log sale `Kapso: 1 número(s) por la API oficial`.
 5. Prueba: desde un teléfono registrado en Ajustes, manda una foto y «filtración en el baño del 204».
    Llega una sola respuesta con el resumen y el hallazgo queda en `Aprobar`.

@@ -11,6 +11,10 @@
  *
  * Cada `phone_number_id` es de una sola empresa (`KAPSO_NUMEROS`) y tiene su propio puente: un número atiende solo
  * a su gente, igual que con Baileys. El resto (quién escribe, sesión, obra, foto, conversación) no cambia.
+ *
+ * Número compartido (`phone_number_id=*`): un solo número para varias empresas. Por cada mensaje se busca en qué
+ * empresa está inscrito ese teléfono (`empresasDe`) y pasa al puente de esa empresa, que solo ve sus datos. Si el
+ * teléfono está en más de una, no se adivina: se le pide que quede en una sola. Nada cruza entre empresas.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { VinculoWhatsApp } from "@trenoma/contracts";
@@ -22,12 +26,16 @@ import { LIMITE_FOTO_BYTES, type Entrante } from "./puente.ts";
 export interface NumeroKapso {
   /** El id del número en Kapso/Meta (`phone_number_id`). */
   id: string;
+  /** `*`: número compartido, la empresa sale del teléfono de quien escribe. */
   empresa_id: string;
   /** Para mostrar en Ajustes: "56912345678". Opcional. */
   numero: string | null;
 }
 
-/** Lee `KAPSO_NUMEROS`: `phone_number_id=empresa_id` o `phone_number_id=empresa_id/56912345678`, separados por comas. */
+/** Número compartido entre empresas en `KAPSO_NUMEROS`. */
+export const COMPARTIDO = "*";
+
+/** Lee `KAPSO_NUMEROS`: `phone_number_id=empresa_id` o `phone_number_id=empresa_id/56912345678`, separados por comas. `*` en vez de la empresa: número compartido. */
 export function leerNumerosKapso(texto: string | undefined): NumeroKapso[] {
   const lista: NumeroKapso[] = [];
   for (const parte of (texto ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
@@ -47,6 +55,11 @@ export interface OpcionesKapso {
   /** El `secret_key` del webhook registrado en Kapso. */
   secreto: string;
   numeros: NumeroKapso[];
+  /**
+   * Número compartido: en qué empresas está inscrito ese teléfono (solo los ids). Sin esto, un número `*` no
+   * atiende a nadie.
+   */
+  empresasDe?: (telefono: string) => Promise<string[]>;
   /** Crea el puente de una empresa con su forma de responder. */
   crearReceptor: (empresa_id: string, salida: { enviar: (telefono: string, texto: string) => Promise<void>; escribiendo: (telefono: string, activo: boolean) => Promise<void> }) => Receptor;
   /** Por defecto https://api.kapso.ai */
@@ -98,6 +111,10 @@ const REPETIR_PLANTILLA_MS = 60 * 60_000;
 /** Cada cuánto se vuelve a preguntar si Meta ya aprobó la plantilla. */
 const REVISAR_PLANTILLA_MS = 60_000;
 const NADA_PENDIENTE = "Ya te mandé todo lo que tenías pendiente.";
+const NO_REGISTRADO = "Este número no está en MODUAR. Pídele a tu jefa de obra que agregue tu celular.";
+const EN_VARIAS = "Tu celular está inscrito en más de una empresa en MODUAR. Pídele a tu jefa de obra que lo deje en una sola.";
+/** En un número compartido, un aviso al día por teléfono a quien no se puede atender. */
+const AVISO_MS = 24 * 60 * 60_000;
 /** Una foto mandada como documento también se acepta. */
 const esImagen = (m: MensajeKapso) => m.type === "image" || (m.type === "document" && (m.kapso?.media_data?.content_type ?? "").startsWith("image/"));
 
@@ -210,18 +227,44 @@ export function crearKapso(opciones: OpcionesKapso) {
     return p;
   }
 
-  const puentes = new Map<string, { numero: NumeroKapso; receptor: Receptor }>();
+  const salidaDe = (numero: NumeroKapso) => ({
+    enviar: (telefono: string, texto: string) => enviarTexto(numero, telefono, texto),
+    // La Cloud API muestra "escribiendo…" al marcar leído el último mensaje; se apaga sola al responder.
+    escribiendo: async (telefono: string, activo: boolean) => {
+      const id = ultimos.get(`${numero.id}:${telefono}`);
+      if (!activo || !id) return;
+      await llamar(numero.id, { status: "read", message_id: id, typing_indicator: { type: "text" } }).catch((e) => log(`[kapso] sin "escribiendo": ${(e as Error).message}`));
+    },
+  });
+
+  type Puente = { numero: NumeroKapso; receptor: Receptor };
+  const puentes = new Map<string, Puente>();
+  const compartidos = new Map<string, NumeroKapso>();
   for (const numero of opciones.numeros) {
-    const receptor = opciones.crearReceptor(numero.empresa_id, {
-      enviar: (telefono, texto) => enviarTexto(numero, telefono, texto),
-      // La Cloud API muestra "escribiendo…" al marcar leído el último mensaje; se apaga sola al responder.
-      escribiendo: async (telefono, activo) => {
-        const id = ultimos.get(`${numero.id}:${telefono}`);
-        if (!activo || !id) return;
-        await llamar(numero.id, { status: "read", message_id: id, typing_indicator: { type: "text" } }).catch((e) => log(`[kapso] sin "escribiendo": ${(e as Error).message}`));
-      },
-    });
-    puentes.set(numero.id, { numero, receptor });
+    if (numero.empresa_id === COMPARTIDO) {
+      compartidos.set(numero.id, numero);
+      continue;
+    }
+    puentes.set(numero.id, { numero, receptor: opciones.crearReceptor(numero.empresa_id, salidaDe(numero)) });
+  }
+  if (compartidos.size > 0 && !opciones.empresasDe) log("[kapso] hay un número compartido (*) pero no hay cómo saber la empresa de cada teléfono: no atenderá a nadie");
+  /** Puente de cada empresa en un número compartido, creado la primera vez que alguien de esa empresa escribe o recibe. */
+  const deCompartido = new Map<string, Puente>();
+  function puenteCompartido(numero: NumeroKapso, empresa_id: string): Puente {
+    const clave = `${numero.id}:${empresa_id}`;
+    let p = deCompartido.get(clave);
+    if (!p) deCompartido.set(clave, (p = { numero, receptor: opciones.crearReceptor(empresa_id, salidaDe(numero)) }));
+    return p;
+  }
+  /** El número por el que se le escribe a la gente de una empresa: el suyo o, si no tiene, el compartido. */
+  const numeroDe = (empresa_id: string): NumeroKapso | undefined =>
+    [...puentes.values()].find((x) => x.numero.empresa_id === empresa_id)?.numero ?? compartidos.values().next().value;
+  const avisados = new Map<string, number>();
+  async function avisarUnaVez(numero: NumeroKapso, telefono: string, texto: string) {
+    const clave = `${numero.id}:${telefono}`;
+    if ((avisados.get(clave) ?? -Infinity) > ahora() - AVISO_MS) return;
+    avisados.set(clave, ahora());
+    await enviarTexto(numero, telefono, texto).catch((e) => log(`[kapso] no salió el aviso: ${(e as Error).message}`));
   }
 
   async function bajarFoto(url: string, tipo: string | undefined, tamano: number | undefined): Promise<Entrante["foto"] | "pesada"> {
@@ -247,8 +290,9 @@ export function crearKapso(opciones: OpcionesKapso) {
     const phone_number_id = carga.phone_number_id;
     if (!m || !phone_number_id) return;
     if (m.kapso?.direction && m.kapso.direction !== "inbound") return;
-    const puente = puentes.get(phone_number_id);
-    if (!puente) {
+    const compartido = compartidos.get(phone_number_id);
+    let puente = puentes.get(phone_number_id);
+    if (!puente && !compartido) {
       log(`[kapso] mensaje para un número que no está en KAPSO_NUMEROS (${phone_number_id})`);
       return;
     }
@@ -261,6 +305,22 @@ export function crearKapso(opciones: OpcionesKapso) {
     }
     if (m.id) ultimos.set(`${phone_number_id}:${telefono}`, m.id);
     escribio.set(`${phone_number_id}:${telefono}`, ahora());
+    if (!puente && compartido) {
+      // Solo ids de empresa: lo demás lo lee el puente de esa empresa, con la sesión de la persona o el agente de esa empresa.
+      let empresas: string[];
+      try {
+        empresas = [...new Set((await opciones.empresasDe?.(telefono)) ?? [])];
+      } catch (e) {
+        log(`[kapso] no se supo de qué empresa es ${telefono.slice(0, -4)}····: ${(e as Error).message}`);
+        return;
+      }
+      if (empresas.length !== 1) {
+        log(`[kapso] número compartido: ${telefono.slice(0, -4)}···· está en ${empresas.length} empresas`);
+        return avisarUnaVez(compartido, telefono, empresas.length === 0 ? NO_REGISTRADO : EN_VARIAS);
+      }
+      puente = puenteCompartido(compartido, empresas[0]!);
+    }
+    if (!puente) return;
     // Una foto tarda en bajar y la frase que la acompaña llega aparte: el puente la espera para un solo turno.
     const listo = esImagen(m) ? puente.receptor.esperando?.(telefono) : undefined;
     try {
@@ -270,7 +330,7 @@ export function crearKapso(opciones: OpcionesKapso) {
     }
   }
 
-  async function atenderDe(puente: { numero: NumeroKapso; receptor: Receptor }, m: MensajeKapso, telefono: string): Promise<void> {
+  async function atenderDe(puente: Puente, m: MensajeKapso, telefono: string): Promise<void> {
 
     // Cualquier mensaje abre el plazo: primero sale lo que estaba esperando, y después se atiende lo que escribió.
     let entregados = 0;
@@ -336,17 +396,15 @@ export function crearKapso(opciones: OpcionesKapso) {
 
     /** Deja lista la plantilla de cada número, para que Meta la apruebe antes de que haga falta. */
     async iniciar(): Promise<void> {
-      for (const { numero } of puentes.values()) await plantillaLista(numero);
+      for (const numero of [...[...puentes.values()].map((p) => p.numero), ...compartidos.values()]) await plantillaLista(numero);
     },
 
     /** El número de Kapso de una empresa, para Ajustes. */
     vinculo(empresa_id: string): VinculoWhatsApp | null {
-      const p = [...puentes.values()].find((x) => x.numero.empresa_id === empresa_id);
-      if (!p) return null;
-      return { estado: "conectado", numero: p.numero.numero, qr: null, aviso: null };
+      const numero = numeroDe(empresa_id);
+      if (!numero) return null;
+      return { estado: "conectado", numero: numero.numero, qr: null, aviso: null };
     },
-
-    empresas: () => new Set([...puentes.values()].map((p) => p.numero.empresa_id)),
 
     /**
      * Aviso que inicia el agente de fondo (3.28). null si la empresa no está en Kapso (sale por el QR).
@@ -354,8 +412,9 @@ export function crearKapso(opciones: OpcionesKapso) {
      * responda. Sin plantilla aprobada devuelve "sin_whatsapp": el agente le avisa a la jefa o busca a otra persona.
      */
     async enviar(empresa_id: string, telefono: string, texto: string): Promise<"enviado" | "fallido" | "sin_whatsapp" | null> {
-      const p = [...puentes.values()].find((x) => x.numero.empresa_id === empresa_id);
-      if (!p) return null;
+      const numero = numeroDe(empresa_id);
+      if (!numero) return null;
+      const p = { numero };
       const clave = `${p.numero.id}:${telefono}`;
       try {
         const plazo = await ventanaAbierta(p.numero, telefono);
@@ -388,7 +447,7 @@ export function crearKapso(opciones: OpcionesKapso) {
 
     async terminar(): Promise<void> {
       await Promise.all(enCurso);
-      await Promise.all([...puentes.values()].map((p) => p.receptor.terminar()));
+      await Promise.all([...puentes.values(), ...deCompartido.values()].map((p) => p.receptor.terminar()));
     },
   };
 }
