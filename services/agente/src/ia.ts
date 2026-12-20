@@ -86,10 +86,22 @@ function llaveEfectiva(c: Configuracion, env: Configuracion | null): string | nu
   return env && mismoServicio(c, env) ? env.llave : null;
 }
 
+/**
+ * Xiaomi MiMo piensa antes de contestar si no se le dice lo contrario. Pensando, rechaza con 400 toda conversación que
+ * ya usó herramientas y no trae de vuelta ese razonamiento, que el chat no guarda. Por eso va apagado; además contesta antes.
+ */
+const SITIO_MIMO = "api.xiaomimimo.com";
+const esMimo = (url: string) => URL.canParse(url) && new URL(url).hostname === SITIO_MIMO;
+
 /** El modelo del AI SDK para una configuración. */
 export function crearModelo(c: Configuracion): LanguageModel {
   if (c.proveedor === "gateway") return c.llave ? createGateway({ apiKey: c.llave })(c.modelo) : c.modelo;
-  return createOpenAICompatible({ name: c.proveedor, baseURL: c.url!, ...(c.llave ? { apiKey: c.llave } : {}) })(c.modelo);
+  return createOpenAICompatible({
+    name: c.proveedor,
+    baseURL: c.url!,
+    ...(c.llave ? { apiKey: c.llave } : {}),
+    ...(esMimo(c.url!) ? { transformRequestBody: (cuerpo: Record<string, unknown>) => ({ ...cuerpo, thinking: { type: "disabled" } }) } : {}),
+  })(c.modelo);
 }
 
 /** Mensaje de error sin la llave, corto y en español. */

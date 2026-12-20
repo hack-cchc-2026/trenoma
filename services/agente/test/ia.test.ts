@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { ConfigIA, type Token } from "@trenoma/contracts";
 import { ErrorSesion } from "@trenoma/login";
+import { generateText } from "ai";
 import { crearApp } from "../src/app.ts";
 import type { Alcance } from "../src/base.ts";
 import { configDelEnv, crearModelo, crearServicioIA, normalizarUrl, type Configuracion } from "../src/ia.ts";
@@ -292,4 +293,31 @@ test("el chat usa el modelo de la empresa de quien escribe", async () => {
   await r.text();
   assert.deepEqual(usados, ["de-andes"]);
   assert.equal((await chat(biobio)).status, 409, "Biobío no usa el modelo de Andes");
+});
+
+test("a MiMo se le apaga el razonamiento, también al seguir un chat con herramientas; a los demás no se les agrega nada", async (t) => {
+  const cuerpos: { url: string; llave: string | null; cuerpo: Record<string, unknown> }[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string | URL, opciones: RequestInit) => {
+    cuerpos.push({ url: String(url), llave: new Headers(opciones.headers).get("authorization"), cuerpo: JSON.parse(String(opciones.body)) });
+    return Response.json({ id: "1", created: 1, model: "m", choices: [{ index: 0, message: { role: "assistant", content: "listo" }, finish_reason: "stop" }] });
+  });
+  const pedir = (url: string) =>
+    generateText({
+      model: crearModelo({ proveedor: "openai", url, modelo: "mimo-v2.6-flash", llave: SECRETA }),
+      messages: [
+        { role: "user", content: "¿Qué hay pendiente?" },
+        { role: "assistant", content: [{ type: "tool-call", toolCallId: "a", toolName: "ver", input: {} }] },
+        { role: "tool", content: [{ type: "tool-result", toolCallId: "a", toolName: "ver", output: { type: "json", value: [] } }] },
+        { role: "user", content: "¿Y ayer?" },
+      ],
+    });
+
+  assert.equal((await pedir("https://api.xiaomimimo.com/v1")).text, "listo");
+  assert.equal(cuerpos[0]!.url, "https://api.xiaomimimo.com/v1/chat/completions");
+  assert.equal(cuerpos[0]!.llave, `Bearer ${SECRETA}`);
+  assert.deepEqual(cuerpos[0]!.cuerpo.thinking, { type: "disabled" });
+  assert.equal(cuerpos[0]!.cuerpo.model, "mimo-v2.6-flash");
+
+  await pedir("https://api.xiaomimimo.com.otro.example/v1");
+  assert.equal("thinking" in cuerpos[1]!.cuerpo, false);
 });

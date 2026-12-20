@@ -19,7 +19,8 @@ async function preguntar<T extends z.ZodType>(
   try {
     const { toolCalls } = await generateText({
       model: modelo,
-      instructions: instrucciones,
+      // Algunos servicios, como MiMo, no hacen caso de `toolChoice`: también se pide con palabras.
+      instructions: `${instrucciones} Contesta solo llamando a la herramienta responder, sin escribir texto.`,
       messages: [
         {
           role: "user",

@@ -136,7 +136,7 @@ export function PantallaAjustes({ config: inicial, aviso, error }: AjustesIA) {
         {form.proveedor !== "gateway" && (
           <Field
             label="URL base"
-            ayuda="La que entrega el proveedor. Por ejemplo https://api.groq.com/openai/v1 o, para Gemini, https://generativelanguage.googleapis.com/v1beta/openai"
+            ayuda="La que entrega el proveedor. Para Gemini, https://generativelanguage.googleapis.com/v1beta/openai. Para Xiaomi MiMo, https://api.xiaomimimo.com/v1"
           >
             {(props) => (
               <Input

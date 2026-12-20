@@ -25,7 +25,7 @@ El agente habla con dos tipos de proveedor, los dos por internet. El modelo tien
 
 | Proveedor | Para qué | Qué se escribe en Ajustes |
 |---|---|---|
-| `openai` | Cualquier servicio con la API de chat de OpenAI (`/v1/chat/completions`): OpenAI, Gemini, Groq, OpenRouter, DeepSeek… | URL base (casi siempre termina en `/v1`), modelo y llave |
+| `openai` | Cualquier servicio con la API de chat de OpenAI (`/v1/chat/completions`): OpenAI, Gemini, Groq, OpenRouter, DeepSeek, Xiaomi MiMo… | URL base (casi siempre termina en `/v1`), modelo y llave |
 | `gateway` | Vercel AI Gateway | Modelo como `proveedor/modelo`, y llave |
 
 **Se elige en Ajustes.** La jefa de obra pone proveedor, URL, modelo y llave para su empresa en `/ajustes`, y prueba la conexión antes de guardar. Mientras no haya uno, el agente parte igual y el chat responde `estado_invalido` con "Falta elegir el modelo de IA". Rutas, según `API` de `@trenoma/contracts` y solo para `jefa_obra`:
@@ -39,6 +39,7 @@ El agente habla con dos tipos de proveedor, los dos por internet. El modelo tien
 
 - **Dónde queda:** en un JSON del servidor, por empresa: `IA_CONFIG_ARCHIVO`, o `services/agente/.config/ia.json` (ignorado por git, permisos `600`). No va a la base ni al navegador. En docker compose queda en el volumen `agente-datos`.
 - **La llave no cambia de dirección:** una llave guardada solo se manda a la URL con que se guardó, y a ninguna otra. Si cambias la URL, hay que escribirla de nuevo.
+- **Xiaomi MiMo:** URL `https://api.xiaomimimo.com/v1` y modelo `mimo-v2.6-flash` o `mimo-v2.6-pro`; los dos ven fotos y usan herramientas. El agente le apaga el razonamiento: si no, rechaza con 400 los chats que ya usaron herramientas.
 - **Cada empresa usa la suya:** el chat elige el modelo con la `empresa_id` del token.
 - **Solo para las evaluaciones:** los comandos `evaluar`, `inyeccion` y `nucleo` no tienen empresa, así que leen el modelo de variables de la terminal: `IA_URL`, `IA_MODELO` e `IA_API_KEY`, o `MODELO_IA` y `AI_GATEWAY_API_KEY`. No las pongas en el servidor: las usaría toda empresa que no haya elegido modelo.
 - La URL la escribe la jefa de obra y el agente la llama desde el servidor. En un servidor público, donde cualquiera se registra, pon `IA_SITIOS_PERMITIDOS` con los dominios aceptados, separados por comas: solo se llama por https a esos, nunca a la red interna. Sin la variable se acepta cualquier URL.

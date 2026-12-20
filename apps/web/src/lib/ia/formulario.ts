@@ -4,7 +4,7 @@ import { EntradaConfigIA, type ConfigIA, type ProveedorIA } from "@trenoma/contr
 export const PROVEEDORES: Record<ProveedorIA, { nombre: string; descripcion: string; url: string; modelo: string }> = {
   openai: {
     nombre: "API compatible con OpenAI",
-    descripcion: "OpenAI, Gemini, Groq, OpenRouter o DeepSeek: su URL base, el modelo y la llave.",
+    descripcion: "OpenAI, Gemini, Groq, OpenRouter, DeepSeek o Xiaomi MiMo: su URL base, el modelo y la llave.",
     url: "https://api.openai.com/v1",
     modelo: "gpt-4.1-mini",
   },

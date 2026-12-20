@@ -76,7 +76,7 @@ services:
       IA_CONFIG_ARCHIVO: /datos-agente/ia.json
       # Cualquiera puede registrarse y elegir modelo en Ajustes: solo se llama a estos servicios, nunca a la red interna.
       # Se cambia sin tocar el repo con la variable IA_SITIOS_PERMITIDOS en Coolify.
-      IA_SITIOS_PERMITIDOS: ${IA_SITIOS_PERMITIDOS:-api.openai.com,api.groq.com,openrouter.ai,api.deepseek.com,generativelanguage.googleapis.com}
+      IA_SITIOS_PERMITIDOS: ${IA_SITIOS_PERMITIDOS:-api.openai.com,api.groq.com,openrouter.ai,api.deepseek.com,generativelanguage.googleapis.com,api.xiaomimimo.com}
     volumes:
       - agente-datos:/datos-agente
     healthcheck:
