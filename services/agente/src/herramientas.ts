@@ -29,6 +29,11 @@ const MAX_ANTERIORES = 5;
 /** Mensajes sueltos por WhatsApp en una respuesta: un texto malicioso no puede mandar una ola de mensajes. */
 const MAX_MENSAJES = 3;
 const MAX_LARGO_MENSAJE = 500;
+/** Tareas programadas activas por obra (0013 pone el mismo tope en la base). */
+const MAX_TAREAS = 10;
+/** Quiénes programan tareas: las que mandan WhatsApp a nombre de alguien. */
+const PROGRAMAN = ["jefa_obra", "capataz"];
+const HORA_CHILE = "America/Santiago";
 
 /** Los modelos chicos mandan números como texto. Aquí "3" es 3, y lo que no es un número se rechaza. */
 const Entero = z.preprocess((v) => (typeof v === "string" && /^\s*-?\d+\s*$/.test(v) ? Number(v) : v), z.int());
@@ -144,6 +149,36 @@ export function crearHerramientas(
     if (!vacio) return resultado;
     const [fila] = await consultar<{ hay: boolean }>(`select exists (select 1 from public.${tabla} where empresa_id = $1 and obra_id = $2) as hay`, ids);
     return fila?.hay ? resultado : { ...resultado, aviso: OBRA_SIN[tabla] };
+  };
+
+  /**
+   * A quién se le puede escribir: un trabajador de esta obra o una cuenta activa de la empresa. Con `conmigo`, también quien
+   * pide ("recuérdame"). Lanza si no calza nadie, calza más de uno o es un trabajador sin celular.
+   */
+  async function buscarPersona(consultar: Consultar, para: string, conmigo: boolean) {
+    const gente = await consultar<{ trabajador_id: string | null; usuario_id: string | null; nombre: string; telefono: string | null }>(
+      `select t.id as trabajador_id, null as usuario_id, t.nombre, t.telefono from public.trabajador t
+         join public.cuadrilla c on c.id = t.cuadrilla_id and c.empresa_id = t.empresa_id
+         where t.empresa_id = $1 and c.obra_id = $2
+       union all
+       select null, u.id, u.nombre, null from public.usuario u where u.empresa_id = $1 and u.activo and ($4 or u.id <> $3)`,
+      [...ids, alcance.token.sub, conmigo],
+    );
+    const exacta = gente.filter((g) => normalizar(g.nombre) === normalizar(para));
+    const calzan = exacta.length > 0 ? exacta : gente.filter((g) => calza(para, g.nombre));
+    if (calzan.length !== 1) {
+      const nombres = calzan.length > 1 ? calzan.map((g) => g.nombre).join(", ") : "nadie de esta obra";
+      throw new ErrorHerramienta(`${calzan.length === 0 ? "No hay nadie con ese nombre" : "Calza más de una persona"} (${nombres}). Pregunta a quién`);
+    }
+    const destino = calzan[0]!;
+    if (destino.trabajador_id && !destino.telefono) {
+      throw new ErrorHerramienta(`${destino.nombre} no tiene celular cargado: no se le puede escribir. Hay que avisarle en persona o cargar su celular en DB, Trabajadores`);
+    }
+    return destino;
+  }
+
+  const puedeProgramar = () => {
+    if (!PROGRAMAN.includes(alcance.token.rol)) throw new ErrorHerramienta("Solo la jefa de obra o el capataz programan tareas del agente. Dile que se lo pida a ellos");
   };
 
   return {
@@ -574,26 +609,7 @@ export function crearHerramientas(
       execute: async ({ para, texto }) => {
         if (!motor) throw new ErrorHerramienta("En este servidor el agente no puede mandar WhatsApp. No se le escribió a nadie");
         if (mensajes >= MAX_MENSAJES) throw new ErrorHerramienta(`Ya mandaste ${MAX_MENSAJES} mensajes en esta respuesta. Pide que lo repita después`);
-        const destino = await leer(async (consultar) => {
-          const gente = await consultar<{ trabajador_id: string | null; usuario_id: string | null; nombre: string; telefono: string | null }>(
-            `select t.id as trabajador_id, null as usuario_id, t.nombre, t.telefono from public.trabajador t
-               join public.cuadrilla c on c.id = t.cuadrilla_id and c.empresa_id = t.empresa_id
-               where t.empresa_id = $1 and c.obra_id = $2
-             union all
-             select null, u.id, u.nombre, null from public.usuario u where u.empresa_id = $1 and u.activo and u.id <> $3`,
-            [...ids, alcance.token.sub],
-          );
-          const exacta = gente.filter((g) => normalizar(g.nombre) === normalizar(para));
-          const calzan = exacta.length > 0 ? exacta : gente.filter((g) => calza(para, g.nombre));
-          if (calzan.length !== 1) {
-            const nombres = calzan.length > 1 ? calzan.map((g) => g.nombre).join(", ") : "nadie de esta obra";
-            throw new ErrorHerramienta(`${calzan.length === 0 ? "No hay nadie con ese nombre" : "Calza más de una persona"} (${nombres}). Pregunta a quién`);
-          }
-          return calzan[0]!;
-        });
-        if (destino.trabajador_id && !destino.telefono) {
-          throw new ErrorHerramienta(`${destino.nombre} no tiene celular cargado: no se le puede escribir. Hay que avisarle en persona o cargar su celular en DB, Trabajadores`);
-        }
+        const destino = await leer((consultar) => buscarPersona(consultar, para, false));
         const de = `Mensaje de ${alcance.token.nombre}: `;
         await motor.conObra(ids[0]!, ids[1]!, (c) =>
           escribir(c, destino.trabajador_id ? { trabajador_id: destino.trabajador_id } : { usuario_id: destino.usuario_id! }, `${de}${texto.trim()}`),
@@ -605,6 +621,126 @@ export function crearHerramientas(
           estado: "en camino por WhatsApp",
           que_sigue: "Dile que el mensaje va en camino. Si no ha escrito al número en 24 horas, puede que le llegue más tarde o no le llegue: se ve en ver_trabajos.",
         };
+      },
+    }),
+
+    programar_tarea: tool({
+      description:
+        "Programa algo para más tarde o para que se repita, cuando la jefa de obra o el capataz lo pide. recordatorio: a esa hora le manda un WhatsApp a una persona (\"recuérdale a Núñez mañana a las 8 lo del H-001\", \"recuérdame a las 15:00 llamar al proveedor\"). revision: revisa lo vencido y le escribe a quien tiene cada trabajo (\"cada 2 horas revisa lo vencido\"). resumen: le manda cómo quedó la obra (\"mándame todos los días a las 18:00 cómo quedó la obra\"). La hora es de Chile.",
+      inputSchema: z.strictObject({
+        tipo: z.enum(["recordatorio", "revision", "resumen"]),
+        hora: z
+          .preprocess(normalizarHora, z.string().regex(/^([01]?\d|2[0-3]):[0-5]\d$/, "Escribe la hora como 08:00 o 18:30"))
+          .describe('Hora de Chile, como "08:00" o "18:30". En una revisión que se repite, desde cuándo: si no la dice, la hora en punto que viene'),
+        dia: opcional(z.string().max(20)).describe('"hoy", "mañana", "pasado mañana" o una fecha "2026-12-24". null es la próxima vez que sea esa hora'),
+        cada_minutos: opcional(Entero).describe("Cada cuántos minutos se repite: 120 es cada 2 horas, 1440 todos los días, 10080 cada semana. null es una sola vez"),
+        para: opcional(z.string().max(100)).describe("recordatorio: nombre de la persona. resumen: nombre de una cuenta. null es quien lo pide. En una revisión, null"),
+        texto: conDefecto(z.string().max(MAX_LARGO_MENSAJE), "").describe("recordatorio: lo que hay que recordarle, corto y claro. En lo demás, vacío"),
+      }),
+      execute: async ({ tipo, hora, dia, cada_minutos, para, texto }) => {
+        puedeProgramar();
+        if (!motor) throw new ErrorHerramienta("En este servidor el agente no puede mandar WhatsApp. No se programó nada");
+        if (cada_minutos !== null && (cada_minutos < 30 || cada_minutos > 10080)) {
+          throw new ErrorHerramienta("Se puede repetir desde cada 30 minutos hasta una vez por semana (10080). Pregunta cada cuánto");
+        }
+        if (tipo === "recordatorio" && texto.trim() === "") throw new ErrorHerramienta("Falta qué hay que recordarle. Pregúntalo");
+        const fecha = dia === null ? null : normalizar(dia);
+        if (fecha !== null && !["hoy", "manana", "pasado manana"].includes(fecha) && !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+          throw new ErrorHerramienta('El día va como "hoy", "mañana", "pasado mañana" o una fecha 2026-12-24');
+        }
+        return correr(async (consultar) => {
+          const destino =
+            tipo === "revision" ? null : para === null ? { trabajador_id: null, usuario_id: alcance.token.sub, nombre: alcance.token.nombre } : await buscarPersona(consultar, para, true);
+          if (tipo === "resumen" && destino?.trabajador_id) throw new ErrorHerramienta("El resumen de la obra se le manda a una cuenta de la app (jefa de obra, capataz), no a un trabajador");
+
+          const [cuando] = await consultar<{ proxima: string; paso: boolean; lejos: boolean; cuando: string; ahora: string }>(
+            `select p.proxima::text as proxima, p.proxima <= now() as paso, p.proxima > now() + interval '366 days' as lejos,
+                    to_char(p.proxima at time zone '${HORA_CHILE}', 'YYYY-MM-DD HH24:MI') as cuando, to_char(now() at time zone '${HORA_CHILE}', 'YYYY-MM-DD HH24:MI') as ahora
+             from (select ((case
+                      when $2::text is null then l.ahora::date + case when l.ahora::time < $1::time then 0 else 1 end
+                      when $2 = 'hoy' then l.ahora::date
+                      when $2 = 'manana' then l.ahora::date + 1
+                      when $2 = 'pasado manana' then l.ahora::date + 2
+                      else $2::date end) + $1::time) at time zone '${HORA_CHILE}' as proxima
+                   from (select now() at time zone '${HORA_CHILE}' as ahora) l) p`,
+            [hora, fecha],
+          );
+          if (cuando!.paso) throw new ErrorHerramienta(`Esa hora ya pasó: ahora son las ${cuando!.ahora}. Pregunta para cuándo`);
+          if (cuando!.lejos) throw new ErrorHerramienta("Se programa hasta un año adelante");
+
+          const [{ activas, numero }] = (await consultar<{ activas: number; numero: number }>(
+            `select count(*) filter (where activa)::int as activas, coalesce(max(numero), 0)::int + 1 as numero
+             from public.tarea_agente where empresa_id = $1 and obra_id = $2`,
+            ids,
+          )) as [{ activas: number; numero: number }];
+          if (activas >= MAX_TAREAS) throw new ErrorHerramienta(`Ya hay ${MAX_TAREAS} tareas programadas en esta obra. Muéstralas con ver_tareas y pregunta cuál cancelar`);
+
+          await consultar(
+            `insert into public.tarea_agente (empresa_id, obra_id, numero, creada_por, tipo, trabajador_id, usuario_id, texto, proxima, cada_minutos)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9::timestamptz, $10)`,
+            [...ids, numero, alcance.token.sub, tipo, destino?.trabajador_id ?? null, destino?.usuario_id ?? null, tipo === "recordatorio" ? texto.trim() : "", cuando!.proxima, cada_minutos],
+          );
+          return {
+            tarea: `T-${numero}`,
+            tipo,
+            para: tipo === "revision" ? "a quien tenga cada trabajo vencido, y a ti lo que hizo" : destino!.nombre,
+            primera_vez: cuando!.cuando,
+            repite: repeticion(cada_minutos),
+            que_sigue: `Dile que quedó programada: qué, a quién y cuándo (hora de Chile)${cada_minutos ? " y cada cuánto se repite" : ""}. Para cancelarla, que pida cancelar la T-${numero}.`,
+          };
+        });
+      },
+    }),
+
+    ver_tareas: tool({
+      description: "Lista las tareas programadas de esta obra que siguen activas: recordatorios, revisiones y resúmenes, con su número (T-1), a quién, cuándo es la próxima y cada cuánto se repiten.",
+      inputSchema: z.strictObject({}),
+      execute: () => {
+        puedeProgramar();
+        return leer(async (consultar) => {
+          const filas = await consultar<{ numero: number; tipo: string; para: string | null; texto: string; proxima: string; cada_minutos: number | null; creada_por: string; ultima_vez: string | null }>(
+            `select t.numero, t.tipo, coalesce(tr.nombre, u.nombre) as para, t.texto, to_char(t.proxima at time zone '${HORA_CHILE}', 'YYYY-MM-DD HH24:MI') as proxima,
+                    t.cada_minutos, c.nombre as creada_por, to_char(t.ultima_vez at time zone '${HORA_CHILE}', 'YYYY-MM-DD HH24:MI') as ultima_vez
+             from public.tarea_agente t
+             join public.usuario c on c.id = t.creada_por and c.empresa_id = t.empresa_id
+             left join public.trabajador tr on tr.id = t.trabajador_id and tr.empresa_id = t.empresa_id
+             left join public.usuario u on u.id = t.usuario_id and u.empresa_id = t.empresa_id
+             where t.empresa_id = $1 and t.obra_id = $2 and t.activa order by t.proxima`,
+            ids,
+          );
+          const tareas = filas.map((t) => ({
+            tarea: `T-${t.numero}`,
+            tipo: t.tipo,
+            para: t.para ?? "a quien tenga cada trabajo vencido",
+            ...(t.texto && { texto: t.texto.slice(0, MAX_TEXTO) }),
+            proxima: t.proxima,
+            repite: repeticion(t.cada_minutos),
+            la_pidio: t.creada_por,
+            ...(t.ultima_vez && { ultima_vez: t.ultima_vez }),
+          }));
+          return tareas.length > 0 ? { tareas } : { tareas, aviso: "No hay tareas programadas en esta obra." };
+        });
+      },
+    }),
+
+    cancelar_tarea: tool({
+      description: "Cancela una tarea programada de esta obra por su número, como T-3, cuando la persona lo pide. La jefa de obra cancela cualquiera; el capataz, las suyas.",
+      inputSchema: z.strictObject({
+        tarea: z.preprocess((v) => (typeof v === "string" ? v.replace(/^\s*t\s*-?\s*/i, "") : v), Entero).describe('Número de la tarea, como 3 para "T-3"'),
+      }),
+      execute: ({ tarea: numero }) => {
+        puedeProgramar();
+        return correr(async (consultar) => {
+          const [t] = await consultar<{ id: string; activa: boolean; creada_por: string }>(
+            "select id, activa, creada_por from public.tarea_agente where empresa_id = $1 and obra_id = $2 and numero = $3",
+            [...ids, numero],
+          );
+          if (!t) throw new ErrorHerramienta(`No hay tarea T-${numero} en esta obra. Muéstralas con ver_tareas`);
+          if (!t.activa) throw new ErrorHerramienta(`La T-${numero} ya no está activa: ya se hizo o la cancelaron`);
+          if (!esJefa && t.creada_por !== alcance.token.sub) throw new ErrorHerramienta(`La T-${numero} la programó otra persona: solo ella o la jefa de obra la cancelan`);
+          await consultar("update public.tarea_agente set activa = false where empresa_id = $1 and id = $2", [ids[0], t.id]);
+          return { cancelada: `T-${numero}`, que_sigue: "Dile que quedó cancelada y que no va a salir más." };
+        });
       },
     }),
 
@@ -852,6 +988,27 @@ function ultimosCodigos(mensajes: ModelMessage[], herramienta: string, lista: st
     }
   }
   return null;
+}
+
+/** "8", "8 hrs", "18.30", "6 pm" → "08:00", "18:30", "18:00". Lo demás pasa tal cual y lo rechaza el esquema. */
+function normalizarHora(v: unknown): unknown {
+  if (typeof v !== "string") return v;
+  let t = v.trim().toLowerCase().replace(/\s*(hrs?\.?|horas?|h)$/, "").replace(".", ":");
+  const pm = /\s*p\.?\s*m\.?$/.test(t);
+  t = t.replace(/\s*[ap]\.?\s*m\.?$/, "");
+  const m = /^(\d{1,2})(?::(\d{2}))?$/.exec(t);
+  if (!m) return t;
+  const h = Number(m[1]) + (pm && Number(m[1]) < 12 ? 12 : 0);
+  return `${String(h).padStart(2, "0")}:${m[2] ?? "00"}`;
+}
+
+/** Cada cuánto, en palabras. */
+function repeticion(minutos: number | null): string {
+  if (minutos === null) return "una vez";
+  if (minutos === 10080) return "cada semana";
+  if (minutos % 1440 === 0) return minutos === 1440 ? "todos los días" : `cada ${minutos / 1440} días`;
+  if (minutos % 60 === 0) return minutos === 60 ? "cada hora" : `cada ${minutos / 60} horas`;
+  return `cada ${minutos} minutos`;
 }
 
 const normalizar = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim().toLowerCase();

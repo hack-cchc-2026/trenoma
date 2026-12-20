@@ -6,6 +6,7 @@ import type { TIPOS } from "../tipos.ts";
 import { candidatos, enFrase, ESPECIALIDADES, finalistas, type Persona, type Trabajo } from "./elegir.ts";
 import { ordenar, type EnFila } from "./fila.ts";
 import { elegirFinalista } from "./ia.ts";
+import { correrTareas } from "./tareas.ts";
 import * as textos from "./textos.ts";
 
 /**
@@ -577,8 +578,16 @@ export function crearMotor({ base, modeloPara, enviar, respiroMs = 1500 }: Opcio
   const despertar = (empresa: string, obra: string) => void revisar(empresa, obra).catch((e) => console.error("[vivo] falla en la vuelta:", e));
 
   async function latido() {
-    const obras = await base.comoAgente(null, (q) => q<{ empresa_id: string; obra_id: string }>("select empresa_id, obra_id from app.obras_vivas()"));
-    for (const o of obras) await revisar(o.empresa_id, o.obra_id).catch((e) => console.error(`[vivo] falla en la obra ${o.obra_id}:`, e));
+    type Obra = { empresa_id: string; obra_id: string };
+    // Tareas programadas (0013): también en obras donde el agente solo propone. Cada una en su obra y con su candado.
+    const conTareas = await base.comoAgente(null, (q) => q<Obra>("select empresa_id, obra_id from app.obras_con_tareas()"));
+    for (const o of conTareas) {
+      await conObra(o.empresa_id, o.obra_id, correrTareas).catch((e) => console.error(`[vivo] falla en las tareas de la obra ${o.obra_id}:`, e));
+    }
+    const vivas = await base.comoAgente(null, (q) => q<Obra>("select empresa_id, obra_id from app.obras_vivas()"));
+    // Una vuelta por obra: también despacha lo que dejaron las tareas.
+    const obras = new Map([...conTareas, ...vivas].map((o) => [`${o.empresa_id}/${o.obra_id}`, o]));
+    for (const o of obras.values()) await revisar(o.empresa_id, o.obra_id).catch((e) => console.error(`[vivo] falla en la obra ${o.obra_id}:`, e));
   }
 
   return {
