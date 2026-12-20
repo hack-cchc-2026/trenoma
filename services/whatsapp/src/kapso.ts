@@ -6,6 +6,8 @@
  *   HMAC-SHA256 del cuerpo (`X-Webhook-Signature`). Hay que responder 200 en menos de 10 s: el turno del agente
  *   corre después, aparte.
  * - Sale: `POST {KAPSO_URL}/meta/whatsapp/v24.0/{phone_number_id}/messages` con `X-API-Key`.
+ * - Una imagen (el plano con el recinto marcado) se sube antes a `/{phone_number_id}/media` y sale por su id, con el
+ *   texto de pie. Si el texto no cabe como pie, sale primero el texto y después la imagen.
  *
  * - Fuera de las 24 horas desde el último mensaje de la persona, Meta solo acepta una plantilla aprobada: ver `plantilla.ts`.
  *
@@ -17,7 +19,7 @@
  * teléfono está en más de una, no se adivina: se le pide que quede en una sola. Nada cruza entre empresas.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { VinculoWhatsApp } from "@trenoma/contracts";
+import type { ImagenEnvio, VinculoWhatsApp } from "@trenoma/contracts";
 import type { Receptor } from "./conexiones.ts";
 import { normalizarTelefono } from "./contactos.ts";
 import { BOTON, conPlantilla, crearPendientes, PLANTILLA } from "./plantilla.ts";
@@ -110,6 +112,8 @@ const VENTANA_MS = 24 * 60 * 60_000 - 5 * 60_000;
 const REPETIR_PLANTILLA_MS = 60 * 60_000;
 /** Cada cuánto se vuelve a preguntar si Meta ya aprobó la plantilla. */
 const REVISAR_PLANTILLA_MS = 60_000;
+/** Meta corta el pie de una imagen en 1024 caracteres. */
+const PIE_MAX = 1024;
 const NADA_PENDIENTE = "Ya te mandé todo lo que tenías pendiente.";
 const NO_REGISTRADO = "Este número no está en MODUAR. Pídele a tu jefa de obra que agregue tu celular.";
 const EN_VARIAS = "Tu celular está inscrito en más de una empresa en MODUAR. Pídele a tu jefa de obra que lo deje en una sola.";
@@ -208,6 +212,31 @@ export function crearKapso(opciones: OpcionesKapso) {
   const enviarTexto = (numero: NumeroKapso, telefono: string, texto: string) =>
     llamar(numero.id, { recipient_type: "individual", to: telefono, type: "text", text: { body: texto, preview_url: false } });
 
+  /** Sube la imagen a Kapso y devuelve su id para mandarla. */
+  async function subirImagen(numero: NumeroKapso, imagen: ImagenEnvio): Promise<string> {
+    const form = new FormData();
+    form.set("messaging_product", "whatsapp");
+    form.set("type", imagen.tipo);
+    form.set("file", new Blob([Buffer.from(imagen.datos, "base64")], { type: imagen.tipo }), imagen.tipo === "image/png" ? "plano.png" : "plano.jpg");
+    const res = await pedir(`${base}/meta/whatsapp/v24.0/${numero.id}/media`, {
+      method: "POST",
+      headers: { "X-API-Key": opciones.apiKey },
+      body: form,
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) throw new Error(`Kapso no recibió la imagen (${res.status}): ${(await res.text().catch(() => "")).slice(0, 300)}`);
+    const { id } = (await res.json()) as { id?: unknown };
+    if (typeof id !== "string" && typeof id !== "number") throw new Error("Kapso no devolvió el id de la imagen");
+    return String(id);
+  }
+
+  async function enviarImagen(numero: NumeroKapso, telefono: string, media_id: string, texto: string): Promise<void> {
+    const imagen = (pie?: string) => llamar(numero.id, { recipient_type: "individual", to: telefono, type: "image", image: { id: media_id, ...(pie && { caption: pie }) } });
+    if (texto.length <= PIE_MAX) return imagen(texto);
+    await enviarTexto(numero, telefono, texto);
+    await imagen();
+  }
+
   const entregando = new Map<string, Promise<number>>();
   /** Manda lo que esperaba a que la persona respondiera, en orden. Lo que falla queda para la próxima. */
   function entregarPendientes(numero: NumeroKapso, telefono: string): Promise<number> {
@@ -217,7 +246,8 @@ export function crearKapso(opciones: OpcionesKapso) {
     const p = (async () => {
       let n = 0;
       for (const item of pendientes.de(clave)) {
-        await enviarTexto(numero, telefono, item.texto);
+        if (item.imagen) await enviarImagen(numero, telefono, item.imagen, item.texto);
+        else await enviarTexto(numero, telefono, item.texto);
         pendientes.quitar(clave, item);
         n++;
       }
@@ -410,8 +440,9 @@ export function crearKapso(opciones: OpcionesKapso) {
      * Aviso que inicia el agente de fondo (3.28). null si la empresa no está en Kapso (sale por el QR).
      * Si esa persona no ha escrito en 24 h, sale la plantilla con un resumen y el mensaje completo espera a que
      * responda. Sin plantilla aprobada devuelve "sin_whatsapp": el agente le avisa a la jefa o busca a otra persona.
+     * Con `imagen`, se sube primero y espera junto con el texto.
      */
-    async enviar(empresa_id: string, telefono: string, texto: string): Promise<"enviado" | "fallido" | "sin_whatsapp" | null> {
+    async enviar(empresa_id: string, telefono: string, texto: string, imagen?: ImagenEnvio): Promise<"enviado" | "fallido" | "sin_whatsapp" | null> {
       const numero = numeroDe(empresa_id);
       if (!numero) return null;
       const p = { numero };
@@ -422,14 +453,15 @@ export function crearKapso(opciones: OpcionesKapso) {
         if (plazo === null) return "fallido";
         if (plazo) {
           await entregarPendientes(p.numero, telefono);
-          await enviarTexto(p.numero, telefono, texto);
+          if (imagen) await enviarImagen(p.numero, telefono, await subirImagen(p.numero, imagen), texto);
+          else await enviarTexto(p.numero, telefono, texto);
           return "enviado";
         }
         if (!(await plantillaLista(p.numero))) {
           log("[kapso] no salió un aviso: pasaron 24 horas sin que la persona escriba y la plantilla no está aprobada");
           return "sin_whatsapp";
         }
-        const item = pendientes.agregar(clave, texto);
+        const item = pendientes.agregar(clave, texto, imagen && (await subirImagen(p.numero, imagen)));
         if (pendientes.plantillaEn(clave) > ahora() - REPETIR_PLANTILLA_MS) return "enviado";
         try {
           await llamar(p.numero.id, conPlantilla(telefono, texto), 8_000);

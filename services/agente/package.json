@@ -18,8 +18,10 @@
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.109",
     "@hono/node-server": "^2.1.13",
+    "@resvg/resvg-js": "^2.6.2",
     "@trenoma/contracts": "workspace:*",
     "@trenoma/login": "workspace:*",
+    "@trenoma/ui": "workspace:*",
     "ai": "^7.1.15",
     "hono": "^5.0.3",
     "postgres": "^4.3.0",

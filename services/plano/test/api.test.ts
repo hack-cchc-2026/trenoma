@@ -53,6 +53,21 @@ describe("API del plano", () => {
     expect((await error(r)).codigo).toBe("no_existe");
   });
 
+  it("GET /interno/plano entrega el plano al agente solo con la clave interna y por empresa", async () => {
+    const app = crearApp({ autorizar, secreto: "clave-de-prueba" });
+    await app.request("/api/plano", json({ obra_id: "obra-aromos", recintos: filasRecintos }));
+    const interna = { authorization: "Bearer clave-de-prueba" };
+    const ok = await app.request("/interno/plano?empresa_id=emp-andes&obra_id=obra-aromos", { headers: interna });
+    expect(ok.status).toBe(200);
+    expect(Plano.parse(await ok.json())).toMatchObject({ empresa_id: "emp-andes", obra_id: "obra-aromos" });
+    // Otra empresa con la misma obra no lo ve; sin clave o con un token de persona tampoco.
+    expect((await app.request("/interno/plano?empresa_id=emp-otra&obra_id=obra-aromos", { headers: interna })).status).toBe(404);
+    expect((await app.request("/interno/plano?empresa_id=emp-andes&obra_id=obra-aromos")).status).toBe(401);
+    expect((await app.request("/interno/plano?empresa_id=emp-andes&obra_id=obra-aromos", { headers: auth() })).status).toBe(401);
+    // Sin secreto configurado, la ruta no existe.
+    expect((await crearApp({ autorizar }).request("/interno/plano?empresa_id=emp-andes&obra_id=obra-aromos", { headers: interna })).status).toBe(404);
+  });
+
   it("rechaza campos de más (empresa_id en el cuerpo) y entradas inválidas", async () => {
     const app = crearApp({ autorizar });
     const r = await app.request("/api/plano", json({ obra_id: "o", empresa_id: "emp-otra", recintos: filasRecintos }));

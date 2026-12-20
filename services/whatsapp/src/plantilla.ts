@@ -48,8 +48,15 @@ export const conPlantilla = (telefono: string, texto: string) => ({
   },
 });
 
+/** Un mensaje que espera. `imagen`: id del media ya subido a Kapso (Meta lo guarda 30 días), que sale con el texto de pie. */
+export interface ItemPendiente {
+  texto: string;
+  en: number;
+  imagen?: string;
+}
+
 interface Espera {
-  textos: { texto: string; en: number }[];
+  textos: ItemPendiente[];
   /** Cuándo salió la última plantilla. */
   plantilla_en: number;
 }
@@ -79,15 +86,15 @@ export function crearPendientes(archivo: string | null, ahora: () => number = Da
     renameSync(temporal, archivo);
   };
   return {
-    de: (clave: string): readonly { texto: string; en: number }[] => (todo[clave]?.textos ?? []).filter((t) => t.en > ahora() - VENCE_MS),
+    de: (clave: string): readonly ItemPendiente[] => (todo[clave]?.textos ?? []).filter((t) => t.en > ahora() - VENCE_MS),
     plantillaEn: (clave: string): number => todo[clave]?.plantilla_en ?? 0,
-    agregar(clave: string, texto: string) {
-      const item = { texto, en: ahora() };
+    agregar(clave: string, texto: string, imagen?: string) {
+      const item: ItemPendiente = { texto, en: ahora(), ...(imagen && { imagen }) };
       (todo[clave] ??= { textos: [], plantilla_en: 0 }).textos.push(item);
       escribir();
       return item;
     },
-    quitar(clave: string, item: { texto: string; en: number }) {
+    quitar(clave: string, item: ItemPendiente) {
       const e = todo[clave];
       if (e) e.textos = e.textos.filter((t) => t !== item);
       escribir();

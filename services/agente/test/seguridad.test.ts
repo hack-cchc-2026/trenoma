@@ -142,7 +142,7 @@ test("no hay herramienta para aprobar, cambiar, rechazar, cerrar ni pausar; pedi
   // mandar_mensaje (deja un WhatsApp en la cola del agente de fondo). cambiar_obra solo lee: la obra la guarda el puente.
   // programar_tarea y cancelar_tarea solo crean o apagan tareas del agente de fondo (0013), nunca tocan hallazgos.
   assert.deepEqual(nombres, [
-    "avisar_trabajos", "buscar_archivos", "buscar_partidas", "buscar_recintos", "cambiar_obra", "cancelar_tarea", "contar_hallazgos", "mandar_mensaje",
+    "avisar_trabajos", "buscar_archivos", "buscar_partidas", "buscar_recintos", "cambiar_obra", "cancelar_tarea", "contar_hallazgos", "mandar_mensaje", "mandar_plano",
     "programar_tarea", "proponer_hallazgo", "ver_cuadrillas", "ver_hallazgo", "ver_hallazgos", "ver_obra", "ver_obras", "ver_personas", "ver_registro",
     "ver_soluciones", "ver_tareas", "ver_trabajos",
   ]);

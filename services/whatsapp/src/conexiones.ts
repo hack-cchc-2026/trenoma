@@ -107,11 +107,11 @@ export function crearConexiones({ carpeta, conectar, crearReceptor, maximo = 10,
     },
 
     /** Un mensaje que parte del agente. Lanza si WhatsApp está reconectando: se intenta más tarde. */
-    async enviar(empresa_id: string, telefono: string, texto: string): Promise<ResultadoEnvio["estado"]> {
+    async enviar(empresa_id: string, telefono: string, texto: string, imagen?: Buffer): Promise<ResultadoEnvio["estado"]> {
       const activa = activas.get(empresa_id);
       if (!activa || activa.conexion.estado().estado === "vinculando") return "sin_whatsapp";
       if (!(await activa.conexion.existe(telefono))) return "sin_whatsapp";
-      await activa.conexion.enviar(telefono, texto);
+      await activa.conexion.enviar(telefono, texto, imagen);
       return "enviado";
     },
 

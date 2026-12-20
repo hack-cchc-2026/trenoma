@@ -25,7 +25,8 @@ if (process.env.PLANO_SEMILLA !== "0") {
 const carpetaCad = process.env.CAD_DIRECTORIO;
 const dibujos = carpetaCad ? dibujosEnCarpeta(carpetaCad) : dibujosEnMemoria();
 console.log(carpetaCad ? `Planos CAD en ${carpetaCad}.` : "Planos CAD en memoria (CAD_DIRECTORIO no está): se pierden al reiniciar.");
-const app = crearApp({ autorizar: crearAutorizador(supabaseUrl), almacen, dibujos });
+// Con AGENTE_INTERNO_SECRETO, el agente puede pedir el plano para mandarlo por WhatsApp (GET /interno/plano).
+const app = crearApp({ autorizar: crearAutorizador(supabaseUrl), almacen, dibujos, secreto: process.env.AGENTE_INTERNO_SECRETO || undefined });
 
 serve({ fetch: app.fetch, port: puerto }, (info) => {
   console.log(`Servicio de plano escuchando en http://localhost:${info.port}`);

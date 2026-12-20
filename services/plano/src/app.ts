@@ -11,14 +11,18 @@
  *   POST /api/plano/modelo          → (extra) multipart con `modelo` (.ifc o .ifczip, hasta 100 MB) y
  *                                      `obra_id` → { plano, recintos, avisos, resumen }
  *   /api/plano/cad                  → planos CAD (.dwg y .dxf) de la obra: ver src/cad/rutas.ts
+ *   GET  /interno/plano?empresa_id=&obra_id= → solo entre servicios, con `Authorization: Bearer <AGENTE_INTERNO_SECRETO>`:
+ *                                      el plano de una obra para que el agente lo dibuje y lo mande por WhatsApp.
+ *                                      Nginx no publica /interno.
  *
  * Todas las rutas /api piden `Authorization: Bearer <token>`. `empresa_id` y `rol` salen solo
  * del token verificado. Los errores responden `ErrorApi`.
  */
-import { API, type ErrorApi, Plano, type Rol, type Token, ubicarInstalaciones } from "@trenoma/contracts";
+import { API, type ErrorApi, INTERNO, Plano, type Rol, type Token, ubicarInstalaciones } from "@trenoma/contracts";
 import { ErrorSesion } from "@trenoma/login";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
@@ -93,6 +97,16 @@ export interface OpcionesApp {
   almacen?: AlmacenPlanos;
   /** Planos CAD subidos. Por defecto en memoria. */
   dibujos?: AlmacenDibujos;
+  /** `AGENTE_INTERNO_SECRETO`. Sin él no existe `/interno/plano`. */
+  secreto?: string;
+}
+
+const EntradaInterna = z.object({ empresa_id: z.string().min(1).max(100), obra_id: z.string().min(1).max(100) });
+
+/** El encabezado trae el secreto. Compara en tiempo constante. */
+function traeSecreto(authorization: string | undefined, secreto: string): boolean {
+  const [a, b] = [Buffer.from(authorization ?? ""), Buffer.from(`Bearer ${secreto}`)];
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 type Codigo = ErrorApi["error"]["codigo"];
@@ -127,10 +141,22 @@ const EntradaPlanilla = z.strictObject({
 
 const EntradaModelo = z.strictObject({ obra_id: z.string().min(1) });
 
-export function crearApp({ autorizar, almacen = almacenEnMemoria(), dibujos = dibujosEnMemoria() }: OpcionesApp) {
+export function crearApp({ autorizar, almacen = almacenEnMemoria(), dibujos = dibujosEnMemoria(), secreto }: OpcionesApp) {
   const app = new Hono();
 
   app.get("/salud", (c) => c.json({ ok: true, servicio: "plano" }));
+
+  // Solo entre servicios: el agente pide el plano de una obra con los ids de su propio contexto, nunca del modelo.
+  if (secreto) {
+    app.get(INTERNO.plano, async (c) => {
+      if (!traeSecreto(c.req.header("authorization"), secreto)) return fallar(c, "sin_sesion", "Falta la clave interna");
+      const entrada = EntradaInterna.safeParse(c.req.query());
+      if (!entrada.success) return fallar(c, "entrada_invalida", mensajeZod(entrada.error));
+      const plano = await almacen.buscar(entrada.data.empresa_id, entrada.data.obra_id);
+      if (!plano) return fallar(c, "no_existe", "Esta obra todavía no tiene plano.");
+      return c.json(plano);
+    });
+  }
 
   const limitePlanilla = bodyLimit({ maxSize: LIMITE_BYTES, onError: (c) => fallar(c, "entrada_invalida", "El archivo supera los 5 MB.", 413) });
   // El modelo IFC y el plano CAD tienen su propio tope.

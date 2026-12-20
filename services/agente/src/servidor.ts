@@ -5,6 +5,7 @@ import { leerPlanosDe } from "./archivos.ts";
 import { conectar } from "./base.ts";
 import { configDelEnv, crearServicioIA } from "./ia.ts";
 import { crearEnviar } from "./vivo/enviar.ts";
+import { crearDibujarPlano, leerPlanoInterno } from "./vivo/plano.ts";
 import { crearMotor } from "./vivo/motor.ts";
 
 function exigir(nombre: string): string {
@@ -25,7 +26,9 @@ console.log(
 const base = conectar(exigir("DATABASE_URL"));
 const secreto = process.env.AGENTE_INTERNO_SECRETO || undefined;
 if (!secreto) console.warn("Sin AGENTE_INTERNO_SECRETO: el agente de fondo decide, pero no manda ni recibe WhatsApp de los trabajadores.");
-const motor = crearMotor({ base, modeloPara: (empresa) => ia.modeloPara(empresa), enviar: crearEnviar(process.env.WHATSAPP_URL || "http://localhost:4004", secreto) });
+// Con PLANO y la clave interna, el agente manda el plano del recinto por WhatsApp (mandar_plano y el primer aviso de un trabajo).
+const dibujarPlano = process.env.PLANO_URL && secreto ? crearDibujarPlano(leerPlanoInterno(process.env.PLANO_URL, secreto)) : undefined;
+const motor = crearMotor({ base, modeloPara: (empresa) => ia.modeloPara(empresa), enviar: crearEnviar(process.env.WHATSAPP_URL || "http://localhost:4004", secreto), dibujarPlano });
 
 const app = crearApp({
   autorizar: crearAutorizador(exigir("SUPABASE_URL")),

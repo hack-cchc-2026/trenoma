@@ -14,7 +14,7 @@ const ANA = "56911110002";
 const HORA = 60 * 60_000;
 const PEDIDO = "Ana Díaz, te toca *H-012 · Filtración en R-201 Baño*.\n⚠️ Amarillo · Esta semana\n\nCambiar el sifón\n\nResponde *1* Voy · *2* No puedo";
 
-interface Enviado { type: string; to: string; text?: { body: string }; template?: { name: string; components: { parameters: { text?: string }[] }[] } }
+interface Enviado { type: string; to: string; text?: { body: string }; image?: { id: string; caption?: string }; template?: { name: string; components: { parameters: { text?: string }[] }[] } }
 
 /** Kapso simulado: guarda la plantilla y cuándo escribió cada uno. Como Meta, rechaza texto libre fuera de plazo. */
 function armar({ estado = "APPROVED" as string | null, archivo = null as string | null } = {}) {
@@ -27,9 +27,18 @@ function armar({ estado = "APPROVED" as string | null, archivo = null as string 
     recibidos: [] as Entrante[],
     log: [] as string[],
     caidas: [] as string[],
+    subidas: [] as { tipo: string; bytes: number; producto: string }[],
   };
   const pedir = async (url: string, init: RequestInit) => {
     const u = new URL(url);
+    if (init.body instanceof FormData) {
+      assert.equal((init.headers as Record<string, string>)["X-API-Key"], "llave");
+      assert.ok(u.pathname.endsWith(`/${ID}/media`));
+      if (k.caidas.includes("/media")) return new Response("caído", { status: 500 });
+      const archivo = init.body.get("file") as Blob;
+      k.subidas.push({ tipo: archivo.type, bytes: archivo.size, producto: String(init.body.get("messaging_product")) });
+      return Response.json({ id: `media-${k.subidas.length}` });
+    }
     const cuerpo = init.body ? JSON.parse(String(init.body)) : null;
     assert.equal((init.headers as Record<string, string>)["X-API-Key"], "llave");
     if (k.caidas.some((c) => u.pathname.includes(c) && (c !== "/messages" || cuerpo?.type))) return new Response("caído", { status: 500 });
@@ -69,14 +78,17 @@ function armar({ estado = "APPROVED" as string | null, archivo = null as string 
     k,
     reiniciar: () => void (kapso = nuevo()),
     iniciar: () => kapso.iniciar(),
-    enviar: (texto = PEDIDO) => kapso.enviar(EMPRESA, ANA, texto),
+    enviar: (texto = PEDIDO, imagen?: { tipo: "image/png"; datos: string }) => kapso.enviar(EMPRESA, ANA, texto, imagen),
     async escribe(mensaje: object) {
       k.ultimo[ANA] = k.ahora;
       const cuerpo = JSON.stringify({ message: { id: crypto.randomUUID(), from: ANA, ...mensaje }, phone_number_id: ID });
       assert.equal(await kapso.webhook(cuerpo, { firma: createHmac("sha256", "s").update(cuerpo).digest("hex") }), 200);
       await kapso.terminar();
     },
-    textos: () => k.enviados.map((e) => (e.type === "text" ? e.text!.body : `[plantilla] ${e.template!.components[0]!.parameters[0]!.text}`)),
+    textos: () =>
+      k.enviados.map((e) =>
+        e.type === "text" ? e.text!.body : e.type === "image" ? `[imagen ${e.image!.id}] ${e.image!.caption ?? ""}`.trim() : `[plantilla] ${e.template!.components[0]!.parameters[0]!.text}`,
+      ),
   };
 }
 const texto = (body: string) => ({ type: "text", text: { body } });
@@ -187,4 +199,35 @@ test("si Kapso falla, no se pierde ni se repite nada", async () => {
   k.caidas = [];
   await escribe(toque);
   assert.deepEqual(textos(), [RESUMEN, PEDIDO], "el reintento del agente no deja el mensaje dos veces");
+});
+
+const PLANO = { tipo: "image/png" as const, datos: Buffer.from("png-de-prueba").toString("base64") };
+
+test("una imagen se sube a Kapso y sale por su id con el texto de pie", async () => {
+  const { k, enviar, textos } = armar();
+  k.ultimo[ANA] = k.ahora - HORA;
+  assert.equal(await enviar("Plano de D-101-B1 · Baño 1", PLANO), "enviado");
+  assert.deepEqual(k.subidas, [{ tipo: "image/png", bytes: 13, producto: "whatsapp" }]);
+  assert.deepEqual(textos(), ["[imagen media-1] Plano de D-101-B1 · Baño 1"]);
+  // Un texto que no cabe de pie sale antes, aparte.
+  const largo = "a".repeat(1100);
+  assert.equal(await enviar(largo, PLANO), "enviado");
+  assert.deepEqual(textos().slice(1), [largo, "[imagen media-2]"]);
+});
+
+test("fuera de las 24 horas la imagen espera junto con su texto y sale al tocar el botón", async () => {
+  const { k, enviar, escribe, textos } = armar();
+  k.ultimo[ANA] = k.ahora - 25 * HORA;
+  assert.equal(await enviar("Plano de D-101-B1 · Baño 1", PLANO), "enviado");
+  assert.deepEqual(textos(), ["[plantilla] Plano de D-101-B1 · Baño 1"]);
+  await escribe(toque);
+  assert.deepEqual(textos(), ["[plantilla] Plano de D-101-B1 · Baño 1", "[imagen media-1] Plano de D-101-B1 · Baño 1"]);
+});
+
+test("si Kapso no recibe la imagen, no sale nada y queda fallido para reintentar", async () => {
+  const { k, enviar, textos } = armar();
+  k.ultimo[ANA] = k.ahora - HORA;
+  k.caidas.push("/media");
+  assert.equal(await enviar("Plano de D-101-B1", PLANO), "fallido");
+  assert.deepEqual(textos(), []);
 });

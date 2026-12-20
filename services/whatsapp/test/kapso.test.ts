@@ -86,6 +86,10 @@ function armar(modelo = reporteCompleto(), opciones: { demoraFoto?: number; foto
   const kapsoLlamadas: { url: string; headers: Record<string, string>; cuerpo: Record<string, unknown> | null }[] = [];
   const pedirKapso = async (url: string, init: RequestInit) => {
     const headers = Object.fromEntries(Object.entries((init.headers ?? {}) as Record<string, string>));
+    if (init.body instanceof FormData) {
+      kapsoLlamadas.push({ url, headers, cuerpo: { subida: (init.body.get("file") as Blob).type } });
+      return Response.json({ id: "media-1" });
+    }
     kapsoLlamadas.push({ url, headers, cuerpo: init.body ? JSON.parse(String(init.body)) : null });
     if (url === FOTO_URL && opciones.demoraFoto) await new Promise((r) => setTimeout(r, opciones.demoraFoto));
     if (url === FOTO_URL && opciones.fotoFalla) return new Response("no", { status: 500 });
@@ -262,4 +266,26 @@ test("los avisos del agente de fondo salen por Kapso en la empresa que lo usa", 
   const [salida] = enviados();
   assert.equal(salida!.url, `https://api.kapso.ai/meta/whatsapp/v24.0/${ID_ANDES}/messages`);
   assert.equal((salida!.cuerpo as { text: { body: string } }).text.body, "Te asigné el H-014");
+});
+
+test("el plano que pide el agente sale por Kapso como imagen con su pie", async () => {
+  const { http, kapsoLlamadas } = armar();
+  const res = await http.request("/interno/enviar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer clave-interna" },
+    body: JSON.stringify({
+      empresa_id: andes.token.empresa_id,
+      telefono: PEDRO,
+      texto: "Plano de D-101-B1 · Baño 1, Piso 1",
+      imagen: { tipo: "image/png", datos: Buffer.from("png").toString("base64") },
+    }),
+  });
+  assert.deepEqual(await res.json(), { estado: "enviado" });
+  const subida = kapsoLlamadas.find((l) => l.url.endsWith(`/${ID_ANDES}/media`));
+  assert.deepEqual(subida?.cuerpo, { subida: "image/png" });
+  assert.equal(subida?.headers["X-API-Key"], "llave-kapso");
+  const imagen = kapsoLlamadas.find((l) => (l.cuerpo as { type?: string } | null)?.type === "image");
+  assert.equal(imagen!.url, `https://api.kapso.ai/meta/whatsapp/v24.0/${ID_ANDES}/messages`);
+  assert.deepEqual((imagen!.cuerpo as { to: string; image: object }).image, { id: "media-1", caption: "Plano de D-101-B1 · Baño 1, Piso 1" });
+  assert.equal((imagen!.cuerpo as { to: string }).to, PEDRO);
 });

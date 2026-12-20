@@ -166,8 +166,9 @@ export function crearHttp({ autorizar, supabase, numeros, fijos, conexiones, sec
       if (!telefono) return c.json({ estado: "sin_whatsapp" });
       try {
         // Si la empresa atiende por Kapso, el aviso sale por la API oficial.
-        const oficial = await kapso?.enviar(data.empresa_id, telefono, data.texto);
-        return c.json({ estado: oficial ?? (await conexiones.enviar(data.empresa_id, telefono, data.texto)) });
+        const oficial = await kapso?.enviar(data.empresa_id, telefono, data.texto, data.imagen);
+        const imagen = data.imagen && Buffer.from(data.imagen.datos, "base64");
+        return c.json({ estado: oficial ?? (await conexiones.enviar(data.empresa_id, telefono, data.texto, imagen)) });
       } catch (e) {
         console.warn(`[whatsapp] no salió un mensaje del agente: ${(e as Error).message}`);
         return c.json({ error: { codigo: "interno", mensaje: "WhatsApp no está conectado ahora" } } satisfies ErrorApi, 503);

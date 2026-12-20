@@ -1,4 +1,4 @@
-import type { Autonomia, Candidato, ClasePaso, EnvioInterno, Especialidad, EstadoHallazgo, Prioridad, ResultadoEnvio } from "@trenoma/contracts";
+import type { Autonomia, Candidato, ClasePaso, EnvioInterno, Especialidad, EstadoHallazgo, ImagenEnvio, Prioridad, ResultadoEnvio } from "@trenoma/contracts";
 import type { LanguageModel } from "ai";
 import type { Base, Consultar } from "../base.ts";
 import { sinNormativa } from "../normativa.ts";
@@ -7,6 +7,7 @@ import { candidatos, enFrase, ESPECIALIDADES, finalistas, type Persona, type Tra
 import { ordenar, type EnFila } from "./fila.ts";
 import { elegirFinalista } from "./ia.ts";
 import { correrTareas } from "./tareas.ts";
+import type { DibujarPlano } from "./plano.ts";
 import * as textos from "./textos.ts";
 
 /**
@@ -24,6 +25,11 @@ export interface OpcionesMotor {
   base: Base;
   modeloPara: (empresa_id: string) => Promise<LanguageModel | null>;
   enviar: Enviar;
+  /**
+   * El plano del piso con el recinto marcado (necesita PLANO). Con él, el primer aviso de un trabajo sale con la
+   * imagen del lugar y existe `mandar_plano`. Sin él, todo sale como texto, igual que antes.
+   */
+  dibujarPlano?: DibujarPlano;
   /** Cuánto esperar para que una respuesta salga antes que lo siguiente. */
   respiroMs?: number;
 }
@@ -481,7 +487,7 @@ async function moverFilas(c: Contexto) {
   }
 }
 
-export function crearMotor({ base, modeloPara, enviar, respiroMs = 1500 }: OpcionesMotor) {
+export function crearMotor({ base, modeloPara, enviar, dibujarPlano, respiroMs = 1500 }: OpcionesMotor) {
   const enCurso = new Map<string, Promise<void>>();
   const otraVez = new Set<string>();
 
@@ -522,15 +528,71 @@ export function crearMotor({ base, modeloPara, enviar, respiroMs = 1500 }: Opcio
     if (pendientes.length === MAX_POR_VUELTA) otraVez.add(`${empresa}/${obra}`);
   }
 
+  /** La imagen del plano para un aviso. Si no se puede dibujar, el aviso sale igual, sin ella. */
+  async function planoDe(empresa: string, obra: string, codigo: string) {
+    if (!dibujarPlano) return undefined;
+    try {
+      const p = await dibujarPlano(empresa, obra, codigo);
+      return p && "imagen" in p ? p.imagen : undefined;
+    } catch (e) {
+      console.warn(`[vivo] sin plano para ${codigo}:`, (e as Error).message);
+      return undefined;
+    }
+  }
+
+  /**
+   * Manda ahora, sin pasar por la cola, y deja el mensaje anotado con cómo le fue. Para lo que pide una persona en
+   * el chat (el plano de un recinto): así sabe al tiro si salió. A quién va ya lo revisó quien llama, en esta obra.
+   */
+  async function enviarAhora(empresa: string, obra: string, a: { trabajador_id: string } | { usuario_id: string }, texto: string, imagen?: ImagenEnvio): Promise<ResultadoEnvio["estado"]> {
+    const [d] = await base.comoAgente(empresa, (q) =>
+      q<{ telefono: string | null; usuario_id: string | null; correo: string | null }>(
+        `select regexp_replace(t.telefono, '[^0-9]', '', 'g') as telefono, u.id as usuario_id, u.email as correo
+         from (select 1) x
+         left join public.trabajador t on t.empresa_id = $1 and t.id = $2
+         left join public.usuario u on u.empresa_id = $1 and u.id = $3 and u.activo`,
+        [empresa, "trabajador_id" in a ? a.trabajador_id : null, "usuario_id" in a ? a.usuario_id : null],
+      ),
+    );
+    let estado: ResultadoEnvio["estado"] = "sin_whatsapp";
+    if (d?.usuario_id || d?.telefono) {
+      try {
+        estado = await enviar({
+          empresa_id: empresa,
+          texto,
+          ...(d.usuario_id ? { usuario_id: d.usuario_id, ...(d.correo && { correo: d.correo }) } : { telefono: d.telefono! }),
+          ...(imagen && { imagen }),
+        });
+      } catch (e) {
+        console.warn("[vivo] no se pudo enviar:", (e as Error).message);
+        estado = "fallido";
+      }
+    }
+    await base.comoAgente(empresa, (q) =>
+      q("insert into public.mensaje_agente (empresa_id, obra_id, trabajador_id, usuario_id, texto, estado, intentos) values ($1, $2, $3, $4, $5, $6, 1)", [
+        empresa, obra, "trabajador_id" in a ? a.trabajador_id : null, "usuario_id" in a ? a.usuario_id : null, texto, estado,
+      ]),
+    );
+    return estado;
+  }
+
   /** Envía lo que quedó listo. Lo que no salió se vuelve a intentar en la próxima vuelta. */
   async function despachar(empresa: string, obra: string) {
     const salen = await base.comoAgente(empresa, (q) =>
-      q<{ id: string; texto: string; intentos: number; telefono: string | null; usuario_id: string | null; correo: string | null; viejo: boolean }>(
+      q<{ id: string; texto: string; intentos: number; telefono: string | null; usuario_id: string | null; correo: string | null; viejo: boolean; recinto: string | null }>(
+        // recinto: el primer aviso de un trabajo a quien lo va a hacer lleva el plano de dónde es.
         `select m.id, m.texto, m.intentos, regexp_replace(t.telefono, '[^0-9]', '', 'g') as telefono, m.usuario_id, u.email as correo,
-                m.creado_en < now() - interval '3 hours' as viejo
+                m.creado_en < now() - interval '3 hours' as viejo,
+                case when m.trabajador_id is not null and not exists (
+                  select 1 from public.mensaje_agente a where a.empresa_id = m.empresa_id and a.encargo_id = m.encargo_id
+                    and a.trabajador_id = m.trabajador_id and a.direccion = 'sale' and a.creado_en < m.creado_en
+                ) then r.codigo end as recinto
          from public.mensaje_agente m
          left join public.trabajador t on t.id = m.trabajador_id and t.empresa_id = m.empresa_id
          left join public.usuario u on u.id = m.usuario_id and u.empresa_id = m.empresa_id
+         left join public.encargo e on e.id = m.encargo_id and e.empresa_id = m.empresa_id
+         left join public.hallazgo h on h.id = e.hallazgo_id and h.empresa_id = e.empresa_id
+         left join public.recinto r on r.id = h.recinto_id and r.empresa_id = h.empresa_id
          where m.empresa_id = $1 and m.obra_id = $2 and m.estado = 'pendiente' and m.direccion = 'sale' order by m.creado_en limit 30`,
         [empresa, obra],
       ),
@@ -542,7 +604,13 @@ export function crearMotor({ base, modeloPara, enviar, respiroMs = 1500 }: Opcio
       else if (m.viejo) estado = "fallido";
       else {
         try {
-          estado = await enviar({ empresa_id: empresa, texto: m.texto, ...(m.usuario_id ? { usuario_id: m.usuario_id, ...(m.correo && { correo: m.correo }) } : { telefono: m.telefono! }) });
+          const imagen = m.recinto ? await planoDe(empresa, obra, m.recinto) : undefined;
+          estado = await enviar({
+            empresa_id: empresa,
+            texto: m.texto,
+            ...(m.usuario_id ? { usuario_id: m.usuario_id, ...(m.correo && { correo: m.correo }) } : { telefono: m.telefono! }),
+            ...(imagen && { imagen }),
+          });
         } catch (e) {
           // WhatsApp caído: los demás tampoco van a salir. Se mantiene el orden para la próxima.
           console.warn("[vivo] no se pudo enviar:", (e as Error).message);
@@ -593,6 +661,9 @@ export function crearMotor({ base, modeloPara, enviar, respiroMs = 1500 }: Opcio
   return {
     revisar,
     despertar,
+    enviarAhora,
+    /** El plano de un recinto de la obra, o null si este servidor no tiene PLANO. */
+    dibujarPlano: dibujarPlano ?? null,
     latido,
     conObra,
     respiro: () => new Promise<void>((listo) => setTimeout(listo, respiroMs)),

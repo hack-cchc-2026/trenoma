@@ -159,9 +159,26 @@ export type RespuestaAgente = z.infer<typeof RespuestaAgente>;
 // ─── Entre servicios ─────────────────────────────────────────────────────────
 // Rutas internas, fuera de /api: nginx no las publica. Piden `Authorization: Bearer <AGENTE_INTERNO_SECRETO>`.
 
-/** El agente le pide al puente que mande un WhatsApp. */
+/**
+ * Una imagen que acompaña un envío, como el plano del piso con el recinto marcado. PNG o JPEG en base64, hasta
+ * unos 3,5 MB (WhatsApp acepta 5 MB). El texto del envío va como pie de la imagen o, si es largo, justo antes.
+ */
+export const ImagenEnvio = z.strictObject({
+  tipo: z.enum(["image/png", "image/jpeg"]),
+  datos: z.string().min(1).max(5_000_000),
+});
+export type ImagenEnvio = z.infer<typeof ImagenEnvio>;
+
+/** El agente le pide al puente que mande un WhatsApp. Con `imagen`, sale la imagen y el texto como su pie. */
 export const EnvioInterno = z
-  .strictObject({ empresa_id: Id, texto: z.string().min(1).max(3500), telefono: z.string().regex(/^569\d{8}$/).optional(), usuario_id: Id.optional(), correo: z.string().optional() })
+  .strictObject({
+    empresa_id: Id,
+    texto: z.string().min(1).max(3500),
+    telefono: z.string().regex(/^569\d{8}$/).optional(),
+    usuario_id: Id.optional(),
+    correo: z.string().optional(),
+    imagen: ImagenEnvio.optional(),
+  })
   .refine((e) => (e.telefono === undefined) !== (e.usuario_id === undefined), "Va telefono o usuario_id");
 export type EnvioInterno = z.infer<typeof EnvioInterno>;
 export const ResultadoEnvio = z.object({ estado: z.enum(["enviado", "sin_whatsapp", "fallido"]) });
@@ -176,4 +193,5 @@ export const RecibidoInterno = z.strictObject({
 });
 export type RecibidoInterno = z.infer<typeof RecibidoInterno>;
 
-export const INTERNO = { enviar: "/interno/enviar", recibir: "/interno/recibir" } as const;
+/** `plano`: PLANO le entrega al agente el plano de una obra (`?empresa_id=&obra_id=`), para dibujarlo sin la sesión de nadie. */
+export const INTERNO = { enviar: "/interno/enviar", recibir: "/interno/recibir", plano: "/interno/plano" } as const;

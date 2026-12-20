@@ -624,6 +624,63 @@ export function crearHerramientas(
       },
     }),
 
+    mandar_plano: tool({
+      description:
+        "Le manda ahora por WhatsApp la imagen del plano del piso con un recinto marcado, para que sepa dónde queda. Úsala cuando piden mandarle el plano a alguien (\"mándale el plano del D-101-B1 a M. Rojas\") o cuando alguien pregunta dónde queda un recinto: en ese caso, para es \"yo\". Cuenta como un mensaje.",
+      inputSchema: z.strictObject({
+        para: z.string().min(1).max(100).describe('Nombre de la persona, como "M. Rojas", o "yo" si es para quien escribe'),
+        codigo_recinto: z.string().min(1).max(40).describe('Código del recinto, como "D-101-B1". Si no lo sabes, búscalo antes con buscar_recintos'),
+        texto: opcional(z.string().max(MAX_LARGO_MENSAJE)).describe("Algo corto que va con el plano, o null"),
+      }),
+      execute: async ({ para, codigo_recinto, texto }) => {
+        if (!motor?.dibujarPlano) throw new ErrorHerramienta("En este servidor el agente no puede mandar planos. No se le mandó nada");
+        if (mensajes >= MAX_MENSAJES) throw new ErrorHerramienta(`Ya mandaste ${MAX_MENSAJES} mensajes en esta respuesta. Pide que lo repita después`);
+        // "yo": quien pregunta dónde queda. Si no, alguien de la obra o de la empresa; sin celular, avisa.
+        const destino = /^(yo|a mi|mi|me|a mi mismo|a mi misma)$/.test(normalizar(para))
+          ? { trabajador_id: null, usuario_id: alcance.token.sub, nombre: alcance.token.nombre }
+          : await leer((consultar) => buscarPersona(consultar, para, true));
+        const propia = destino.usuario_id === alcance.token.sub;
+        let dibujo: Awaited<ReturnType<NonNullable<Motor["dibujarPlano"]>>>;
+        try {
+          dibujo = await motor.dibujarPlano(ids[0]!, ids[1]!, codigo_recinto);
+        } catch (e) {
+          console.error(e);
+          throw new ErrorHerramienta("No se pudo leer el plano de la obra ahora. No insistas: avisa a la persona que hubo una falla");
+        }
+        if (!dibujo) throw new ErrorHerramienta("Esta obra todavía no tiene plano cargado. Dile que lo suba en la app, en Plano");
+        if (!("imagen" in dibujo)) {
+          throw new ErrorHerramienta(
+            `El recinto ${codigo_recinto} no está en el plano de esta obra.${dibujo.parecidos.length ? ` Parecidos: ${dibujo.parecidos.join(", ")}.` : ""} Búscalo con buscar_recintos o pregunta cuál es`,
+          );
+        }
+        const { recinto, piso, imagen } = dibujo;
+        const lugar = `*${recinto.codigo} · ${recinto.nombre.split(" · ").at(-1)}*, ${piso}`;
+        const pie = propia ? `Plano de ${lugar}.` : `${alcance.token.nombre} te manda el plano de ${lugar}.`;
+        const nota = texto?.trim();
+        mensajes++;
+        const estado = await motor.enviarAhora(
+          ids[0]!,
+          ids[1]!,
+          destino.trabajador_id ? { trabajador_id: destino.trabajador_id } : { usuario_id: destino.usuario_id! },
+          nota ? `${pie}\n${nota}` : pie,
+          imagen,
+        );
+        return {
+          para: destino.nombre,
+          recinto: `${recinto.codigo} · ${recinto.nombre}`,
+          piso,
+          estado: estado === "enviado" ? "plano enviado por WhatsApp" : estado === "sin_whatsapp" ? "no tiene WhatsApp con MODUAR" : "no salió",
+          que_sigue:
+            estado === "enviado"
+              ? "Dile en una frase que le mandaste el plano y en qué piso queda. Si no ha escrito al número en 24 horas, le llega cuando responda el aviso."
+              : estado === "sin_whatsapp"
+                ? "Dile que a esa persona no le llega WhatsApp de MODUAR: falta registrar su celular, o que escriba al número."
+                : "Dile que el plano no salió ahora y que lo pida de nuevo en un rato.",
+        };
+      },
+    }),
+
+
     programar_tarea: tool({
       description:
         "Programa algo para más tarde o para que se repita, cuando la jefa de obra o el capataz lo pide. recordatorio: a esa hora le manda un WhatsApp a una persona (\"recuérdale a Núñez mañana a las 8 lo del H-001\", \"recuérdame a las 15:00 llamar al proveedor\"). revision: revisa lo vencido y le escribe a quien tiene cada trabajo (\"cada 2 horas revisa lo vencido\"). resumen: le manda cómo quedó la obra (\"mándame todos los días a las 18:00 cómo quedó la obra\"). La hora es de Chile.",

@@ -69,7 +69,8 @@ export interface OpcionesConexion {
 
 export interface Conexion {
   estado(): { estado: "vinculando" | "conectado" | "reconectando"; numero: string | null; qr: string[] | null };
-  enviar(telefono: string, texto: string): Promise<void>;
+  /** Con `imagen`, sale la imagen con el texto de pie. */
+  enviar(telefono: string, texto: string, imagen?: Buffer): Promise<void>;
   escribiendo(telefono: string, activo: boolean): Promise<void>;
   /** Si ese número tiene WhatsApp. Ante la duda, sí: se intenta igual. */
   existe(telefono: string): Promise<boolean>;
@@ -233,8 +234,14 @@ export function conectarWhatsApp(opciones: OpcionesConexion): Conexion {
   };
   return {
     estado: () => ({ estado: conectado ? "conectado" : vinculada ? "reconectando" : "vinculando", numero: numero(), qr }),
-    async enviar(telefono, texto) {
-      await abierto().sendMessage(destino(telefono), { text: texto });
+    async enviar(telefono, texto, imagen) {
+      if (!imagen) {
+        await abierto().sendMessage(destino(telefono), { text: texto });
+        return;
+      }
+      // Un pie muy largo se corta: el texto va antes, aparte.
+      if (texto.length > 1024) await abierto().sendMessage(destino(telefono), { text: texto });
+      await abierto().sendMessage(destino(telefono), { image: imagen, ...(texto.length <= 1024 && { caption: texto }) });
     },
     async escribiendo(telefono, activo) {
       await abierto().sendPresenceUpdate(activo ? "composing" : "paused", destino(telefono));
