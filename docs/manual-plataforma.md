@@ -8,7 +8,7 @@ Para que cualquiera del equipo pueda armar una obra, reportar, aprobar y dejar t
 |---|---|---|
 | **Capataz** (Pedro Soto) | Celular, pantalla **Reportar** | Manda foto y frase. Ve la tarjeta que arma el agente |
 | **Jefa de obra** (Carla Muñoz) | Notebook (**Aprobar**, **Plano**, **Registro**, **Ajustes**, **Equipo**) y su WhatsApp | Aprueba, cambia o rechaza. Decide cuánto hace solo el agente |
-| **Trabajador** (J. Reyes) | Solo WhatsApp, sin cuenta | Recibe el encargo y responde *1* Voy, *2* No puedo, *3* Listo |
+| **Trabajador** (P. Salas en la demo) | Solo WhatsApp, sin cuenta | Recibe el encargo y responde *1* Voy, *2* No puedo, *3* Listo |
 | **Agente de terreno** | Chat de Reportar | Lee la foto y la frase, ubica el recinto, la partida y la cuadrilla, y propone el hallazgo con prioridad |
 | **Agente de fondo** | Servidor, cada 1 minuto y cada vez que entra algo | Elige a la persona, le escribe, insiste, reasigna, pide el visto bueno a la jefa y revisa la foto de cierre |
 
@@ -35,8 +35,8 @@ En **Reportar → El agente en la obra → Cuánto decide solo** (solo la jefa l
 | Opción | Qué hace |
 |---|---|
 | **Apagado** | No hace nada solo. Todo queda en Aprobar |
-| **Pregunta todo** | Elige a la persona y deja el encargo listo, pero nada parte sin la jefa |
-| **Según el color** (la de la demo) | Verde y amarillo: asigna y avisa solo, y la jefa puede deshacer. Rojo: pide al tiro proteger la zona y le pregunta a la jefa por la reparación |
+| **Pregunta todo** (la de la demo) | Elige a la persona y deja el encargo listo, pero nada parte sin la jefa |
+| **Según el color** | Verde y amarillo: asigna y avisa solo, y la jefa puede deshacer. Rojo: pide al tiro proteger la zona y le pregunta a la jefa por la reparación |
 
 Siempre, en cualquier opción:
 - un riesgo de caída o eléctrico es rojo, aunque el modelo diga otra cosa;
@@ -67,22 +67,20 @@ Duración: unos 30 minutos la primera vez. Hagan esto en el sitio real, con una 
    - capataz: Pedro Soto, en el celular.
 
    Usen correos de prueba propios, no de otras personas.
-3. **Plano.** Como Carla: **Proyectos** → la obra → subir `datos/planilla-los-aromos.csv`. Revisen en **Plano** que se vean los pisos 1 a 3 y el pasillo P-201.
+3. **Plano.** Como Carla: **Proyectos** → la obra → subir `datos/planilla-los-aromos.csv`. Revisen en **Plano** que se vean los pisos 1 a 3 y el estar del D-201.
 4. **Modelo.** Como Carla: **Ajustes → Modelo de IA** → proveedor compatible con OpenAI, servicio Gemini, modelo `gemini-3.5-flash-lite`, la llave (que no sea del plan gratuito, si se puede) → **Probar conexión**.
 5. **WhatsApp de la jefa.** Como Carla: **Ajustes → Tu WhatsApp** → su celular → **Guardar número**.
-6. **WhatsApp de J. Reyes.** Como Carla: **DB → Trabajadores** → J. Reyes → el celular de quien hace de trabajador (formato `+56 9 1234 5678`).
+6. **WhatsApp del trabajador.** Si no lo puso el script: como Carla, **DB → Trabajadores** → P. Salas → el celular de quien hace de trabajador (formato `+56 9 1234 5678`). Solo a él: si V. Tapia también tiene celular, el agente puede elegirlo.
 7. **Número del agente.** En Coolify, `KAPSO_NUMEROS` con la línea que devolvió el script, y redesplegar el puente. Después, desde el celular de la jefa y del trabajador, escribirle «hola» al número del agente: abre la ventana de 24 horas de WhatsApp.
-8. **Autonomía.** Como Carla: **Reportar → Cuánto decide solo → Según el color**.
+8. **Autonomía.** Como Carla: **Reportar → Cuánto decide solo → Pregunta todo**. Con «Según el color», el verde de la esquina se asignaría solo y Carla no tendría nada que aprobar.
 
 **Recorrido (lo mismo que la demo)**
-1. Pedro, en **Reportar**: foto de la baranda + «Falta la baranda en el pasillo P-201, al lado de la escalera. Está pasando gente.» → aparece la tarjeta: rojo, P-201, obra gruesa, J. Reyes.
-2. En menos de un minuto:
-   - a J. Reyes le llega «anda ahora… Solo esto por ahora: cerrar el paso»;
-   - a Carla le llega «Propongo a J. Reyes… Responde OK H-003».
-3. J. Reyes responde `3` → a Carla le llega «dejó protegida la zona».
-4. Carla responde `OK H-003` → a J. Reyes le llega el encargo completo.
-5. J. Reyes: `1`, después `3`, después una foto → a Carla le llega «dice que terminó… Parece resuelto».
-6. Carla responde `OK H-003` → cerrado. Revisen en **Registro**: propuso, aprobó, cerró. Revisen en **Plano** que P-201 ya no está en rojo.
+1. Pedro, en **Reportar**: foto de la esquina del tabique + «La esquina del tabique en el estar del D-201 está saltada, se ve el yeso y quedó rayada.» → aparece la tarjeta: Terminación dañada, verde (o amarillo), estar del D-201, terminaciones, P. Salas.
+2. En menos de un minuto, a Carla le llega «Propongo a P. Salas… Responde OK H-003». A P. Salas todavía no le llega nada.
+3. Carla responde `OK H-003` → a P. Salas le llega el encargo completo.
+4. P. Salas: `1`, después `3`, después una foto → a Carla le llega «dice que terminó… Parece resuelto».
+5. Carla responde `OK H-003` → cerrado. Revisen en **Registro**: propuso, aprobó, cerró. Revisen en **Plano** que el estar del D-201 ya no tiene el hallazgo abierto.
+6. Para ver el rojo: cambien la autonomía a **Según el color** y reporten «Falta la baranda en el pasillo P-201, al lado de la escalera». Para eso J. Reyes necesita celular (DB → Trabajadores). A él le llega primero «cerrar el paso» y a Carla el pedido de visto bueno.
 7. Prueben también, como Carla, **Aprobar** en la web: cambiar la persona de un hallazgo y rechazar otro con motivo.
 
 **Midan con reloj:** de la foto a la tarjeta, y de la tarjeta al WhatsApp de la jefa. Anótenlo en `AVANCE.md`.
@@ -95,7 +93,7 @@ Duración: unos 30 minutos la primera vez. Hagan esto en el sitio real, con una 
 | Respuesta lenta o «límite de llamadas» | Llave del plan gratuito (15 por minuto) |
 | No llega nada por WhatsApp | Revisar en Kapso (Mensajes) si Meta rechazó el envío. El error 131037 es el nombre visible sin aprobar. Si es la ventana de 24 h, alguien no escribió «hola» |
 | El agente no hace nada solo | Autonomía en Apagado, agente en pausa, o la obra sin plano |
-| Eligió a otra persona | Revisen en **Quién está** que J. Reyes figure en la obra hoy y H. Paredes no |
+| Eligió a otra persona | Revisen en **Quién está** que P. Salas figure en la obra hoy, y en **DB → Trabajadores** que sea el único de terminaciones con celular |
 
 ## 6. Probar sin el sitio real
 
@@ -141,7 +139,7 @@ Duración: unos 30 minutos la primera vez. Hagan esto en el sitio real, con una 
 6. Diez minutos antes de la demo:
    - celulares cargados y sin notificaciones;
    - Pedro en Reportar, Carla en Plano;
-   - P-201 sin hallazgos abiertos;
+   - el estar del D-201 sin hallazgos abiertos;
    - agente activo.
 
 ## 8. Lo que no hace (para no prometerlo)

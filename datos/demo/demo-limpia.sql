@@ -7,8 +7,11 @@
 -- Qué deja (todo ficticio):
 --   - Empresa "<nombre> (ficticia)" con el proyecto y la obra Edificio Los Aromos copiados del seed:
 --     recintos con su plano, partidas, 5 cuadrillas y 9 trabajadores con su ficha.
---   - Asistencia de hoy: todos marcaron llegada menos H. Paredes. Así, para "falta baranda en P-201" el
---     agente elige a J. Reyes (obra gruesa, en la obra) y la demo es predecible.
+--   - Asistencia de hoy: todos marcaron llegada menos H. Paredes.
+--   - El celular del trabajador que hará la demo va en una sola persona (P. Salas, de terminaciones, si
+--     no se dice otra). Así, para la esquina del tabique saltada en el estar del D-201 el agente elige a
+--     P. Salas: está en la obra, es de terminaciones y es el único de su cuadrilla con celular. Para
+--     ensayar la baranda (obra gruesa), pasar 'J. Reyes' como tercer dato.
 --   - Dos hallazgos cerrados de los días anteriores, con su registro, para que Registro e Indicadores no
 --     partan vacíos. Ninguno queda abierto: lo único abierto en la demo es lo que se reporte en vivo.
 --     P-201, el baño del 204, el estar del 201 y la escalera ESC-2 quedan libres.
@@ -16,8 +19,9 @@
 --
 -- Cómo se usa (Supabase → SQL Editor, después de db/migrations y datos/seed.sql):
 --   1. Pegar este archivo completo.
---   2. Cambiar la última línea: el nombre de la empresa y, si se va a probar WhatsApp, el celular del
---      trabajador J. Reyes con el formato '+56 9 1234 5678'. Sin celular, pasar null.
+--   2. Cambiar la última línea: el nombre de la empresa y, si se va a probar WhatsApp, el celular de
+--      quien hará de trabajador con el formato '+56 9 1234 5678' (sin celular, null). El tercer dato es
+--      a qué trabajador se le pone ese celular: 'P. Salas' para la demo.
 --   3. Correr. El resultado trae los enlaces de invitación y la línea de KAPSO_NUMEROS.
 -- Pasos después de correrlo: docs/guion-demo.md, "Preparar la demo".
 --
@@ -29,7 +33,7 @@ create or replace function pg_temp.dia(hace integer, hora time) returns timestam
   select (((now() at time zone 'America/Santiago')::date - hace) + hora) at time zone 'America/Santiago'
 $$;
 
-create or replace function pg_temp.demo_limpia(p_nombre text, p_celular_reyes text default null)
+create or replace function pg_temp.demo_limpia(p_nombre text, p_celular text default null, p_trabajador text default 'P. Salas')
 returns table (paso text, valor text)
 language plpgsql as $$
 declare
@@ -46,7 +50,7 @@ begin
   if not exists (select 1 from public.obra where id = c_modelo) then
     raise exception 'Falta datos/seed.sql: no está la obra modelo Edificio Los Aromos';
   end if;
-  if p_celular_reyes is not null and p_celular_reyes !~ '^\+56 9 [0-9]{4} [0-9]{4}$' then
+  if p_celular is not null and p_celular !~ '^\+56 9 [0-9]{4} [0-9]{4}$' then
     raise exception 'El celular va como ''+56 9 1234 5678''';
   end if;
 
@@ -61,7 +65,12 @@ begin
   update public.trabajador t set rut = s.rut, cargo = s.cargo
   from public.trabajador s
   where t.empresa_id = v_emp and s.empresa_id = 'aaaaaaaa-0000-4000-8000-000000000001' and s.nombre = t.nombre;
-  update public.trabajador set telefono = p_celular_reyes where empresa_id = v_emp and nombre = 'J. Reyes';
+  if p_celular is not null then
+    update public.trabajador set telefono = p_celular where empresa_id = v_emp and nombre = p_trabajador;
+    if not found then
+      raise exception 'No hay un trabajador llamado %', p_trabajador;
+    end if;
+  end if;
 
   -- Llegada de hoy a las 08:00, menos H. Paredes.
   insert into public.asistencia (empresa_id, obra_id, trabajador_id, entrada, origen)
@@ -120,11 +129,11 @@ begin
     ('1. jefa de obra (Carla Muñoz)', '/crear-cuenta?invitacion=' || v_jefa_inv),
     ('2. capataz (Pedro Soto)', '/crear-cuenta?invitacion=' || v_capataz_inv),
     ('KAPSO_NUMEROS (si se prueba WhatsApp)', '1544859468706509=' || v_emp || '/15559501851'),
-    ('J. Reyes', coalesce('celular ' || p_celular_reyes, 'sin celular: no recibirá WhatsApp'));
+    (p_trabajador, coalesce('celular ' || p_celular, 'sin celular: no recibirá WhatsApp'));
 end;
 $$;
 
--- Cambiar aquí el nombre y el celular de J. Reyes (o null).
-select * from pg_temp.demo_limpia('Constructora Los Andes', null);
+-- Cambiar aquí el nombre, el celular de quien hará de trabajador (o null) y a quién se le pone.
+select * from pg_temp.demo_limpia('Constructora Los Andes', null, 'P. Salas');
 
 commit;

@@ -6,7 +6,7 @@ Para probar a mano, con frases y resultados esperados: [`guia-pruebas.md`](guia-
 
 ## Ensayo de la demo (flujo-demo.ts)
 
-`flujo-demo.ts` recorre la demo de [`demo-final.md`](../demo-final.md) con la base limpia (`datos/demo/demo-limpia.sql`): el capataz reporta la baranda, el agente de fondo elige a J. Reyes y le pide proteger, la jefa aprueba con `OK H-003`, J. Reyes termina con foto, la jefa cierra, y el registro y el aislamiento quedan revisados. Simula solo el modelo de IA y WhatsApp.
+`flujo-demo.ts` recorre la demo de [`demo-final.md`](../demo-final.md) con la base limpia (`datos/demo/demo-limpia.sql`): el capataz reporta la esquina del tabique saltada (Terminación dañada, verde, autonomía «Pregunta todo»), el agente de fondo elige a P. Salas y le pide el visto bueno a la jefa, la jefa aprueba con `OK H-003`, P. Salas termina con foto, la jefa cierra, y el registro y el aislamiento quedan revisados. Simula solo el modelo de IA y WhatsApp.
 
 ```sh
 node docs/pruebas/flujo-demo.ts
