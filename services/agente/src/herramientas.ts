@@ -11,7 +11,7 @@ import { revisarPrioridad } from "./prioridad.ts";
 import { conProteccion, fallaDeSolucion, PAUTAS } from "./soluciones.ts";
 import { NOMBRES_TIPOS } from "./tipos.ts";
 import { avisarTrabajos, queSigue, verTrabajos } from "./vivo/chat.ts";
-import { escribir, LUGAR, type Motor } from "./vivo/motor.ts";
+import { LUGAR, type Motor } from "./vivo/motor.ts";
 
 const MAX_FILAS = 50;
 /** El registro es largo: basta lo último para responder. */
@@ -610,17 +610,11 @@ export function crearHerramientas(
         if (!motor) throw new ErrorHerramienta("En este servidor el agente no puede mandar WhatsApp. No se le escribió a nadie");
         if (mensajes >= MAX_MENSAJES) throw new ErrorHerramienta(`Ya mandaste ${MAX_MENSAJES} mensajes en esta respuesta. Pide que lo repita después`);
         const destino = await leer((consultar) => buscarPersona(consultar, para, false));
-        const de = `Mensaje de ${alcance.token.nombre}: `;
-        await motor.conObra(ids[0]!, ids[1]!, (c) =>
-          escribir(c, destino.trabajador_id ? { trabajador_id: destino.trabajador_id } : { usuario_id: destino.usuario_id! }, `${de}${texto.trim()}`),
-        );
+        // Sale al tiro y se espera la respuesta del puente: así se le dice a quien lo pidió si de verdad salió.
         mensajes++;
-        motor.despertar(ids[0]!, ids[1]!);
-        return {
-          para: destino.nombre,
-          estado: "en camino por WhatsApp",
-          que_sigue: "Dile que el mensaje va en camino. Si no ha escrito al número en 24 horas, puede que le llegue más tarde o no le llegue: se ve en ver_trabajos.",
-        };
+        const a = destino.trabajador_id ? { trabajador_id: destino.trabajador_id } : { usuario_id: destino.usuario_id! };
+        const estado = await motor.enviarAhora(ids[0]!, ids[1]!, a, `Mensaje de ${alcance.token.nombre}: ${texto.trim()}`);
+        return { para: destino.nombre, ...comoSalio(estado, destino.nombre, !destino.trabajador_id) };
       },
     }),
 
@@ -665,17 +659,13 @@ export function crearHerramientas(
           nota ? `${pie}\n${nota}` : pie,
           imagen,
         );
+        const salio = comoSalio(estado, destino.nombre, !destino.trabajador_id && !propia);
         return {
           para: destino.nombre,
           recinto: `${recinto.codigo} · ${recinto.nombre}`,
           piso,
-          estado: estado === "enviado" ? "plano enviado por WhatsApp" : estado === "sin_whatsapp" ? "no tiene WhatsApp con MODUAR" : "no salió",
-          que_sigue:
-            estado === "enviado"
-              ? "Dile en una frase que le mandaste el plano y en qué piso queda. Si no ha escrito al número en 24 horas, le llega cuando responda el aviso."
-              : estado === "sin_whatsapp"
-                ? "Dile que a esa persona no le llega WhatsApp de MODUAR: falta registrar su celular, o que escriba al número."
-                : "Dile que el plano no salió ahora y que lo pida de nuevo en un rato.",
+          ...salio,
+          que_sigue: estado === "enviado" ? `Dile en una frase que le mandaste el plano y en qué piso queda (${piso}). Si no ha escrito al número en 24 horas, le llega cuando responda el aviso.` : salio.que_sigue,
         };
       },
     }),
@@ -1066,6 +1056,25 @@ function repeticion(minutos: number | null): string {
   if (minutos % 1440 === 0) return minutos === 1440 ? "todos los días" : `cada ${minutos / 1440} días`;
   if (minutos % 60 === 0) return minutos === 60 ? "cada hora" : `cada ${minutos / 60} horas`;
   return `cada ${minutos} minutos`;
+}
+
+/**
+ * Qué decirle a quien pidió un WhatsApp, según lo que respondió el puente. Nunca "va en camino" sin saberlo: si no
+ * salió, el modelo lo tiene que decir.
+ */
+function comoSalio(estado: "enviado" | "sin_whatsapp" | "fallido", nombre: string, esCuenta: boolean) {
+  if (estado === "enviado") {
+    return { estado: "enviado por WhatsApp", que_sigue: "Dile que le llegó el WhatsApp. Si no ha escrito al número en 24 horas, primero le llega un aviso y el mensaje completo cuando lo toque." };
+  }
+  if (estado === "sin_whatsapp") {
+    return {
+      estado: "NO SALIÓ: no hay a qué celular mandarlo",
+      que_sigue: esCuenta
+        ? `Dile que el WhatsApp a ${nombre} NO salió: su cuenta en esta empresa no tiene celular registrado en Ajustes (puede tenerlo en otra cuenta). Que ${nombre} registre su WhatsApp en Ajustes de esta empresa, o que la jefa lo agregue.`
+        : `Dile que el WhatsApp a ${nombre} NO salió: su celular no tiene WhatsApp o está mal cargado. Hay que revisarlo en DB, Trabajadores, o avisarle en persona.`,
+    };
+  }
+  return { estado: "NO SALIÓ: WhatsApp falló", que_sigue: `Dile que el WhatsApp a ${nombre} NO salió ahora porque WhatsApp falló, y que lo pida de nuevo en un rato. No digas que lo mandaste.` };
 }
 
 const normalizar = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim().toLowerCase();

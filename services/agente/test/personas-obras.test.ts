@@ -17,7 +17,20 @@ await pg.exec(`
 `);
 
 const enviados: EnvioInterno[] = [];
-const motor = crearMotor({ base, respiroMs: 0, modeloPara: async () => null, enviar: async (e) => (enviados.push(e), "enviado") });
+/** Cuentas cuyo celular el puente no encuentra (registrado en otra cuenta u otra empresa): responde sin_whatsapp. */
+const sinCelular = new Set<string>();
+let caido = false;
+const motor = crearMotor({
+  base,
+  respiroMs: 0,
+  modeloPara: async () => null,
+  enviar: async (e) => {
+    if (caido) throw new Error("puente caído");
+    if (e.usuario_id && sinCelular.has(e.usuario_id)) return "sin_whatsapp";
+    enviados.push(e);
+    return "enviado";
+  },
+});
 
 async function usar(nombre: string, entrada: unknown, quien: Alcance): Promise<Record<string, unknown> | string> {
   const h = crearHerramientas(base, quien, { frases: [], fotos: [] }, () => {}, motor)[nombre as "ver_obras"] as unknown as {
@@ -86,4 +99,28 @@ test("mandar_mensaje no manda más de 3 en una respuesta", async () => {
   const opciones = { toolCallId: "1", messages: [], context: {} };
   for (let i = 0; i < 3; i++) await h.execute({ para: "M. Rojas", texto: `aviso ${i}` }, opciones);
   await assert.rejects(h.execute({ para: "M. Rojas", texto: "aviso 4" }, opciones), /Ya mandaste 3/);
+});
+
+test("mandar_mensaje dice si de verdad salió: a una cuenta sin celular registrado o con WhatsApp caído, NO SALIÓ", async () => {
+  const { rows } = await pg.query<{ id: string; nombre: string }>("select id, nombre from public.usuario where empresa_id = $1 and id <> $2 and activo order by nombre limit 1", [jefa.token.empresa_id, jefa.token.sub]);
+  const cuenta = rows[0]!;
+  sinCelular.add(cuenta.id);
+  const antes = enviados.length;
+  const r = (await usar("mandar_mensaje", { para: cuenta.nombre, texto: "Manda la foto del hallazgo" }, jefa)) as { estado: string; que_sigue: string };
+  assert.match(r.estado, /^NO SALIÓ/);
+  assert.match(r.que_sigue, /no tiene celular registrado en Ajustes/);
+  assert.equal(enviados.length, antes);
+  const { rows: cola } = await pg.query<{ estado: string }>("select estado from public.mensaje_agente where usuario_id = $1 order by creado_en desc limit 1", [cuenta.id]);
+  assert.equal(cola[0]!.estado, "sin_whatsapp", "queda anotado como no enviado");
+  sinCelular.clear();
+
+  caido = true;
+  const f = (await usar("mandar_mensaje", { para: "M. Rojas", texto: "hola" }, jefa)) as { estado: string; que_sigue: string };
+  caido = false;
+  assert.match(f.estado, /^NO SALIÓ/);
+  assert.match(f.que_sigue, /No digas que lo mandaste/);
+
+  const ok = (await usar("mandar_mensaje", { para: "M. Rojas", texto: "ahora sí" }, jefa)) as { estado: string };
+  assert.equal(ok.estado, "enviado por WhatsApp");
+  assert.equal(enviados.at(-1)!.texto, "Mensaje de Carla Muñoz: ahora sí");
 });

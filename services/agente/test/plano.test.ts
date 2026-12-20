@@ -96,7 +96,7 @@ test("pide el plano a PLANO por la ruta interna con la clave, y no acepta el de 
 test("«mándale el plano del D-101-B a M. Rojas» le manda la imagen a su celular y queda anotado", async () => {
   const r = (await herramienta(jefa).usar({ para: "M. Rojas", codigo_recinto: "d-101-b", texto: "Es el baño que gotea" })) as Record<string, string>;
   assert.equal(r.para, "M. Rojas");
-  assert.equal(r.estado, "plano enviado por WhatsApp");
+  assert.equal(r.estado, "enviado por WhatsApp");
   assert.deepEqual(pedidos, [[jefa.token.empresa_id, jefa.obra_id]]);
 
   assert.equal(enviados.length, 1);
