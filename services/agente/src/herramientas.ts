@@ -11,7 +11,7 @@ import { revisarPrioridad } from "./prioridad.ts";
 import { cargarRecintosDelPlano } from "./recintos.ts";
 import { conProteccion, fallaDeSolucion, PAUTAS } from "./soluciones.ts";
 import { NOMBRES_TIPOS } from "./tipos.ts";
-import { avisarTrabajos, queSigue, verTrabajos } from "./vivo/chat.ts";
+import { avisarNuevo, avisarTrabajos, queSigue, verTrabajos } from "./vivo/chat.ts";
 import { LUGAR, type Motor } from "./vivo/motor.ts";
 import type { LeerPlano } from "./vivo/plano.ts";
 
@@ -975,6 +975,8 @@ export function crearHerramientas(
         // La ruta de Storage no sirve como enlace, y la foto ya se ve en el chat.
         alProponer({ ...hallazgo, foto_url: null });
         const { codigo, estado, tipo, prioridad, zona, partida, asignacion_propuesta, foto_url } = hallazgo;
+        // Se asigna y se avisa ahora, no cuando termine la respuesta: así cuenta a quién le llegó de verdad.
+        const whatsapp = motor ? await avisarNuevo(motor, base, alcance, hallazgo) : null;
         const avisos = [
           revisada.subida && `La prioridad se subió de ${p.prioridad} a ${prioridad} porque "${tipo}" siempre es al menos ${prioridad}`,
           perdida && `El recinto ${marcada} está en el plano, pero no en la lista de recintos de la obra: quedó sin ubicar. Díselo a la persona`,
@@ -989,6 +991,7 @@ export function crearHerramientas(
           con_foto: foto_url !== null,
           plazo: revisada.plazo,
           ...(sigue !== null && { que_sigue: sigue }),
+          ...(whatsapp && { whatsapp }),
           normativa: citadas.map((r) => r.norma),
           ...(avisos.length > 0 && { aviso: avisos.join(". ") }),
         };

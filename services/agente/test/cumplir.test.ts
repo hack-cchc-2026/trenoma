@@ -81,10 +81,16 @@ test("reconoce cuándo dice algo que no hizo", () => {
   for (const t of ["Registré el problema", "Le avisé a P. Salas por WhatsApp", "Te dejé programado el recordatorio", "Listo, marqué la zona en el plano", "Voy a crear el reporte ahora.", "He guardado tu reporte"]) {
     assert.ok(dijoSinHacer(t, nada), t);
   }
-  for (const t of ["No quedó guardado nada todavía", "No le avisé a nadie", "Ya está reportado: es el H-003", "Para que guarde el reporte, dime el lugar", "Hay 3 reportes abiertos", "¿Quieres que lo registre?"]) {
+  for (const t of ["No quedó guardado nada todavía", "No le avisé a nadie", "El WhatsApp a Ana no salió", "¿Te refieres al baño B? Cuéntame más", "Para que guarde el reporte, dime el lugar", "Hay 3 reportes abiertos", "¿Quieres que lo registre?"]) {
     assert.equal(dijoSinHacer(t, nada), null, t);
   }
-  assert.equal(dijoSinHacer("Guardé el H-001", { hechas: new Set(["proponer_hallazgo"]), vistos: "" }), null);
+  // Un código que nadie buscó ni nombró es inventado. Si lo nombró la persona, se le puede preguntar por él.
+  assert.equal(dijoSinHacer("Ya está reportado: es el H-003", nada), "dato");
+  assert.equal(dijoSinHacer("Ya está reportado: es el H-003", { hechas: new Set(["ver_hallazgos"]), vistos: '{"codigo":"H-003"}' }), null);
+  assert.equal(dijoSinHacer("¿El H-003 es el del baño?", { ...nada, persona: "sigue igual el H-003" }), null);
+  assert.equal(dijoSinHacer("El H-003 está aprobado", { ...nada, persona: "¿cómo va el H-003?" }), "dato");
+  assert.equal(dijoSinHacer("No hay ningún H-050 en esta obra", { ...nada, vistos: "No hay hallazgo H-050 en esta obra" }), null);
+  assert.equal(dijoSinHacer("Guardé el H-001", { hechas: new Set(["proponer_hallazgo"]), vistos: '{"codigo":"H-001"}' }), null);
   // Contar lo que ya pasó, con lo que devolvió una búsqueda, no es inventar.
   assert.equal(dijoSinHacer("El H-003 quedó registrado ayer", { hechas: new Set(["ver_hallazgo"]), vistos: '{"codigo":"H-003"}' }), null);
   assert.ok(dijoSinHacer("El H-004 quedó registrado", { hechas: new Set(["ver_hallazgos"]), vistos: '{"codigo":"H-003"}' }));

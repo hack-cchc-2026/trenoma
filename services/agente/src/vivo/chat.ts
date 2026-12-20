@@ -114,6 +114,46 @@ export async function verTrabajos(q: Consultar, { token, obra_id }: Alcance, cal
   };
 }
 
+/** Cuánto se espera al agente de fondo al guardar. Si demora más, sigue solo y se dice que todavía no se sabe. */
+const ESPERA_AVISO_MS = 20_000;
+
+/** A quién le salió un WhatsApp desde `desde`. Con `codigo`, solo los de ese hallazgo. */
+async function leerEnviados(q: Consultar, ids: string[], desde: string, codigo: string | null) {
+  const filas = await q<{ nombre: string; estado: string }>(
+    `select coalesce(t.nombre, u.nombre || ' (jefa de obra)') as nombre, m.estado
+     from public.mensaje_agente m
+     left join public.trabajador t on t.id = m.trabajador_id and t.empresa_id = m.empresa_id
+     left join public.usuario u on u.id = m.usuario_id and u.empresa_id = m.empresa_id
+     where m.empresa_id = $1 and m.obra_id = $2 and m.direccion = 'sale' and m.creado_en >= $3::timestamptz
+       and ($4::text is null or position($4 in m.texto) > 0) order by m.creado_en`,
+    [...ids, desde, codigo],
+  );
+  const de = (...estados: string[]) => [...new Set(filas.filter((f) => f.nombre && estados.includes(f.estado)).map((f) => f.nombre))];
+  return { enviados: de("enviado"), sin_llegar: de("sin_whatsapp", "fallido"), por_salir: de("pendiente") };
+}
+
+/**
+ * Recién guardado: el agente de fondo asigna y escribe ahora, y se devuelve a quién le salió de verdad. Así reportar y
+ * avisar pasa con un solo mensaje, y quien reportó sabe cómo quedó. Nunca lanza: el hallazgo ya está guardado.
+ */
+export async function avisarNuevo(motor: Motor, base: Base, { token, obra_id }: Alcance, { codigo, creado_en }: { codigo: string; creado_en: string }) {
+  const ids = [token.empresa_id, obra_id];
+  let reloj: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([motor.revisar(token.empresa_id, obra_id), new Promise((listo) => (reloj = setTimeout(listo, ESPERA_AVISO_MS)))]);
+    return await base.comoUsuario(token, async (q) => {
+      await q("set transaction read only");
+      const w = await leerEnviados(q, ids, creado_en, codigo);
+      return { ...w, ...(w.enviados.length === 0 && { aviso: "No salió ningún WhatsApp por este hallazgo. No digas que se le avisó a alguien" }) };
+    });
+  } catch (e) {
+    console.error("[vivo] no se supo a quién se avisó:", e);
+    return { enviados: [], sin_llegar: [], por_salir: [], aviso: "No se sabe si salió algún WhatsApp. No digas que se le avisó a alguien" };
+  } finally {
+    clearTimeout(reloj);
+  }
+}
+
 /** Hace correr al agente de fondo ahora y, si se nombra un hallazgo, le insiste a quien lo tiene. Devuelve qué hizo. */
 export async function avisarTrabajos(motor: Motor, base: Base, alcance: Alcance, codigo: string | null) {
   const { token, obra_id } = alcance;
@@ -133,6 +173,8 @@ export async function avisarTrabajos(motor: Motor, base: Base, alcance: Alcance,
 
   await motor.revisar(...(ids as [string, string]));
   let detalle: string | null = null;
+  /** Ya se le escribió hace poco por lo mismo: no se repite, pero está avisada. */
+  let yaSabe: string | null = null;
   if (codigo !== null) {
     detalle = await motor.conObra(token.empresa_id, obra_id, async (c) => {
       const e = [...(await leerFilas(c)).values()].flat().find((x) => x.codigo === codigo);
@@ -143,6 +185,7 @@ export async function avisarTrabajos(motor: Motor, base: Base, alcance: Alcance,
            and creado_en > now() - make_interval(mins => ${ENTRE_AVISOS_MIN}) order by creado_en desc limit 1`,
         [c.empresa, e.id, e.trabajador_id],
       );
+      if (ultimo?.estado === "enviado") yaSabe = e.nombre;
       if (ultimo) return ultimo.estado === "enviado" ? `A ${e.nombre} ya se le escribió hace menos de ${ENTRE_AVISOS_MIN} minutos` : `A ${e.nombre} no le llegó el mensaje: hay que avisarle en persona`;
       if (e.estado === "enviado") await c.q("update public.encargo set recordado_en = now() where empresa_id = $1 and id = $2", [c.empresa, e.id]);
       await escribir(c, { trabajador_id: e.trabajador_id }, e.estado === "enviado" ? textos.recordar(e.nombre, e) : textos.comoVas(e.nombre, e), e.id);
@@ -165,9 +208,24 @@ export async function avisarTrabajos(motor: Motor, base: Base, alcance: Alcance,
        where m.empresa_id = $1 and m.obra_id = $2 and m.direccion = 'sale' and m.creado_en >= $3::timestamptz and m.estado in ('sin_whatsapp', 'fallido') order by 1`,
       [...ids, antes],
     );
+    const { enviados } = await leerEnviados(q, ids, antes, null);
+    const [{ abiertos }] = (await q<{ abiertos: number }>(
+      "select count(*)::int as abiertos from public.hallazgo where empresa_id = $1 and obra_id = $2 and estado in ('propuesto', 'aprobado', 'modificado')",
+      ids,
+    )) as [{ abiertos: number }];
     return {
+      whatsapp: {
+        enviados,
+        ...(yaSabe !== null && { ya_sabian: [yaSabe] }),
+        ...(enviados.length === 0 && { aviso: "Ahora no salió ningún WhatsApp. No digas que le avisaste a alguien" }),
+      },
       ...(sinLlegar.length > 0 && { no_le_llego: `${sinLlegar.map((t) => t.nombre).join(", ")}: se intentó, pero el WhatsApp no salió. No digas que se le avisó. Hay que avisarle en persona` }),
-      hizo_ahora: hizo.length > 0 ? hizo : "Nada nuevo: lo que se podía asignar y avisar ya estaba hecho",
+      hizo_ahora:
+        hizo.length > 0
+          ? hizo
+          : abiertos === 0
+            ? "Nada: en esta obra no hay ningún trabajo abierto, así que no hay de qué avisar. Dilo así y no nombres trabajos"
+            : "Nada nuevo: lo que se podía asignar y avisar ya estaba hecho",
       ...(detalle !== null && { detalle }),
       ...(await verTrabajos(q, alcance, codigo === null ? undefined : (texto) => texto.split(" ").includes(codigo))),
     };

@@ -8,7 +8,7 @@ import { prepararAgente } from "./agente.ts";
 import { listarArchivos, verDocumento, type LeerPlanos } from "./archivos.ts";
 import type { Base } from "./base.ts";
 import { AVISO_SIN_TEXTO, AVISO_SIN_TIEMPO, avisoDelProveedor, esLimite, textoDeCierre } from "./cierre.ts";
-import { AVISO_NO_HECHO, dijoSinHacer, PEDIDO_CUMPLIR } from "./cumplir.ts";
+import { AVISO_NO_HECHO, dijoSinHacer, PEDIDO_CUMPLIR, salioWhatsApp, WHATSAPP } from "./cumplir.ts";
 import { activarCredencial, anularCredencial, crearCredencial, escanearCredencial, verCredencial } from "./credencial.ts";
 import { ErrorAgente, ErrorHerramienta } from "./errores.ts";
 import { decidir, listarHallazgos, listarRegistro, pausarAgente, verAgente } from "./hallazgos.ts";
@@ -149,13 +149,18 @@ export function crearApp({ autorizar, base, modelo, ia, motor, planos, leerPlano
           let falso = "";
           const hechas = new Set<string>();
           let vistos = "";
+          /** Lo escrito antes: un nombre o un código que ya salió ahí no es invento de esta respuesta. */
+          const escrito = (rol?: string) =>
+            mensajes.filter((m) => !rol || m.role === rol).flatMap((m) => (typeof m.content === "string" ? [m.content] : m.content.map((p) => ("text" in p ? p.text : "")))).join("\n");
+          const [persona, conversacionAntes] = [escrito("user"), escrito()];
+          const hecho = () => ({ hechas, vistos, persona, conversacion: conversacionAntes });
           const nombres = new Map<string, string>();
           /** El texto espera al final de su paso: recién ahí se sabe si lo que dice pasó de verdad. */
           let retenidas: Parameters<typeof writer.write>[0][] = [];
           let texto = "";
           const soltarTexto = () => {
             if (texto.trim()) {
-              sinHacer = dijoSinHacer(texto, { hechas, vistos });
+              sinHacer = dijoSinHacer(texto, hecho());
               if (sinHacer) falso = texto;
               else escribio = true;
             }
@@ -178,8 +183,12 @@ export function crearApp({ autorizar, base, modelo, ia, motor, planos, leerPlano
                 const salida = JSON.stringify(parte.output) ?? "";
                 vistos += salida;
                 // mandar_mensaje y mandar_plano terminan bien aunque WhatsApp no lo haya mandado.
-                if (!salida.includes("NO SALIÓ")) hechas.add(nombres.get(parte.toolCallId) ?? "");
+                const herramienta = nombres.get(parte.toolCallId) ?? "";
+                if (!salida.includes("NO SALIÓ")) hechas.add(herramienta);
+                if (salioWhatsApp(herramienta, parte.output)) hechas.add(WHATSAPP);
               }
+              // "No hay hallazgo H-050" también es un dato: puede decirlo.
+              if (parte.type === "tool-output-error") vistos += parte.errorText;
               if (parte.type === "finish-step" || parte.type === "abort" || parte.type === "error") soltarTexto();
               // Para el navegador, `abort` es que la persona canceló: aquí se acabó el tiempo y hay que decírselo.
               if (parte.type === "abort") {
@@ -192,7 +201,7 @@ export function crearApp({ autorizar, base, modelo, ia, motor, planos, leerPlano
             }
             soltarTexto();
             // Lo anunció y después sí lo hizo: no hay que pedírselo de nuevo, o quedaría dos veces.
-            if (sinHacer) sinHacer = dijoSinHacer(falso, { hechas, vistos });
+            if (sinHacer) sinHacer = dijoSinHacer(falso, hecho());
             return resultado;
           };
 
@@ -227,7 +236,7 @@ export function crearApp({ autorizar, base, modelo, ia, motor, planos, leerPlano
           } else if (pasos && !abortSignal.aborted && !escribio) {
             const respuesta = await Promise.resolve(resultado.responseMessages).catch(() => []);
             const cierre = await textoDeCierre({ modelo: elegido, mensajes: [...conversacion, ...respuesta], tools: agente.tools, propuestos, abortSignal, ...(delProveedor && { siNoContesta: delProveedor }) });
-            const inventado = dijoSinHacer(cierre, { hechas, vistos });
+            const inventado = dijoSinHacer(cierre, hecho());
             escribir(inventado ? AVISO_NO_HECHO[inventado] : cierre);
           }
           writer.write({ type: "finish" });
