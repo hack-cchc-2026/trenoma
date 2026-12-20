@@ -224,3 +224,18 @@ test("horas, repeticiones y tope", async () => {
   for (let i = 0; i < 9; i++) await usar("programar_tarea", { tipo: "resumen", hora: "18:00", cada_minutos: 1440 }, jefa);
   assert.match(String(await usar("programar_tarea", { tipo: "resumen", hora: "18:00" }, jefa)), /Ya hay 10 tareas programadas/);
 });
+
+test("sin la migración 0013 en la base, el latido sigue revisando y despachando las obras", async () => {
+  const sinTareas = await crearBase();
+  await sinTareas.pg.exec(`
+    drop function app.obras_con_tareas();
+    drop table public.tarea_agente;
+    update public.trabajador set telefono = '+56 9 1111 0006' where id = '${NUNEZ}';
+    insert into public.mensaje_agente (empresa_id, obra_id, trabajador_id, texto) values ('${andes.token.empresa_id}', '${andes.obra_id}', '${NUNEZ}', 'Sigue saliendo');
+    update public.obra set autonomia = 'aprobacion', autonomia_por = '${jefa.token.sub}' where id = '${andes.obra_id}';
+  `);
+  const salen: EnvioInterno[] = [];
+  const otro = crearMotor({ base: sinTareas.base, respiroMs: 0, modeloPara: async () => null, enviar: async (e) => (salen.push(e), "enviado") });
+  await otro.latido();
+  assert.ok(salen.some((e) => e.texto === "Sigue saliendo"), JSON.stringify(salen));
+});

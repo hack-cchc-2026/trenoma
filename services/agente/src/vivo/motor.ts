@@ -645,10 +645,18 @@ export function crearMotor({ base, modeloPara, enviar, dibujarPlano, respiroMs =
   /** Para cuando algo cambió: no hace esperar a quien lo cambió. */
   const despertar = (empresa: string, obra: string) => void revisar(empresa, obra).catch((e) => console.error("[vivo] falla en la vuelta:", e));
 
+  /** Ya se avisó en el log que la base no tiene tareas programadas. */
+  let sinTareas = false;
+
   async function latido() {
     type Obra = { empresa_id: string; obra_id: string };
     // Tareas programadas (0013): también en obras donde el agente solo propone. Cada una en su obra y con su candado.
-    const conTareas = await base.comoAgente(null, (q) => q<Obra>("select empresa_id, obra_id from app.obras_con_tareas()"));
+    // Si la base todavía no tiene 0013, sigue con lo de siempre: las tareas no pueden dejar sin revisar las obras.
+    const conTareas = await base.comoAgente(null, (q) => q<Obra>("select empresa_id, obra_id from app.obras_con_tareas()")).catch((e) => {
+      if (!sinTareas) console.warn("[vivo] sin tareas programadas (¿falta la migración 0013?):", (e as Error).message);
+      sinTareas = true;
+      return [] as Obra[];
+    });
     for (const o of conTareas) {
       await conObra(o.empresa_id, o.obra_id, correrTareas).catch((e) => console.error(`[vivo] falla en las tareas de la obra ${o.obra_id}:`, e));
     }
