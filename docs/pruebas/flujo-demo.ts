@@ -31,7 +31,7 @@ const SECRETO = "secreto-de-ensayo";
 const CEL_SALAS = "+56 9 2222 0001";
 const TEL_SALAS = "56922220001";
 const FOTO = { tipo: "image/jpeg" as const, datos: Buffer.from("foto de la esquina del tabique").toString("base64") };
-const FRASE = "La esquina del tabique en el estar del D-201 está saltada, se ve el yeso y quedó rayada.";
+const FRASE = "La esquina del tabique en el estar del D-201 está saltada, se ve el yeso y la pintura quedó rayada.";
 
 let pasoActual = "";
 const paso = (t: string) => {

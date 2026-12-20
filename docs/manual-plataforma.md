@@ -75,7 +75,7 @@ Duración: unos 30 minutos la primera vez. Hagan esto en el sitio real, con una 
 8. **Autonomía.** Como Carla: **Reportar → Cuánto decide solo → Pregunta todo**. Con «Según el color», el verde de la esquina se asignaría solo y Carla no tendría nada que aprobar.
 
 **Recorrido (lo mismo que la demo)**
-1. Pedro, en **Reportar**: foto de la esquina del tabique + «La esquina del tabique en el estar del D-201 está saltada, se ve el yeso y quedó rayada.» → aparece la tarjeta: Terminación dañada, verde (o amarillo), estar del D-201, terminaciones, P. Salas.
+1. Pedro, en **Reportar**: foto de la esquina del tabique + «La esquina del tabique en el estar del D-201 está saltada, se ve el yeso y la pintura quedó rayada.» → aparece la tarjeta: Terminación dañada, verde (o amarillo), estar del D-201, terminaciones, P. Salas.
 2. En menos de un minuto, a Carla le llega «Propongo a P. Salas… Responde OK H-003». A P. Salas todavía no le llega nada.
 3. Carla responde `OK H-003` → a P. Salas le llega el encargo completo.
 4. P. Salas: `1`, después `3`, después una foto → a Carla le llega «dice que terminó… Parece resuelto».

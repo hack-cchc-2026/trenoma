@@ -58,7 +58,7 @@ No decir que MODUAR baja el 15,9 % ni que sube los 0,26 m²: no lo medimos. Sí 
 | Tiempo | Pantalla | Quién | Qué pasa |
 |---|---|---|---|
 | 0:00 a 0:40 | Láminas 1 y 2 | Narra | La frase y el problema |
-| 0:40 a 1:00 | Celular, Reportar (transmitido) | Capataz | Saca en vivo la foto de la esquina del tabique (la de la sala, con el canto saltado y las rayas) y escribe «La esquina del tabique en el estar del D-201 está saltada, se ve el yeso y quedó rayada.» |
+| 0:40 a 1:00 | Celular, Reportar (transmitido) | Capataz | Saca en vivo la foto de la esquina del tabique (la de la sala, con el canto saltado y las rayas) y escribe «La esquina del tabique en el estar del D-201 está saltada, se ve el yeso y la pintura quedó rayada.» |
 | 1:00 a 1:35 | Celular | Narra | Se ven las herramientas del agente y la tarjeta: **Terminación dañada**, verde (leve) o amarillo, estar del D-201, Pintura interior, **P. Salas**. «Eligió a P. Salas porque está en la obra, es de terminaciones y no tiene nada pendiente.» |
 | 1:35 a 2:00 | Notebook, Plano | Jefa | El hallazgo en su recinto, 2D y 3D, y la lista del día |
 | 2:00 a 2:40 | Celular de la jefa (WhatsApp) | Jefa | Llega el mensaje del agente: «Propongo a P. Salas. Está en la obra y no tiene nada pendiente. Responde OK H-003». La jefa responde **OK H-003**. Mientras llega, Narra cuenta el agente por dentro |

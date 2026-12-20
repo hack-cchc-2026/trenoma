@@ -1,6 +1,8 @@
 # Guion de la demo · 3 minutos
 
-Una historia, un hallazgo: falta una baranda, y en tres minutos tiene solución, responsable y aprobación.
+Una historia, un hallazgo: la esquina de un tabique saltada, y en tres minutos tiene solución, responsable y aprobación.
+
+El orden final de la demo (2 láminas y la demo en vivo, con WhatsApp) está en [demo-final.md](demo-final.md). Este guion sirve para el detalle de cada pantalla, el plan B y las preguntas.
 
 **Quiénes**
 
@@ -18,15 +20,15 @@ Lo que va entre comillas se dice. Lo demás se hace.
 
 **Pantalla:** el plano de Edificio Los Aromos, en el notebook.
 
-**Narra:** «En una obra, el capataz ve que falta una baranda y avisa como puede. A la jefa de obra le llega tarde, disperso y sin prioridad. MODUAR es un agente que convierte esa foto en trabajo asignado. La obra que ven es ficticia.»
+**Narra:** «En una obra, el capataz ve algo que hay que arreglar y avisa como puede. A la jefa de obra le llega tarde, disperso y sin prioridad. MODUAR es un agente que convierte esa foto en trabajo asignado. La obra que ven es ficticia.»
 
 ### 0:20 a 0:40 · El capataz reporta
 
 **Pantalla:** celular, `Reportar`.
 
-**Capataz:** toca la cámara, elige la foto, escribe y envía:
+**Capataz:** toca la cámara, saca en vivo la foto de la esquina del tabique (canto saltado y rayas negras de roce), escribe y envía:
 
-> Falta la baranda en el pasillo P-201, al lado de la escalera. Está pasando gente.
+> La esquina del tabique en el estar del D-201 está saltada, se ve el yeso y la pintura quedó rayada.
 
 **Capataz:** «Una foto, una frase y enviar. No lleno formularios ni busco códigos.»
 
@@ -36,7 +38,9 @@ Lo que va entre comillas se dice. Lo demás se hace.
 
 **Narra**, mientras el agente trabaja: «El agente no adivina. Busca el recinto en el plano, la partida en el presupuesto y la cuadrilla de esa especialidad con gente disponible.»
 
-**Narra**, con la tarjeta en pantalla: «Propone qué hacer, quién lo hace y para cuándo. Rojo es hoy. Un riesgo de caída nunca baja de rojo: eso lo fija nuestro código, no la inteligencia artificial.»
+**Narra**, con la tarjeta en pantalla: «Propone qué hacer, quién lo hace y para cuándo. Esto es verde, leve: lo hace P. Salas, de terminaciones, que está en la obra. Si fuera un riesgo de caída, como una baranda que falta, sería rojo y nunca bajaría de rojo: eso lo fija nuestro código, no la inteligencia artificial.»
+
+Si la tarjeta sale amarilla o como «Mancha en muro», se lee tal cual: sigue siendo de terminaciones y la persona es la misma.
 
 ### 1:15 a 1:50 · Aparece en el plano
 
@@ -48,9 +52,9 @@ Lo que va entre comillas se dice. Lo demás se hace.
 
 ### 1:50 a 2:25 · La jefa decide
 
-**Pantalla:** notebook. En `Plano`, con la baranda todavía seleccionada, tocar **Revisar en Aprobar**: abre `Aprobar` en esa propuesta (también se llega desde la tarjeta del chat). Revisar que la tarjeta diga «Falta baranda» y P-201, y recién ahí tocar **Aprobar**.
+**Pantalla:** notebook. En `Plano`, con el hallazgo de la esquina todavía seleccionado, tocar **Revisar en Aprobar**: abre `Aprobar` en esa propuesta (también se llega desde la tarjeta del chat). Revisar que la tarjeta diga el estar del D-201 (D-201-E) y recién ahí tocar **Aprobar**. Con WhatsApp funcionando, la jefa puede aprobar desde su celular con `OK H-003`, como en [demo-final.md](demo-final.md).
 
-Si la tarjeta abierta es otra (por ejemplo, un rojo más antiguo de la obra en marcha), elegir la baranda en **En espera** antes de aprobar. Nunca aprobar sin leer el título.
+Si la tarjeta abierta es otra (por ejemplo, un rojo más antiguo de la obra en marcha), elegir el de la esquina en **En espera** antes de aprobar. Nunca aprobar sin leer el título.
 
 **Jefa:** «El agente propone, pero decido yo. Puedo aprobar, cambiar la prioridad o la cuadrilla, o rechazar diciendo por qué. Esta está bien: la apruebo.»
 
@@ -98,9 +102,9 @@ Abrir <http://localhost:3000>, elegir **Jefa de obra** y recorrer las pantallas 
 
 | Paso | Qué cambia |
 |---|---|
-| Reportar | La misma frase da rojo, P-201 y J. Reyes. La pantalla dice «Respuesta de ejemplo»: la respuesta sale de palabras de la frase, no de la IA. **No decir que es el agente** |
+| Reportar | La misma frase da «Detalle de terminación», verde, estar del D-201 y la Cuadrilla Terminaciones «que hoy no tiene a nadie disponible» (en los datos de ejemplo P. Salas no está). La pantalla dice «Respuesta de ejemplo»: la respuesta sale de palabras de la frase, no de la IA. **No decir que es el agente** |
 | Plano | El reporte aparece como `H-101`, junto a los que ya venían cargados |
-| Aprobar | Elegir `H-101` («Falta baranda») en **En espera**: el primero de la lista es `H-031`, más antiguo |
+| Aprobar | Elegir `H-101` («Detalle de terminación») en **En espera**: el primero de la lista es `H-031`, más antiguo |
 | Registro | Muestra la propuesta y la aprobación de `H-101`, con la hora |
 | Fechas | Los que venían cargados son del 17 y 18 de diciembre. El domingo `H-031` sale como «Vencido». Decir «este quedó pendiente y el sistema lo avisa» |
 
@@ -120,19 +124,20 @@ Los tiempos suponen unas 145 palabras por minuto. Al ensayar, el que manda es el
 - [ ] Cuentas de Pedro (capataz) y Carla (jefa) creadas, y probadas en sus equipos.
 - [ ] **Modelo de IA de la empresa de la demo.** El modelo se elige por empresa: hasta que se elija, el chat responde «Falta elegir el modelo de IA». Con la sesión de Carla, en **Ajustes → Modelo de IA**: elegir proveedor y modelo (con visión), poner la llave, tocar **Probar conexión** y **Guardar**. Que sea la empresa de la demo (la de Carla y Pedro), no TEST.
 - [ ] **Medir un reporte con foto**, de Enviar a la tarjeta, con la sesión de Pedro y el modelo elegido. Debe tardar menos de 60 s (el agente corta a los 120 s). Si pasa de 20 s, mandar la foto en 0:10, durante el problema. Anotar el tiempo. Ojo: con una llave del plan gratuito de Gemini hay pocas llamadas por minuto; no ensayar justo antes de la demo.
-- [ ] Foto de la baranda en el celular: sin caras, patentes ni nombres. Puede ser de una maqueta o un dibujo.
-- [ ] Que el plano no parta vacío: cargar la obra en marcha, [`datos/demo/obra-en-marcha.sql`](../datos/README.md). Trae 16 hallazgos y deja libre el pasillo P-201, donde va la baranda. Se carga una sola vez: el registro no se borra.
+- [ ] Foto de la esquina del tabique: se saca en vivo. Tener una de respaldo guardada en el celular, igual de cerca y con luz, sin caras, patentes ni nombres.
+- [ ] Que el plano no parta vacío: cargar la obra en marcha, [`datos/demo/obra-en-marcha.sql`](../datos/README.md). Trae 16 hallazgos y deja libre el estar del D-201, donde va la esquina. Se carga una sola vez: el registro no se borra.
 - [ ] El mismo día de la demo, correr `datos/demo/refrescar-fechas.sql` en esa base (editor SQL de Supabase, o `psql "$DATABASE_URL" -f datos/demo/refrescar-fechas.sql`), para que las fechas de la obra en marcha queden de hoy y no salgan como vencidas.
-- [ ] Ensayar completo dos veces con reloj, **en otro recinto libre** (por ejemplo el baño del D-204 o el estar del D-201), no en P-201. Anotar cuánto tarda el agente. P-201 queda para la demo.
+- [ ] Ensayar completo dos veces con reloj, **en otro recinto libre** (por ejemplo el baño del D-204 o el pasillo P-201), no en el estar del D-201. Anotar cuánto tarda el agente. El estar del D-201 queda para la demo.
 
 **Diez minutos antes**
 
 - [ ] Celular cargado, sin notificaciones, con brillo al máximo y la sesión de Pedro abierta en `Reportar`.
 - [ ] Notebook enchufado, con la sesión de Carla abierta en `Plano`, piso 2.
-- [ ] **P-201 sin hallazgos abiertos.** En `Plano`, piso 2, tocar P-201. Si quedó una baranda de un ensayo o de una prueba, se cierra para que el agente no responda «ya está reportado»: si está propuesta, en `Aprobar` **Rechazar** con motivo «ensayo»; si ya estaba aprobada, en `Plano` **Cerrar trabajo terminado**. El registro no se borra, pero lo cerrado o rechazado no cuenta como abierto.
+- [ ] **El estar del D-201 sin hallazgos abiertos.** En `Plano`, piso 2, tocar el estar del D-201. Si quedó un hallazgo de un ensayo o de una prueba, se cierra para que el agente no responda «ya está reportado»: si está propuesta, en `Aprobar` **Rechazar** con motivo «ensayo»; si ya estaba aprobada, en `Plano` **Cerrar trabajo terminado**. El registro no se borra, pero lo cerrado o rechazado no cuenta como abierto.
 - [ ] El agente está activo, no en pausa (`Registro`).
 - [ ] En **Ajustes → Modelo de IA** de la empresa de la demo sigue el modelo elegido: tocar **Probar conexión** una vez.
-- [ ] En `Reportar`, «Cuánto decide solo» está en **Solo propone**: así lo que dice el guion calza con lo que hace el agente.
+- [ ] En `Reportar`, «Cuánto decide solo» está en **Pregunta todo**: el agente elige a P. Salas y espera a la jefa, así lo que dice el guion calza con lo que hace el agente.
+- [ ] P. Salas es el único de terminaciones con celular (`DB → Trabajadores`).
 - [ ] Plan B abierto en otra ventana y video listo.
 - [ ] Internet del lugar probado, y el celular de otra persona listo para compartir.
 
@@ -142,7 +147,7 @@ Los tiempos suponen unas 145 palabras por minuto. Al ensayar, el que manda es el
 |---|---|---|
 | Modelo elegido en Ajustes de la empresa de la demo, con visión | 0.2 | Plan B completo |
 | Tiempo de un reporte con foto medido con ese modelo | 1.9 | Si pasa de 20 segundos, mandar la foto en 0:10, durante el problema. Si pasa de 60, plan B |
-| Foto de la baranda | 2.7 | Usar [`foto-filtracion-d204.jpg`](pruebas/foto-filtracion-d204.jpg) con «Hay agua bajando por el muro del baño del D-204, viene del cielo». Queda al menos en amarillo, así que no decir la frase sobre el rojo |
+| Foto de la esquina | 2.7 | Si la cámara falla, usar la foto de respaldo de la esquina. Si tampoco está, [`foto-filtracion-d204.jpg`](pruebas/foto-filtracion-d204.jpg) con «Hay agua bajando por el muro del baño del D-204, viene del cielo»: es de sanitaria, así que la persona cambia y Narra lee la que salga |
 | Video de respaldo | 3.9 | Sin plan C: si fallan el en vivo y el plan B, Narra cuenta el recorrido con el plano |
 
 ## Preguntas probables del jurado
