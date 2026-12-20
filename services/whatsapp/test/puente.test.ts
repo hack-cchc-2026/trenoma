@@ -4,7 +4,7 @@ import { ErrorSesion } from "@trenoma/login";
 import type { WAMessage } from "@whiskeysockets/baileys";
 // La app real del agente, con Postgres en memoria (esquema, RLS y seed) y un modelo simulado.
 import { crearApp } from "../../agente/src/app.ts";
-import { andes, crearBase, modeloCon } from "../../agente/test/apoyo.ts";
+import { andes, crearBase, jefa, modeloCon } from "../../agente/test/apoyo.ts";
 import type { MensajeChat } from "../src/agente.ts";
 import { leerContactos, normalizarTelefono } from "../src/contactos.ts";
 import { aWhatsApp, crearPuente, podar, TEXTOS, type Entrante } from "../src/puente.ts";
@@ -432,4 +432,38 @@ test("«nuevo» mientras el agente piensa sí empieza de cero", async () => {
   await puente.terminar();
   assert.deepEqual(enviados, [TEXTOS.nuevo, "Anotado", "Cuéntame"]);
   assert.equal(pedidos[1]!.messages.length, 1, "la conversación anterior no vuelve");
+});
+
+test("si la jefa se cambia de obra por WhatsApp, los mensajes siguientes van a esa obra", async () => {
+  const OTRA = "aaaaaaaa-0000-4000-8000-000000000903";
+  await pg.exec(`insert into public.obra (id, empresa_id, nombre, proyecto_id) values ('${OTRA}', '${jefa.token.empresa_id}', 'Torre Norte', 'aaaaaaaa-0000-4000-8000-000000000003') on conflict do nothing`);
+  const CARLA = "56922222222";
+  const pedidos: { obra_id: string }[] = [];
+  const enviados: string[] = [];
+  const app = crearApp({
+    base,
+    modelo: modeloCon([{ herramienta: "cambiar_obra", entrada: { nombre: "Torre Norte" } }], "Listo, seguimos en Torre Norte.", "En Torre Norte no hay nada por aprobar."),
+    autorizar: async () => jefa.token,
+  });
+  const { supabase } = supabaseFalso();
+  const puente = crearPuente({
+    empresa_id: jefa.token.empresa_id,
+    buscar: (t) => (t === CARLA ? { telefono: CARLA, correo: "carla@andes-sur.example", obra_id: null } : undefined),
+    supabase: { ...supabase, sesion: async () => ({ jwt: "jwt-de-carla", token: jefa.token }) },
+    agenteUrl: "http://agente",
+    esperaMs: 10,
+    enviar: async (_t, texto) => void enviados.push(texto),
+    pedir: async (url, init) => {
+      pedidos.push(JSON.parse(String(init.body)));
+      return app.request(new URL(url).pathname, init);
+    },
+  });
+  await puente.recibir({ telefono: CARLA, texto: "Cámbiame a Torre Norte", foto: null, otro: null });
+  // Espera la primera respuesta: si no, los dos mensajes van juntos en un solo turno.
+  for (let i = 0; i < 200 && enviados.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
+  await puente.recibir({ telefono: CARLA, texto: "¿Qué hay por aprobar?", foto: null, otro: null });
+  await puente.terminar();
+
+  assert.deepEqual(pedidos.map((p) => p.obra_id), [jefa.obra_id, OTRA]);
+  assert.match(enviados[0]!, /Torre Norte/);
 });

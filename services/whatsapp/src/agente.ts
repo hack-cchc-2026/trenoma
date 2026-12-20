@@ -9,7 +9,7 @@ export interface MensajeChat {
 }
 
 export type RespuestaAgente =
-  | { ok: true; texto: string; hallazgos: Hallazgo[] }
+  | { ok: true; texto: string; hallazgos: Hallazgo[]; /** La jefa se cambió de obra (`cambiar_obra`): los turnos siguientes van a esa. */ obra_id?: string }
   | { ok: false; codigo: ErrorApi["error"]["codigo"] | "sin_conexion" | "tiempo" | "vacio"; mensaje: string };
 
 /** Habla con el agente. Por defecto `fetch`; en pruebas, la app del agente directo. */
@@ -57,6 +57,9 @@ export async function hablarConAgente(opciones: {
   const textos: string[] = [];
   const hallazgos = new Map<string, Hallazgo>();
   let errores = 0;
+  // Qué herramienta es cada llamada: solo interesa la salida de `cambiar_obra`.
+  const herramientas = new Map<string, string>();
+  let obra_id: string | undefined;
   // El agente corta el stream con `abort` cuando se le acaba su tiempo máximo.
   let cortado = false;
   const texto = await res.text();
@@ -64,7 +67,7 @@ export async function hablarConAgente(opciones: {
     if (!linea.startsWith("data: ")) continue;
     const dato = linea.slice(6).trim();
     if (dato === "[DONE]") break;
-    let parte: { type?: string; delta?: string; data?: unknown; errorText?: string };
+    let parte: { type?: string; delta?: string; data?: unknown; errorText?: string; toolCallId?: string; toolName?: string; output?: unknown };
     try {
       parte = JSON.parse(dato);
     } catch {
@@ -75,6 +78,11 @@ export async function hablarConAgente(opciones: {
     else if (parte.type === "data-hallazgo") {
       const h = Hallazgo.safeParse(parte.data);
       if (h.success) hallazgos.set(h.data.id, h.data);
+    } else if ((parte.type === "tool-input-start" || parte.type === "tool-input-available") && parte.toolCallId && parte.toolName) {
+      herramientas.set(parte.toolCallId, parte.toolName);
+    } else if (parte.type === "tool-output-available" && parte.toolCallId && herramientas.get(parte.toolCallId) === "cambiar_obra") {
+      const nueva = (parte.output as { obra_id?: unknown } | null)?.obra_id;
+      if (typeof nueva === "string" && nueva) obra_id = nueva;
     } else if (parte.type === "abort") {
       cortado = true;
     } else if (parte.type === "error") {
@@ -89,5 +97,5 @@ export async function hablarConAgente(opciones: {
     if (errores > 0) return { ok: false, codigo: "interno", mensaje: "El agente tuvo una falla" };
     return { ok: false, codigo: "vacio", mensaje: "El agente no escribió nada" };
   }
-  return { ok: true, texto: final, hallazgos: [...hallazgos.values()] };
+  return { ok: true, texto: final, hallazgos: [...hallazgos.values()], ...(obra_id && { obra_id }) };
 }

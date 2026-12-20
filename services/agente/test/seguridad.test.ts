@@ -138,10 +138,11 @@ test("no acepta campos para cambiar de empresa, obra, autor ni estado", async ()
 
 test("no hay herramienta para aprobar, cambiar, rechazar, cerrar ni pausar; pedirla no cambia nada", async () => {
   const nombres = Object.keys(crearHerramientas(base, andes, { frases: [FRASE], fotos: [] })).sort();
-  // Todas leen menos proponer_hallazgo y avisar_trabajos, que hace correr al agente de fondo con sus propios límites (0010).
+  // Todas leen menos proponer_hallazgo, avisar_trabajos (hace correr al agente de fondo con sus propios límites, 0010) y
+  // mandar_mensaje (deja un WhatsApp en la cola del agente de fondo). cambiar_obra solo lee: la obra la guarda el puente.
   assert.deepEqual(nombres, [
-    "avisar_trabajos", "buscar_archivos", "buscar_partidas", "buscar_recintos", "contar_hallazgos", "proponer_hallazgo", "ver_cuadrillas",
-    "ver_hallazgo", "ver_hallazgos", "ver_obra", "ver_registro", "ver_soluciones", "ver_trabajos",
+    "avisar_trabajos", "buscar_archivos", "buscar_partidas", "buscar_recintos", "cambiar_obra", "contar_hallazgos", "mandar_mensaje", "proponer_hallazgo",
+    "ver_cuadrillas", "ver_hallazgo", "ver_hallazgos", "ver_obra", "ver_obras", "ver_personas", "ver_registro", "ver_soluciones", "ver_trabajos",
   ]);
 
   const modelo = modeloCon(

@@ -11,7 +11,7 @@ import { revisarPrioridad } from "./prioridad.ts";
 import { conProteccion, fallaDeSolucion, PAUTAS } from "./soluciones.ts";
 import { NOMBRES_TIPOS } from "./tipos.ts";
 import { avisarTrabajos, queSigue, verTrabajos } from "./vivo/chat.ts";
-import type { Motor } from "./vivo/motor.ts";
+import { escribir, LUGAR, type Motor } from "./vivo/motor.ts";
 
 const MAX_FILAS = 50;
 /** El registro es largo: basta lo último para responder. */
@@ -26,6 +26,9 @@ const MAX_PROPUESTAS = 3;
 const MAX_CORRECCIONES = 2;
 /** Hallazgos parecidos que se muestran para proponer la solución. */
 const MAX_ANTERIORES = 5;
+/** Mensajes sueltos por WhatsApp en una respuesta: un texto malicioso no puede mandar una ola de mensajes. */
+const MAX_MENSAJES = 3;
+const MAX_LARGO_MENSAJE = 500;
 
 /** Los modelos chicos mandan números como texto. Aquí "3" es 3, y lo que no es un número se rechaza. */
 const Entero = z.preprocess((v) => (typeof v === "string" && /^\s*-?\d+\s*$/.test(v) ? Number(v) : v), z.int());
@@ -110,6 +113,8 @@ export function crearHerramientas(
   mapa = false,
 ) {
   const ids = [alcance.token.empresa_id, alcance.obra_id];
+  const esJefa = alcance.token.rol === "jefa_obra";
+  let mensajes = 0;
   let propuestas = 0;
   let correcciones = 0;
 
@@ -468,6 +473,139 @@ export function crearHerramientas(
             ...(avisos.length > 0 && { aviso: `${avisos.join(". ")}.` }),
           };
         }),
+    }),
+
+    ver_obras: tool({
+      description:
+        "Lista las obras (proyectos, torres, construcciones) de la empresa de esta persona: nombre, cuál es la de esta conversación, cuánto hace solo el agente y cuántos hallazgos hay por aprobar y abiertos en cada una.",
+      inputSchema: z.strictObject({}),
+      execute: () =>
+        leer(async (consultar) => {
+          // Única consulta fuera de la obra de la conversación: solo la empresa de la persona (y RLS), y solo conteos.
+          const obras = await consultar(
+            `select o.nombre, o.id = $2 as es_esta, o.autonomia::text as agente, o.agente_pausado as pausado,
+                    (select count(*)::int from public.hallazgo h where h.empresa_id = o.empresa_id and h.obra_id = o.id and h.estado = 'propuesto') as por_aprobar,
+                    (select count(*)::int from public.hallazgo h where h.empresa_id = o.empresa_id and h.obra_id = o.id and ${ABIERTOS}) as abiertos
+             from public.obra o where o.empresa_id = $1 order by o.creado_en, o.nombre`,
+            ids,
+          );
+          return { obras, como_cambiar: esJefa ? "Si pide cambiarse a otra, usa cambiar_obra." : "Solo la jefa de obra se cambia de obra por WhatsApp. En la app se elige arriba." };
+        }),
+    }),
+
+    ver_personas: tool({
+      description:
+        "Lista las personas de la empresa: las cuentas de la app con su rol (jefa de obra, capataz) y los trabajadores con su cuadrilla y obra. A la jefa de obra también le muestra el celular de cada trabajador y el correo de cada cuenta.",
+      inputSchema: z.strictObject({
+        texto: z.string().default("").describe("Nombre, rol, cuadrilla u obra. Vacío trae a todos."),
+      }),
+      execute: ({ texto }) =>
+        leer(async (consultar) => {
+          const cuentas = await consultar<{ nombre: string; rol: string; correo: string }>(
+            `select u.nombre, u.rol::text as rol, u.email as correo from public.usuario u where u.empresa_id = $1 and u.activo order by u.rol, u.nombre`,
+            [ids[0]],
+          );
+          const trabajadores = await consultar<{ nombre: string; cuadrilla: string; obra: string; celular: string | null; disponible: boolean }>(
+            `select t.nombre, c.nombre as cuadrilla, o.nombre as obra, t.telefono as celular, t.disponible
+             from public.trabajador t
+             join public.cuadrilla c on c.id = t.cuadrilla_id and c.empresa_id = t.empresa_id
+             join public.obra o on o.id = c.obra_id and o.empresa_id = c.empresa_id
+             where t.empresa_id = $1 order by (o.id = $2) desc, o.nombre, c.nombre, t.nombre`,
+            ids,
+          );
+          const ROL = { jefa_obra: "jefa de obra", capataz: "capataz" } as Record<string, string>;
+          const lista = {
+            cuentas: cuentas.filter((u) => calza(texto, `${u.nombre} ${ROL[u.rol] ?? u.rol}`)).map((u) => ({ nombre: u.nombre, rol: ROL[u.rol] ?? u.rol, ...(esJefa && { correo: u.correo }) })),
+            trabajadores: trabajadores
+              .filter((t) => calza(texto, `${t.nombre} trabajador ${t.cuadrilla} ${t.obra}`))
+              .slice(0, MAX_FILAS)
+              .map((t) => ({ nombre: t.nombre, rol: "trabajador", cuadrilla: t.cuadrilla, obra: t.obra, disponible: t.disponible, ...(esJefa && { celular: t.celular ?? "sin celular" }) })),
+          };
+          return {
+            ...lista,
+            aviso: esJefa
+              ? "El WhatsApp de cada cuenta se registra en Ajustes y no está aquí."
+              : "Los celulares y correos solo los ve la jefa de obra: no los des.",
+          };
+        }),
+    }),
+
+    cambiar_obra: tool({
+      description:
+        "Cambia la obra de esta conversación a otra de la misma empresa, cuando la jefa de obra lo pide (\"cámbiame a Torre C\", \"quiero ver la otra torre\"). Devuelve lo que tiene por aprobar en esa obra.",
+      inputSchema: z.strictObject({
+        nombre: z.string().min(1).max(100).describe("Nombre de la obra, como \"Torre C\""),
+      }),
+      execute: ({ nombre: obra }) =>
+        leer(async (consultar) => {
+          if (!esJefa) throw new ErrorHerramienta("Solo la jefa de obra puede cambiar de obra por aquí. Dile que en la app se elige la obra arriba");
+          const obras = await consultar<{ id: string; nombre: string }>("select id, nombre from public.obra where empresa_id = $1 order by creado_en, nombre", [ids[0]]);
+          const exacta = obras.filter((o) => normalizar(o.nombre) === normalizar(obra));
+          const calzan = exacta.length > 0 ? exacta : obras.filter((o) => calza(obra, o.nombre));
+          if (calzan.length !== 1) {
+            throw new ErrorHerramienta(`${calzan.length === 0 ? "Ninguna obra se llama así" : "Calza más de una obra"}. Las obras son: ${obras.map((o) => o.nombre).join(", ")}. Pregúntale cuál`);
+          }
+          const elegida = calzan[0]!;
+          const por_aprobar = await consultar(
+            `select h.codigo, h.tipo, h.prioridad::text as prioridad, coalesce(${LUGAR}, 'sin lugar') as lugar
+             from public.hallazgo h left join public.recinto r on r.id = h.recinto_id and r.empresa_id = h.empresa_id
+             where h.empresa_id = $1 and h.obra_id = $2 and h.estado = 'propuesto'
+             order by case h.prioridad when 'rojo' then 0 when 'amarillo' then 1 else 2 end, h.creado_en limit 10`,
+            [ids[0], elegida.id],
+          );
+          return {
+            obra_id: elegida.id,
+            obra: elegida.nombre,
+            ya_estaba: elegida.id === alcance.obra_id,
+            por_aprobar,
+            que_sigue:
+              "Dile que desde ahora la conversación sigue en esa obra y muéstrale lo que tiene por aprobar ahí, lo rojo primero. Puede aprobar respondiendo \"OK\" y el código, o en la app, en Aprobar. En la app, la obra se elige arriba.",
+          };
+        }),
+    }),
+
+    mandar_mensaje: tool({
+      description:
+        "Le manda ahora un WhatsApp a una persona: un trabajador de esta obra o una cuenta de la empresa. Úsala cuando la jefa de obra o el capataz pide avisarle, decirle o recordarle algo a alguien. Sale con el nombre de quien lo pide.",
+      inputSchema: z.strictObject({
+        para: z.string().min(1).max(100).describe("Nombre de la persona, como \"C. Núñez\""),
+        texto: z.string().min(1).max(MAX_LARGO_MENSAJE).describe("Lo que hay que decirle, corto y claro"),
+      }),
+      execute: async ({ para, texto }) => {
+        if (!motor) throw new ErrorHerramienta("En este servidor el agente no puede mandar WhatsApp. No se le escribió a nadie");
+        if (mensajes >= MAX_MENSAJES) throw new ErrorHerramienta(`Ya mandaste ${MAX_MENSAJES} mensajes en esta respuesta. Pide que lo repita después`);
+        const destino = await leer(async (consultar) => {
+          const gente = await consultar<{ trabajador_id: string | null; usuario_id: string | null; nombre: string; telefono: string | null }>(
+            `select t.id as trabajador_id, null as usuario_id, t.nombre, t.telefono from public.trabajador t
+               join public.cuadrilla c on c.id = t.cuadrilla_id and c.empresa_id = t.empresa_id
+               where t.empresa_id = $1 and c.obra_id = $2
+             union all
+             select null, u.id, u.nombre, null from public.usuario u where u.empresa_id = $1 and u.activo and u.id <> $3`,
+            [...ids, alcance.token.sub],
+          );
+          const exacta = gente.filter((g) => normalizar(g.nombre) === normalizar(para));
+          const calzan = exacta.length > 0 ? exacta : gente.filter((g) => calza(para, g.nombre));
+          if (calzan.length !== 1) {
+            const nombres = calzan.length > 1 ? calzan.map((g) => g.nombre).join(", ") : "nadie de esta obra";
+            throw new ErrorHerramienta(`${calzan.length === 0 ? "No hay nadie con ese nombre" : "Calza más de una persona"} (${nombres}). Pregunta a quién`);
+          }
+          return calzan[0]!;
+        });
+        if (destino.trabajador_id && !destino.telefono) {
+          throw new ErrorHerramienta(`${destino.nombre} no tiene celular cargado: no se le puede escribir. Hay que avisarle en persona o cargar su celular en DB, Trabajadores`);
+        }
+        const de = `Mensaje de ${alcance.token.nombre}: `;
+        await motor.conObra(ids[0]!, ids[1]!, (c) =>
+          escribir(c, destino.trabajador_id ? { trabajador_id: destino.trabajador_id } : { usuario_id: destino.usuario_id! }, `${de}${texto.trim()}`),
+        );
+        mensajes++;
+        motor.despertar(ids[0]!, ids[1]!);
+        return {
+          para: destino.nombre,
+          estado: "en camino por WhatsApp",
+          que_sigue: "Dile que el mensaje va en camino. Si no ha escrito al número en 24 horas, puede que le llegue más tarde o no le llegue: se ve en ver_trabajos.",
+        };
+      },
     }),
 
     ver_trabajos: tool({

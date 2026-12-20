@@ -162,6 +162,8 @@ interface Estado {
   bajando: number;
   /** Sube con cada "nuevo": un turno que empezó antes no vuelve a escribir la conversación vieja. */
   version: number;
+  /** La obra a la que se cambió la jefa por WhatsApp. null: la del .env o la más antigua. Vive hasta que el puente reinicia. */
+  obra: string | null;
 }
 
 /**
@@ -180,7 +182,7 @@ export function crearPuente(opciones: OpcionesPuente) {
 
   const estadoDe = (telefono: string): Estado => {
     let e = estados.get(telefono);
-    if (!e) estados.set(telefono, (e = { mensajes: [], ultima: 0, pendientes: [], timer: null, cola: Promise.resolve(), arrastre: null, bajando: 0, version: 0 }));
+    if (!e) estados.set(telefono, (e = { mensajes: [], ultima: 0, pendientes: [], timer: null, cola: Promise.resolve(), arrastre: null, bajando: 0, version: 0, obra: null }));
     return e;
   };
 
@@ -268,7 +270,8 @@ export function crearPuente(opciones: OpcionesPuente) {
       });
       if (visto !== null) return responder(telefono, visto);
     }
-    const obra_id = contacto.obra_id ?? (await supabase.obraPorDefecto(sesion).catch(() => null));
+    // El agente valida con el token de la persona que esa obra sea de su empresa: un id ajeno no pasa.
+    const obra_id = estado.obra ?? contacto.obra_id ?? (await supabase.obraPorDefecto(sesion).catch(() => null));
     if (!obra_id) return responder(telefono, TEXTOS.sinObra);
 
     // La primera foto queda en Storage, como en la app, para que el hallazgo la muestre.
@@ -320,6 +323,8 @@ export function crearPuente(opciones: OpcionesPuente) {
       }
       return responder(telefono, textoDeError(r));
     }
+    // Se cambió de obra: los próximos mensajes van a esa.
+    if (r.obra_id && estado.version === version) estado.obra = r.obra_id;
     const obra = r.hallazgos.length > 0 ? await supabase.nombreObra?.(sesion, obra_id).catch(() => null) : null;
     // Si es muy larga se corta el texto del agente, nunca el resumen (código, lugar, prioridad, cuadrilla).
     const resumenes = r.hallazgos.map((h) => resumirHallazgo(h, obra)).join("\n\n");
