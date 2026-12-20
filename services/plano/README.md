@@ -107,6 +107,8 @@ Al pasar un CAD al plano («Añadir plano CAD», `POST /api/plano/cad/:id/plano`
 
 Ejemplo ficticio: `ejemplos/depto-instalaciones.dxf` (departamento de 12 × 8 m con bloques de luminarias, enchufes, tablero y artefactos, redes de agua y alcantarillado, split y extracción) y su plano `ejemplos/plano-depto-instalaciones.json`, que es el ejemplo «Instalaciones» de la web. Se rehacen con `node scripts/crear-depto-instalaciones.ts`. Pruebas en `test/instalaciones.test.ts`.
 
+Ejemplo ficticio para la demo (3.32): `ejemplos/restoran-instalaciones.dxf`, un restorán de 24 × 16 m más patio de servicio con cada especialidad en su capa: muros, puertas, ventanas, pilares y ejes; 15 recintos con nombre y código (comedor, barra, cocina, preparación, lavado, bodega, cámara de frío, baños, camarín, oficina, patio…); eléctrica (empalme, tablero general y dos de distribución, alumbrado, interruptores, enchufes, fuerza y equipos de frío); agua fría, agua caliente, alcantarillado, artefactos, cámaras y desgrasadora; gas natural (medidor, regulador, llaves, red a la línea de cocción y al calefont) y extracción. Está en metros y en R12 (ANSI 1252), así que abre en AutoCAD, BricsCAD, LibreCAD o QCAD. Se sube en «Planos CAD» o «Añadir plano CAD». `node scripts/crear-restoran-cad.ts` lo rehace junto con `ejemplos/plano-restoran-instalaciones.json` y revisa que cada uno de sus 132 equipos caiga en su recinto (falla si alguno no).
+
 ## Qué sale en el Plano
 
 - `recintos`: id `rec-<código>`, polígono y m².
