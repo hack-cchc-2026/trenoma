@@ -8,6 +8,7 @@ import { prepararAgente } from "./agente.ts";
 import { listarArchivos, verDocumento, type LeerPlanos } from "./archivos.ts";
 import type { Base } from "./base.ts";
 import { AVISO_SIN_TEXTO, AVISO_SIN_TIEMPO, avisoDelProveedor, esLimite, textoDeCierre } from "./cierre.ts";
+import { AVISO_NO_HECHO, dijoSinHacer, PEDIDO_CUMPLIR } from "./cumplir.ts";
 import { activarCredencial, anularCredencial, crearCredencial, escanearCredencial, verCredencial } from "./credencial.ts";
 import { ErrorAgente, ErrorHerramienta } from "./errores.ts";
 import { decidir, listarHallazgos, listarRegistro, pausarAgente, verAgente } from "./hallazgos.ts";
@@ -15,6 +16,7 @@ import type { ServicioIA } from "./ia.ts";
 import { cambiarAutonomia, decidirEncargo, fotoDeEncargo, marcarAsistencia, verVivo } from "./vivo/encargos.ts";
 import { recibirDeTrabajador, responderJefa } from "./vivo/mensajes.ts";
 import type { Motor } from "./vivo/motor.ts";
+import type { LeerPlano } from "./vivo/plano.ts";
 
 const LIMITE_BYTES = 10 * 1024 * 1024;
 const TIEMPO_MAXIMO_MS = 120_000;
@@ -54,6 +56,8 @@ export interface OpcionesApp {
   motor?: Motor;
   /** Lee los planos CAD de PLANO (3.30). Sin él, la lista de archivos viene sin ellos. */
   planos?: LeerPlanos;
+  /** El plano de la obra en PLANO: los recintos que falten en la base se cargan solos. Sin él, se usa solo lo que hay en la base. */
+  leerPlano?: LeerPlano;
   /** Cuánto se espera la respuesta completa del chat. En pruebas es más corto. */
   tiempoMaximoMs?: number;
   /** Cuánto se espera el primer trozo de cada paso del modelo. En pruebas es más corto. */
@@ -69,7 +73,7 @@ const mismo = (a: string, b: string) => {
   return x.length === y.length && timingSafeEqual(x, y);
 };
 
-export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto, tiempoMaximoMs = TIEMPO_MAXIMO_MS, primeraRespuestaMs = PRIMERA_RESPUESTA_MS, pasoMs = PASO_MS }: OpcionesApp) {
+export function crearApp({ autorizar, base, modelo, ia, motor, planos, leerPlano, secreto, tiempoMaximoMs = TIEMPO_MAXIMO_MS, primeraRespuestaMs = PRIMERA_RESPUESTA_MS, pasoMs = PASO_MS }: OpcionesApp) {
   const app = new Hono();
 
   app.get("/salud", (c) => c.json({ ok: true, servicio: "agente" }));
@@ -102,6 +106,7 @@ export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto, 
       motor,
       planos: misPlanos(c, entrada.data.obra_id),
       mapa: entrada.data.mapa,
+      leerPlano,
     });
     // Si el proveedor rechaza la llamada (llave, cuota, modelo retirado), la persona lee la causa como respuesta.
     let delProveedor: string | null = null;
@@ -132,25 +137,76 @@ export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto, 
             writer.write({ type: "data-hallazgo", id: data.id, data });
           };
           const abortSignal = c.req.raw.signal;
-          const timeout = {
-            totalMs: tiempoMaximoMs,
-            firstChunkMs: Math.min(primeraRespuestaMs, tiempoMaximoMs),
-            stepMs: Math.min(pasoMs, tiempoMaximoMs),
+          const inicio = Date.now();
+          const topes = () => {
+            const totalMs = Math.max(tiempoMaximoMs - (Date.now() - inicio), 1);
+            return { totalMs, firstChunkMs: Math.min(primeraRespuestaMs, totalMs), stepMs: Math.min(pasoMs, totalMs) };
           };
-          const resultado = await agente.stream({ messages: mensajes, abortSignal, timeout });
           let escribio = false;
           let cortado = false;
-          // Se lee en orden, y sin el `finish`, para poder agregar texto si el modelo terminó en blanco.
-          for await (const parte of toUIMessageStream<typeof agente.tools, MensajeAgente>({ stream: resultado.stream, onError, sendFinish: false })) {
-            if (parte.type === "text-delta" && parte.delta.trim()) escribio = true;
-            // Para el navegador, `abort` es que la persona canceló: aquí se acabó el tiempo y hay que decírselo.
-            if (parte.type === "abort") {
-              cortado = true;
-              continue;
+          /** Qué dijo haber hecho en su último texto sin haberlo hecho. Ese texto no se muestra. */
+          let sinHacer: ReturnType<typeof dijoSinHacer> = null;
+          let falso = "";
+          const hechas = new Set<string>();
+          let vistos = "";
+          const nombres = new Map<string, string>();
+          /** El texto espera al final de su paso: recién ahí se sabe si lo que dice pasó de verdad. */
+          let retenidas: Parameters<typeof writer.write>[0][] = [];
+          let texto = "";
+          const soltarTexto = () => {
+            if (texto.trim()) {
+              sinHacer = dijoSinHacer(texto, { hechas, vistos });
+              if (sinHacer) falso = texto;
+              else escribio = true;
             }
-            // El chat y WhatsApp no muestran el texto de un error: el límite se cuenta como respuesta, más abajo.
-            if (parte.type === "error" && delProveedor) continue;
-            writer.write(parte);
+            if (!sinHacer || !texto.trim()) for (const p of retenidas) writer.write(p);
+            retenidas = [];
+            texto = "";
+          };
+
+          const vuelta = async (messages: typeof mensajes, sendStart: boolean) => {
+            const resultado = await agente.stream({ messages, abortSignal, timeout: topes() });
+            // Se lee en orden, y sin el `finish`, para poder agregar texto si el modelo terminó en blanco.
+            for await (const parte of toUIMessageStream<typeof agente.tools, MensajeAgente>({ stream: resultado.stream, onError, sendStart, sendFinish: false })) {
+              if (parte.type === "text-start" || parte.type === "text-delta" || parte.type === "text-end") {
+                if (parte.type === "text-delta") texto += parte.delta;
+                retenidas.push(parte);
+                continue;
+              }
+              if (parte.type === "tool-input-available") nombres.set(parte.toolCallId, parte.toolName);
+              if (parte.type === "tool-output-available") {
+                const salida = JSON.stringify(parte.output) ?? "";
+                vistos += salida;
+                // mandar_mensaje y mandar_plano terminan bien aunque WhatsApp no lo haya mandado.
+                if (!salida.includes("NO SALIÓ")) hechas.add(nombres.get(parte.toolCallId) ?? "");
+              }
+              if (parte.type === "finish-step" || parte.type === "abort" || parte.type === "error") soltarTexto();
+              // Para el navegador, `abort` es que la persona canceló: aquí se acabó el tiempo y hay que decírselo.
+              if (parte.type === "abort") {
+                cortado = true;
+                continue;
+              }
+              // El chat y WhatsApp no muestran el texto de un error: el límite se cuenta como respuesta, más abajo.
+              if (parte.type === "error" && delProveedor) continue;
+              writer.write(parte);
+            }
+            soltarTexto();
+            // Lo anunció y después sí lo hizo: no hay que pedírselo de nuevo, o quedaría dos veces.
+            if (sinHacer) sinHacer = dijoSinHacer(falso, { hechas, vistos });
+            return resultado;
+          };
+
+          let resultado = await vuelta(mensajes, true);
+          let conversacion = mensajes;
+          const puedeSeguir = () => !cortado && !delProveedor && !abortSignal.aborted;
+          if (sinHacer && puedeSeguir()) {
+            console.warn(`El modelo dijo que hizo algo que no hizo (${sinHacer}): se le pide de nuevo`);
+            conversacion = [...mensajes, ...(await resultado.responseMessages), { role: "user", content: PEDIDO_CUMPLIR }];
+            const antes = sinHacer as keyof typeof AVISO_NO_HECHO;
+            sinHacer = null;
+            resultado = await vuelta(conversacion, false);
+            // Terminó en blanco después de decir algo falso: se le cuenta a la persona que no se hizo.
+            if (!escribio && puedeSeguir() && propuestos === 0) sinHacer ??= antes;
           }
           const escribir = (texto: string) => {
             const id = `cierre-${crypto.randomUUID()}`;
@@ -160,16 +216,19 @@ export function crearApp({ autorizar, base, modelo, ia, motor, planos, secreto, 
           };
           const pasos = cortado ? null : await Promise.resolve(resultado.steps).catch(() => null);
           if (cortado && !abortSignal.aborted) {
-            console.warn(`El modelo no respondió a tiempo (topes: ${JSON.stringify(timeout)})`);
+            console.warn(`El modelo no respondió a tiempo (tope: ${tiempoMaximoMs} ms)`);
             if (propuestos > 0) escribir(AVISO_SIN_TEXTO.conHallazgo);
             else escribir(escribio ? ` ${AVISO_SIN_TIEMPO}` : AVISO_SIN_TIEMPO);
           }
-          if (delProveedor && !pasos?.length && !abortSignal.aborted) {
+          if (delProveedor && (!pasos?.length || sinHacer) && !abortSignal.aborted) {
             escribir(propuestos > 0 ? AVISO_SIN_TEXTO.conHallazgo : delProveedor);
-          } else if (pasos && !abortSignal.aborted && !pasos.some((p) => p.text.trim())) {
+          } else if (sinHacer && !cortado && !abortSignal.aborted) {
+            escribir(propuestos > 0 ? AVISO_SIN_TEXTO.conHallazgo : AVISO_NO_HECHO[sinHacer as keyof typeof AVISO_NO_HECHO]);
+          } else if (pasos && !abortSignal.aborted && !escribio) {
             const respuesta = await Promise.resolve(resultado.responseMessages).catch(() => []);
-            const texto = await textoDeCierre({ modelo: elegido, mensajes: [...mensajes, ...respuesta], tools: agente.tools, propuestos, abortSignal, ...(delProveedor && { siNoContesta: delProveedor }) });
-            escribir(texto);
+            const cierre = await textoDeCierre({ modelo: elegido, mensajes: [...conversacion, ...respuesta], tools: agente.tools, propuestos, abortSignal, ...(delProveedor && { siNoContesta: delProveedor }) });
+            const inventado = dijoSinHacer(cierre, { hechas, vistos });
+            escribir(inventado ? AVISO_NO_HECHO[inventado] : cierre);
           }
           writer.write({ type: "finish" });
           if (propuestos > 0) motor?.despertar(token.empresa_id, entrada.data.obra_id);

@@ -7,6 +7,7 @@ import { jwtSesion } from "@/lib/chat/sesion-api";
 import { modoEjemplo } from "@/lib/entorno";
 import { obraActual } from "@/lib/obra";
 import { ErrorPlano, guardarPlano } from "@/lib/plano/api";
+import { cargarRecintos } from "@/lib/plano/recintos";
 import { planosEditadosEjemplo } from "@/lib/plano/servidor";
 import { obtenerSesion } from "@/lib/sesion";
 
@@ -31,6 +32,7 @@ export async function guardarPlanoEditado(crudo: unknown, ejemplo?: string): Pro
   if (!obra || obra.id !== entrada.data.obra_id) return { error: "No encontramos esa construcción en tu empresa." };
   try {
     const plano = await guardarPlano({ plano: entrada.data, token: jwt, base });
+    await cargarRecintos(plano);
     revalidatePath("/plano");
     return { plano };
   } catch (e) {

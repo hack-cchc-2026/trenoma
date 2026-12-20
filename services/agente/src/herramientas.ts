@@ -8,10 +8,12 @@ import { leerAsignacion } from "./hallazgos.ts";
 import { PEDIR_ZONA, type Conversacion } from "./mensajes.ts";
 import { conNormativa, reglasDe, sinNormativa } from "./normativa.ts";
 import { revisarPrioridad } from "./prioridad.ts";
+import { cargarRecintosDelPlano } from "./recintos.ts";
 import { conProteccion, fallaDeSolucion, PAUTAS } from "./soluciones.ts";
 import { NOMBRES_TIPOS } from "./tipos.ts";
 import { avisarTrabajos, queSigue, verTrabajos } from "./vivo/chat.ts";
 import { LUGAR, type Motor } from "./vivo/motor.ts";
+import type { LeerPlano } from "./vivo/plano.ts";
 
 const MAX_FILAS = 50;
 /** El registro es largo: basta lo último para responder. */
@@ -107,21 +109,29 @@ const opcional = <T extends z.ZodType>(esquema: T) =>
  * @param motor el agente de fondo (3.28). Sin él no hay a quién pedirle que avise
  * @param planos los planos CAD de la obra (3.30), con la sesión de la persona
  * @param mapa la persona puede marcar el recinto en el plano (3.31): existe `pedir_zona`
+ * @param leerPlano el plano de la obra, para cargar los recintos que falten en la base
  */
 export function crearHerramientas(
   base: Base,
   alcance: Alcance,
-  { frases, fotos, zona: marcada = null, zonaPedida = false }: Pick<Conversacion, "frases" | "fotos" | "zona" | "zonaPedida">,
+  { frases, fotos, zona: marcada = null, zonaPedida = false, preguntado = false }: Pick<Conversacion, "frases" | "fotos" | "zona" | "zonaPedida" | "preguntado">,
   alProponer: (hallazgo: Hallazgo) => void = () => {},
   motor?: Motor,
   planos: MisPlanos = null,
   mapa = false,
+  leerPlano?: LeerPlano,
 ) {
   const ids = [alcance.token.empresa_id, alcance.obra_id];
   const esJefa = alcance.token.rol === "jefa_obra";
   let mensajes = 0;
   let propuestas = 0;
   let correcciones = 0;
+  let recordoFoto = false;
+  /** Una vez por mensaje: los recintos del plano que faltan en la base. */
+  let carga: Promise<void> | null = null;
+  const cargarRecintos = () => (carga ??= leerPlano ? cargarRecintosDelPlano(base, alcance, leerPlano) : Promise.resolve());
+  const hayRecinto = (codigo: string) =>
+    leer(async (consultar) => (await consultar("select 1 from public.recinto where empresa_id = $1 and obra_id = $2 and codigo = $3", [...ids, codigo])).length > 0);
 
   /** Corre con los permisos del usuario. Al modelo le llega el detalle solo de los errores que puede corregir. */
   async function correr<T>(hacer: (consultar: Consultar) => Promise<T>): Promise<T> {
@@ -188,16 +198,23 @@ export function crearHerramientas(
         texto: z.string().default("").describe('Palabras del código o nombre, como "304 baño". Vacío trae todos.'),
         nivel: opcional(Entero).describe("Número de piso, o null si no se sabe"),
       }),
-      execute: ({ texto, nivel }) =>
-        leer(async (consultar) => {
-          const filas = await consultar<{ codigo: string; nombre: string; nivel: number; m2: number }>(
-            `select codigo, nombre, nivel, m2::float8 as m2 from public.recinto
-             where empresa_id = $1 and obra_id = $2 and ($3::int is null or nivel = $3::int) order by nivel, codigo`,
-            [...ids, nivel],
-          );
-          const calzan = filas.filter((r) => calza(texto, `${r.codigo} ${r.nombre}`));
-          return siNoHay(consultar, "recinto", recortar("recintos", calzan), filas.length === 0);
-        }),
+      execute: async ({ texto, nivel }) => {
+        const buscar = () =>
+          leer(async (consultar) => {
+            const filas = await consultar<{ codigo: string; nombre: string; nivel: number; m2: number }>(
+              `select codigo, nombre, nivel, m2::float8 as m2 from public.recinto
+               where empresa_id = $1 and obra_id = $2 and ($3::int is null or nivel = $3::int) order by nivel, codigo`,
+              [...ids, nivel],
+            );
+            const calzan = filas.filter((r) => calza(texto, `${r.codigo} ${r.nombre}`));
+            return { hay: calzan.length > 0, resultado: await siNoHay(consultar, "recinto", recortar("recintos", calzan), filas.length === 0) };
+          });
+        const primera = await buscar();
+        if (primera.hay || !leerPlano) return primera.resultado;
+        // Puede estar en el plano y faltar en la base: se carga y se busca de nuevo.
+        await cargarRecintos();
+        return (await buscar()).resultado;
+      },
     }),
 
     buscar_partidas: tool({
@@ -854,6 +871,10 @@ export function crearHerramientas(
               : `Falta el lugar. Usa buscar_recintos si la persona lo dijo, o ${PEDIR_ZONA} para que lo marque en el plano`,
           );
         }
+        // Sin mapa (WhatsApp) se pregunta al menos una vez: una foto sola no dice dónde es, y sin recinto no sale en el plano.
+        if (!mapa && sinLugar && !preguntado && frases.every((f) => !f.trim()) && !sinRecintosCargados(messages)) {
+          throw new ErrorHerramienta("Falta el lugar: la persona solo mandó la foto. No guardes todavía. Pregúntale en qué recinto es y espera su respuesta");
+        }
         // Dejar la zona o la partida en null vale después de buscarlas, no en vez de buscarlas.
         const falta = [
           sinLugar && !vioResultado(messages, "buscar_recintos") && "buscar_recintos",
@@ -879,11 +900,22 @@ export function crearHerramientas(
           );
         }
 
+        // El modelo olvida la foto y el hallazgo queda sin ella. Se le recuerda una vez: puede que no sea de este problema.
+        if (p.foto === null && !recordoFoto && fotos.some((f) => rutaPropia(f) !== null)) {
+          recordoFoto = true;
+          throw new ErrorHerramienta(
+            `En la conversación hay ${fotos.length === 1 ? "una foto" : `${fotos.length} fotos`}. Si muestra este problema, guarda de nuevo con su número en foto (${fotos.map((_, i) => i + 1).join(", ")}). Si ninguna es de este problema, guarda igual con foto en null`,
+          );
+        }
+
         const falla = fallaDeSolucion(p.tipo, p.solucion, frases.join(" "));
         if (falla && correcciones < MAX_CORRECCIONES) {
           correcciones++;
           throw new ErrorHerramienta(falla);
         }
+
+        const codigoRecinto = p.codigo_recinto ?? marcada;
+        if (codigoRecinto !== null && leerPlano && !(await hayRecinto(codigoRecinto))) await cargarRecintos();
 
         if (propuestas >= MAX_PROPUESTAS) throw new ErrorHerramienta(`Máximo ${MAX_PROPUESTAS} hallazgos por mensaje`);
         propuestas++; // Antes de esperar a la base, porque el modelo puede llamar varias veces a la vez.
@@ -904,7 +936,7 @@ export function crearHerramientas(
             return fila.id;
           };
           // Si el modelo olvidó el recinto que marcó la persona, va ese. El plano puede tener códigos que la base no.
-          const deLaMarca = p.codigo_recinto === null ? marcada : null;
+          const deLaMarca = p.codigo_recinto === null || p.codigo_recinto === marcada ? marcada : null;
           const recinto_id = await buscarId("recinto", p.codigo_recinto ?? deLaMarca).catch((e) => {
             if (deLaMarca === null) throw e;
             return null;

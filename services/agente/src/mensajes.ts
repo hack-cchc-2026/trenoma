@@ -37,6 +37,8 @@ export interface Conversacion {
   zona?: string | null;
   /** El mensaje anterior del agente ya le mostró el mapa a la persona. */
   zonaPedida?: boolean;
+  /** Lo último que escribió el agente fue una pregunta: lo de ahora es la respuesta. */
+  preguntado?: boolean;
 }
 
 /** Herramienta que le muestra el mapa a la persona. El nombre también lo usa la web. */
@@ -54,6 +56,7 @@ export function leerMensajes(entrada: unknown[]): Conversacion {
   let zonaPedida = false;
   /** Se muestra el mapa en el último mensaje del agente. */
   let conMapa = false;
+  let preguntado = false;
 
   for (const crudo of entrada.slice(-MAX_MENSAJES)) {
     const { role, parts, metadata } = leer(Mensaje, crudo, "El mensaje no tiene el formato del chat");
@@ -65,6 +68,7 @@ export function leerMensajes(entrada: unknown[]): Conversacion {
     if (role === "assistant") {
       conMapa = parts.some((p) => p.type === `tool-${PEDIR_ZONA}` || p.toolName === PEDIR_ZONA);
       if (textos.length > 0) mensajes.push({ role, content: textos.join("\n") });
+      preguntado = textos.some((t) => t.includes("?"));
     }
     if (role === "user") {
       const nuevas = parts
@@ -91,7 +95,7 @@ export function leerMensajes(entrada: unknown[]): Conversacion {
   }
 
   if (mensajes.at(-1)?.role !== "user") throw new ErrorAgente("entrada_invalida", "Falta una foto o una frase");
-  return { mensajes, frases, fotos, zona, zonaPedida };
+  return { mensajes, frases, fotos, zona, zonaPedida, preguntado };
 }
 
 function leer<T>(esquema: z.ZodType<T>, valor: unknown, mensaje: string): T {

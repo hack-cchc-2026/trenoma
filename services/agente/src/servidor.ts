@@ -27,7 +27,8 @@ const base = conectar(exigir("DATABASE_URL"));
 const secreto = process.env.AGENTE_INTERNO_SECRETO || undefined;
 if (!secreto) console.warn("Sin AGENTE_INTERNO_SECRETO: el agente de fondo decide, pero no manda ni recibe WhatsApp de los trabajadores.");
 // Con PLANO y la clave interna, el agente manda el plano del recinto por WhatsApp (mandar_plano y el primer aviso de un trabajo).
-const dibujarPlano = process.env.PLANO_URL && secreto ? crearDibujarPlano(leerPlanoInterno(process.env.PLANO_URL, secreto)) : undefined;
+const leerPlano = process.env.PLANO_URL && secreto ? leerPlanoInterno(process.env.PLANO_URL, secreto) : undefined;
+const dibujarPlano = leerPlano && crearDibujarPlano(leerPlano);
 const motor = crearMotor({ base, modeloPara: (empresa) => ia.modeloPara(empresa), enviar: crearEnviar(process.env.WHATSAPP_URL || "http://localhost:4004", secreto), dibujarPlano });
 
 const app = crearApp({
@@ -36,6 +37,7 @@ const app = crearApp({
   ia,
   motor,
   planos: process.env.PLANO_URL ? leerPlanosDe(process.env.PLANO_URL) : undefined,
+  leerPlano,
   secreto,
 });
 

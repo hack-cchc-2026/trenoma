@@ -6,6 +6,7 @@ import { borrarDibujoCad, ErrorCadWeb, pasarCadAPlano } from "@/lib/cad/api";
 import { puedeSubirCad } from "@/lib/cad/servidor";
 import { jwtSesion } from "@/lib/chat/sesion-api";
 import { obraActual } from "@/lib/obra";
+import { cargarRecintos } from "@/lib/plano/recintos";
 import { obtenerSesion } from "@/lib/sesion";
 
 /** Borra un plano CAD de la obra. Solo jefa de obra y oficina técnica; PLANO vuelve a revisarlo con el token. */
@@ -41,6 +42,7 @@ export async function pasarPlanoCad(
   if (!obra || obra.id !== obraId) return { error: "No encontramos esa construcción en tu empresa." };
   try {
     const r = await pasarCadAPlano({ token: jwt, base, id, entrada: { obra_id: obraId, ...opciones } });
+    await cargarRecintos(r.plano);
     revalidatePath("/plano");
     const pisos = r.pisos.length ? r.pisos : [opciones.nivel];
     return {

@@ -8,6 +8,7 @@ import { crearHerramientas } from "./herramientas.ts";
 import { INSTRUCCIONES } from "./instrucciones.ts";
 import { leerMensajes } from "./mensajes.ts";
 import type { Motor } from "./vivo/motor.ts";
+import type { LeerPlano } from "./vivo/plano.ts";
 
 /** Vueltas máximas entre el modelo y las herramientas en un mensaje: un reporte usa 7 si las llama de a una, más correcciones. */
 export const MAX_PASOS = 14;
@@ -26,13 +27,15 @@ export interface OpcionesAgente {
   planos?: MisPlanos;
   /** La persona puede marcar el recinto en el plano (la web). Sin esto no existe `pedir_zona`. */
   mapa?: boolean;
+  /** El plano de la obra, para cargar los recintos que falten en la base. */
+  leerPlano?: LeerPlano;
 }
 
 /**
  * Arma el agente para un mensaje de un usuario en una obra. Se crea uno por petición, porque sus
  * herramientas quedan atadas a esa empresa y esa obra.
  */
-export async function prepararAgente({ modelo, base, alcance, mensajes, alProponer, motor, planos, mapa = false }: OpcionesAgente) {
+export async function prepararAgente({ modelo, base, alcance, mensajes, alProponer, motor, planos, mapa = false, leerPlano }: OpcionesAgente) {
   const conversacion = leerMensajes(mensajes);
 
   const obra = await base.comoUsuario(alcance.token, (consultar) => exigirObra(consultar, alcance));
@@ -41,7 +44,7 @@ export async function prepararAgente({ modelo, base, alcance, mensajes, alPropon
   const agente = new ToolLoopAgent({
     model: modelo,
     instructions: INSTRUCCIONES,
-    tools: crearHerramientas(base, alcance, conversacion, alProponer, motor, planos, mapa),
+    tools: crearHerramientas(base, alcance, conversacion, alProponer, motor, planos, mapa, leerPlano),
     stopWhen: isStepCount(MAX_PASOS),
   });
   return { agente, mensajes: conversacion.mensajes };
