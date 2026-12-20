@@ -66,7 +66,7 @@ No decir que MODUAR baja el 15,9 % ni que sube los 0,26 m²: no lo medimos. Sí 
 | 3:10 a 3:40 | Notebook | Narra | «No le avisamos a nadie: el agente despierta solo, revisa la obra y avisa. Si P. Salas no responde en 5 minutos, le insiste; si sigue sin responder, busca a otra persona y le avisa a la jefa. Y si fuera rojo, como una baranda que falta, primero pide proteger la zona.» |
 | 3:40 a 4:10 | Notebook, Registro | Narra | Todo queda escrito: quién, qué, cuándo y por qué. Botón de pausa |
 | 4:10 a 4:40 | Notebook, Indicadores | Narra | El siguiente paso: piloto de 4 semanas y qué se mide |
-| 4:40 a 5:00 | Plano | Narra | Cierre: «Lo que el capataz ve, la jefa de obra lo resuelve hoy. Menos tiempo coordinando, más tiempo construyendo.» |
+| 4:40 a 5:00 | Plano | Narra | Cierre: «Lo que el capataz ve, MODUAR lo resuelve hoy. Menos tiempo coordinando, más tiempo construyendo.» |
 
 **La foto es real y la ve el modelo.** Es la esquina de un tabique pintado con el canto saltado (se ve el yeso) y rayas negras de roce. No hay hormigón ni fierro: la frase no tiene que decir eso, porque el jurado ve la foto. Sáquenla igual que la de prueba: cerca, vertical y con luz.
 
